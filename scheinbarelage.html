@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Licht aus dem Wasser</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --muted: #7b82a0;
+    --blue: #4a9eff;
+    --blue-dim: #1e3a5f;
+    --green: #2ecc71;
+    --yellow: #f5c842;
+    --wire-off: #3a4060;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 20px 16px 40px;
+  }
+
+  .seite {
+    width: 100%;
+    max-width: 620px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* KOPF */
+  .kopf { display: flex; flex-direction: column; gap: 14px; text-align: center; }
+
+  .label-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--blue);
+    background: var(--blue-dim);
+    border: 1px solid var(--blue);
+    padding: 3px 10px;
+    border-radius: 4px;
+    margin-bottom: 8px;
+  }
+
+  h1 { font-size: 21px; font-weight: 600; margin-bottom: 4px; line-height: 1.25; }
+
+  /* REITER */
+  .reiter {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .reiter-taste {
+    flex: 1;
+    min-height: 48px;
+    padding: 0 10px;
+    border-radius: 9px;
+    border: 1.5px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+
+  .reiter-taste.aktiv { background: var(--blue-dim); border-color: var(--blue); color: #fff; }
+  @media (hover: hover) { .reiter-taste:not(.aktiv):hover { color: var(--text); background: var(--surface2); } }
+
+  /* MODUL */
+  .modul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  .modul[hidden] { display: none; }
+  .spalte { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  .card {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+
+  .card-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 8px;
+  }
+  .card-label.weiter { margin-top: 16px; }
+
+  /* ZEICHNUNG */
+  .zeichnung svg { width: 100%; height: auto; display: block; -webkit-user-select: none; user-select: none; }
+  .zeichnung svg text { font-family: var(--mono); }
+  .skala-zahl {
+    fill: #c3c9de;
+    paint-order: stroke;
+    stroke: var(--surface);
+    stroke-width: 5px;
+    stroke-linejoin: round;
+  }
+  .bild-text { fill: var(--muted); font-size: 12px; letter-spacing: 0.08em; }
+
+  /* Nur die Ziehgriffe sperren das Scrollen, der Rest der Seite bleibt scrollbar. */
+  .griff { touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; outline: none; }
+  .griff:focus-visible .ring { stroke: #fff; stroke-opacity: 0.9; }
+
+  .legende {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-top: 12px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .legende span { display: inline-flex; align-items: center; gap: 7px; }
+  .legende svg { width: 34px; height: 14px; flex-shrink: 0; }
+
+  /* STEUERKARTE */
+  .wert { font-family: var(--mono); font-size: 19px; font-weight: 500; margin-bottom: 10px; }
+  .stell-reihe { display: flex; gap: 10px; align-items: center; }
+
+  .taste {
+    flex: 1;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+  }
+
+  .taste.pfeil { flex: 0 0 52px; font-size: 24px; line-height: 1; }
+  .taste:active { transform: translateY(1px); }
+  @media (hover: hover) { .taste:hover { border-color: var(--blue); } }
+
+  .regler-schiene {
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .regler-schiene:focus { outline: none; }
+  .regler-schiene:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
+  .regler-schiene::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--border); }
+  .regler-schiene::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 30px; height: 30px; margin-top: -12px;
+    border-radius: 50%;
+    background: var(--blue);
+    border: 3px solid #cfe3ff;
+  }
+  .regler-schiene::-moz-range-track { height: 6px; border-radius: 3px; background: var(--border); }
+  .regler-schiene::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--blue); border: 3px solid #cfe3ff; }
+
+  .schalter-liste { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 16px; }
+
+  .schalter {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 48px;
+    padding: 6px 14px 6px 10px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 15px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .schalter .bahn {
+    position: relative;
+    width: 44px; height: 26px;
+    border-radius: 13px;
+    background: var(--wire-off);
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+  .schalter .bahn::after {
+    content: '';
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: #9aa1bb;
+    transition: transform 0.2s, background 0.2s;
+  }
+  .schalter[aria-checked="true"] .bahn { background: var(--blue); }
+  .schalter[aria-checked="true"] .bahn::after { transform: translateX(18px); background: #fff; }
+
+  .reset-row { display: flex; justify-content: flex-end; margin-top: 14px; }
+
+  .reset {
+    background: transparent;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    color: var(--muted);
+    font-family: var(--font);
+    font-size: 14px;
+    font-weight: 500;
+    padding: 0 22px;
+    min-height: 46px;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: border-color 0.15s, background 0.15s, color 0.15s, transform 0.1s;
+  }
+
+  .reset:active { transform: translateY(1px); background: var(--blue-dim); border-color: var(--blue); color: var(--text); }
+  @media (hover: hover) { .reset:hover { border-color: var(--blue); color: var(--text); } }
+
+  /* TABELLE */
+  .table-wrap {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    overflow-x: auto;
+  }
+
+  .table-header {
+    padding: 13px 16px 10px;
+    font-size: 12px;
+    font-family: var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+
+  thead th {
+    padding: 9px 8px;
+    text-align: center;
+    font-size: 11px;
+    font-family: var(--mono);
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+    line-height: 1.3;
+  }
+
+  thead th:first-child { text-align: left; padding-left: 16px; }
+
+  tbody tr { transition: background 0.15s; }
+  tbody tr.current-row { background: rgba(245,200,66,0.08); box-shadow: inset 3px 0 0 var(--yellow); }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+
+  td { padding: 10px 8px; text-align: center; font-size: 14px; color: var(--text); line-height: 1.3; font-family: var(--mono); }
+  td:first-child { text-align: left; padding-left: 16px; white-space: nowrap; }
+
+  tbody tr.locked td { color: var(--muted); }
+  tbody tr.locked.current-row td { color: var(--text); }
+  td.offen { color: #5b6180 !important; letter-spacing: 0.15em; }
+
+  .row-indicator {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--yellow);
+    margin-right: 8px;
+    vertical-align: middle;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  tbody tr.current-row .row-indicator { opacity: 1; }
+
+  .hint { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.6; }
+
+  @media (max-width: 460px) {
+    h1 { font-size: 19px; }
+    .card { padding: 14px 12px; }
+    td, thead th { padding-left: 6px; padding-right: 6px; }
+    td:first-child, thead th:first-child { padding-left: 12px; }
+    td { font-size: 13px; }
+    .wert { font-size: 17px; }
+    .schalter { font-size: 14px; }
+  }
+
+  @media (min-width: 860px) {
+    .seite { max-width: 1100px; }
+    .kopf { flex-direction: row; align-items: flex-end; justify-content: space-between; text-align: left; gap: 24px; }
+    .reiter { width: 420px; flex-shrink: 0; }
+    .modul { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+    .hint { text-align: left; }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="kopf">
+  <div>
+    <div class="label-tag">Physik · Jahrgang 8</div>
+    <h1>Licht aus dem Wasser</h1>
+  </div>
+  <div class="reiter" role="tablist" aria-label="Module">
+    <button type="button" class="reiter-taste aktiv" role="tab" id="reiter-muenze" aria-controls="modul-muenze" aria-selected="true">Münze</button>
+    <button type="button" class="reiter-taste" role="tab" id="reiter-strohhalm" aria-controls="modul-strohhalm" aria-selected="false">Strohhalm</button>
+  </div>
+</header>
+
+<!-- ===================== MODUL 1 · MÜNZE ===================== -->
+<section class="modul" id="modul-muenze" role="tabpanel" aria-labelledby="reiter-muenze">
+  <div class="spalte">
+    <div class="card zeichnung">
+      <svg id="m1Bild" viewBox="0 0 600 530" xmlns="http://www.w3.org/2000/svg" role="img"
+           aria-label="Seitenansicht: Becken mit Wasser, darin eine Münze, darüber ein Auge, am Rand eine Tiefenskala in Zentimetern">
+        <!-- Wasser und Becken -->
+        <rect id="m1Wasser" fill="rgba(74,158,255,0.13)"/>
+        <path id="m1Becken" fill="none" stroke="#9aa3c0" stroke-width="3" stroke-linejoin="round"/>
+        <line id="m1Oberflaeche" stroke="#8fd3ff" stroke-width="2.5" stroke-opacity="0.85"/>
+        <text id="m1Luft" text-anchor="end" class="bild-text">LUFT</text>
+        <text id="m1WasserText" text-anchor="end" class="bild-text">WASSER</text>
+
+        <!-- Bogen, auf dem Auge 1 läuft -->
+        <path id="m1Bahn" fill="none" stroke="#4a9eff" stroke-opacity="0.3" stroke-width="2" stroke-dasharray="3 7"/>
+
+        <!-- Tiefenskala -->
+        <g id="m1Skala" stroke="#5b6180" stroke-width="1.5"></g>
+        <line id="m1HilfMuenze" stroke="#5b6180" stroke-width="1.2" stroke-dasharray="2 4"/>
+        <line id="m1HilfSchnitt" stroke="#5b6180" stroke-width="1.2" stroke-dasharray="2 4"/>
+        <g id="m1Zahlen"></g>
+
+        <!-- Rückwärtige Verlängerungen, Schnittpunkt, Lote, Strahlen -->
+        <g id="m1Verlaengerung"></g>
+        <g id="m1SchnittOrt"></g>
+        <g id="m1Lote"></g>
+        <g id="m1Strahlen"></g>
+
+        <!-- Münze -->
+        <g id="m1Muenze" class="griff" tabindex="0" role="button" aria-label="Münze seitlich verschieben (Pfeiltasten links und rechts)">
+          <circle r="36" fill="transparent" pointer-events="all"/>
+          <circle class="ring" r="20" fill="none" stroke="#4a9eff" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="3 5"/>
+          <ellipse rx="11" ry="3.6" fill="#d9a93a" stroke="#8a6a1a" stroke-width="1.5"/>
+          <ellipse rx="7" ry="1.4" cy="-0.6" fill="#f3cf6a"/>
+        </g>
+
+        <!-- Auge 2 -->
+        <g id="m1Auge2" class="griff" tabindex="0" role="button" aria-label="Zweites Auge verschieben (Pfeiltasten)">
+          <circle r="38" fill="transparent" pointer-events="all"/>
+          <circle class="ring" r="28" fill="none" stroke="#4a9eff" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="3 5"/>
+          <g class="augeForm">
+            <path d="M -18 0 Q 0 -14 18 0 Q 0 14 -18 0 Z" fill="#dfe3ee" stroke="#9aa3c0" stroke-width="1.5"/>
+            <circle cx="5" cy="0" r="6.5" fill="#4a9eff"/>
+            <circle cx="6" cy="0" r="3" fill="#0f1117"/>
+          </g>
+          <text x="0" y="-32" text-anchor="middle" class="bild-text">2</text>
+        </g>
+
+        <!-- Auge 1 -->
+        <g id="m1Auge1" class="griff" tabindex="0" role="button" aria-label="Auge verschieben (Pfeiltasten links und rechts)">
+          <circle r="38" fill="transparent" pointer-events="all"/>
+          <circle class="ring" r="28" fill="none" stroke="#4a9eff" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="3 5"/>
+          <g class="augeForm">
+            <path d="M -18 0 Q 0 -14 18 0 Q 0 14 -18 0 Z" fill="#dfe3ee" stroke="#9aa3c0" stroke-width="1.5"/>
+            <circle cx="5" cy="0" r="6.5" fill="#4a9eff"/>
+            <circle cx="6" cy="0" r="3" fill="#0f1117"/>
+          </g>
+          <text id="m1Auge1Nr" x="0" y="-32" text-anchor="middle" class="bild-text">1</text>
+        </g>
+      </svg>
+      <div class="legende">
+        <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" stroke="#f5c842" stroke-width="3"/><path d="M 22 7 L 13 2 L 13 12 Z" fill="#f5c842"/></svg>Lichtstrahl</span>
+        <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" stroke="#f5c842" stroke-width="2" stroke-dasharray="6 5" opacity="0.6"/></svg>rückwärts verlängert</span>
+        <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" stroke="#c9ced6" stroke-width="2" stroke-dasharray="8 5"/></svg>Lot</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="spalte">
+    <div class="card">
+      <div class="wert" id="m1Wert" aria-live="polite">Tiefe der Münze: 20 cm</div>
+      <div class="stell-reihe">
+        <button type="button" class="taste pfeil" id="m1Minus" aria-label="Münze weniger tief">−</button>
+        <input type="range" class="regler-schiene" id="m1Regler" min="5" max="40" step="1" value="20" aria-label="Tiefe der Münze in Zentimetern">
+        <button type="button" class="taste pfeil" id="m1Plus" aria-label="Münze tiefer">+</button>
+      </div>
+      <span class="card-label weiter">Auge verschieben</span>
+      <div class="stell-reihe">
+        <button type="button" class="taste pfeil" id="m1AugeMinus" aria-label="Auge nach links">−</button>
+        <input type="range" class="regler-schiene" id="m1AugeRegler" min="-60" max="60" step="1" value="41" aria-label="Auge verschieben" aria-valuetext="Stellung des Auges">
+        <button type="button" class="taste pfeil" id="m1AugePlus" aria-label="Auge nach rechts">+</button>
+      </div>
+
+      <div class="schalter-liste">
+        <button type="button" class="schalter" role="switch" aria-checked="false" id="m1ZweitesAuge"><span class="bahn" aria-hidden="true"></span>Zweites Auge</button>
+        <button type="button" class="schalter" role="switch" aria-checked="false" id="m1LotTaste"><span class="bahn" aria-hidden="true"></span>Lot einblenden</button>
+        <button type="button" class="schalter" role="switch" aria-checked="false" id="m1VerlTaste"><span class="bahn" aria-hidden="true"></span>Strahlen rückwärts verlängern</button>
+      </div>
+
+      <div class="reset-row"><button type="button" class="reset" id="m1Reset">Zurücksetzen</button></div>
+    </div>
+
+    <p class="hint">Ziehe Münze und Augen oder nutze Regler, Tasten und Schalter.</p>
+
+    <div class="table-wrap">
+      <div class="table-header">Messtabelle</div>
+      <table>
+        <thead>
+          <tr><th>Tiefe der Münze</th><th>Tiefe des Schnittpunkts</th></tr>
+        </thead>
+        <tbody id="m1Tabelle"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== MODUL 2 · STROHHALM ===================== -->
+<section class="modul" id="modul-strohhalm" role="tabpanel" aria-labelledby="reiter-strohhalm" hidden>
+  <div class="spalte">
+    <div class="card zeichnung">
+      <svg id="h2Bild" viewBox="0 0 600 515" xmlns="http://www.w3.org/2000/svg" role="img"
+           aria-label="Seitenansicht: Glas mit einem schräg gestellten Strohhalm, darüber seitlich ein Auge">
+        <!-- Bogen, auf dem das Auge läuft -->
+        <path id="h2Bahn" fill="none" stroke="#4a9eff" stroke-opacity="0.3" stroke-width="2" stroke-dasharray="3 7"/>
+
+        <!-- Strohhalm, so wie das Auge ihn sieht -->
+        <path id="h2Halm" fill="none" stroke="#ff8fab" stroke-linejoin="round" stroke-linecap="butt"/>
+
+        <!-- Wasser (liegt über dem Strohhalm und tönt den Teil unter Wasser) -->
+        <rect id="h2Wasser" fill="rgba(74,158,255,0.22)"/>
+
+        <!-- Wirklicher Strohhalm -->
+        <path id="h2Echt" fill="none" stroke="#9aa1bb" stroke-width="1.8" stroke-dasharray="6 5" stroke-linejoin="round"/>
+
+        <!-- Verlängerung und Lichtstrahl -->
+        <g id="h2Verlaengerung"></g>
+        <g id="h2Strahlen"></g>
+
+        <!-- Glas -->
+        <path id="h2Glas" fill="rgba(143,211,255,0.16)" stroke="#8fd3ff" stroke-opacity="0.85" stroke-width="1.5" stroke-linejoin="round"/>
+        <line id="h2Oberflaeche" stroke="#8fd3ff" stroke-width="2.5" stroke-opacity="0.85"/>
+
+        <!-- Auge -->
+        <g id="h2Auge" class="griff" tabindex="0" role="button" aria-label="Auge verschieben (Pfeiltasten links und rechts)">
+          <circle r="38" fill="transparent" pointer-events="all"/>
+          <circle class="ring" r="28" fill="none" stroke="#4a9eff" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="3 5"/>
+          <g class="augeForm">
+            <path d="M -18 0 Q 0 -14 18 0 Q 0 14 -18 0 Z" fill="#dfe3ee" stroke="#9aa3c0" stroke-width="1.5"/>
+            <circle cx="5" cy="0" r="6.5" fill="#4a9eff"/>
+            <circle cx="6" cy="0" r="3" fill="#0f1117"/>
+          </g>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <div class="spalte">
+    <div class="card">
+      <div class="wert" id="h2Wert" aria-live="polite">Wasserstand: 0 cm</div>
+      <div class="stell-reihe">
+        <button type="button" class="taste pfeil" id="h2Minus" aria-label="Weniger Wasser">−</button>
+        <input type="range" class="regler-schiene" id="h2Regler" min="0" max="15" step="1" value="0" aria-label="Wasserstand in Zentimetern">
+        <button type="button" class="taste pfeil" id="h2Plus" aria-label="Mehr Wasser">+</button>
+      </div>
+      <span class="card-label weiter">Auge verschieben</span>
+      <div class="stell-reihe">
+        <button type="button" class="taste pfeil" id="h2AugeMinus" aria-label="Auge nach links">−</button>
+        <input type="range" class="regler-schiene" id="h2AugeRegler" min="-10" max="45" step="1" value="15" aria-label="Auge verschieben" aria-valuetext="Stellung des Auges">
+        <button type="button" class="taste pfeil" id="h2AugePlus" aria-label="Auge nach rechts">+</button>
+      </div>
+
+      <div class="schalter-liste">
+        <button type="button" class="schalter" role="switch" aria-checked="false" id="h2EchtTaste"><span class="bahn" aria-hidden="true"></span>Wirklichen Strohhalm zeigen</button>
+        <button type="button" class="schalter" role="switch" aria-checked="false" id="h2StrahlTaste"><span class="bahn" aria-hidden="true"></span>Lichtstrahl vom unteren Ende</button>
+        <button type="button" class="schalter" role="switch" aria-checked="false" id="h2VerlTaste"><span class="bahn" aria-hidden="true"></span>Strahl rückwärts verlängern</button>
+      </div>
+
+      <div class="reset-row"><button type="button" class="reset" id="h2Reset">Zurücksetzen</button></div>
+    </div>
+
+    <p class="hint">Stelle den Wasserstand ein, ziehe das Auge oder nutze Regler, Tasten und Schalter.</p>
+
+    <div class="table-wrap">
+      <div class="table-header">Messtabelle</div>
+      <table>
+        <thead>
+          <tr><th>Wasserstand</th><th>So tief liegt das untere Ende wirklich</th><th>So tief sieht das Auge das untere Ende</th></tr>
+        </thead>
+        <tbody id="h2Tabelle"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Hilfen ---------- */
+  function $(id) { return document.getElementById(id); }
+  function begrenze(x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
+  function z(x) { return String(Math.round(x * 100) / 100); }
+  var SVGNS = 'http://www.w3.org/2000/svg';
+
+  function linie(el, a, b) {
+    el.setAttribute('x1', z(a.x)); el.setAttribute('y1', z(a.y));
+    el.setAttribute('x2', z(b.x)); el.setAttribute('y2', z(b.y));
+  }
+  function zeige(el, an) { el.style.display = an ? '' : 'none'; }
+  function schalterSetzen(taste, an) { taste.setAttribute('aria-checked', an ? 'true' : 'false'); }
+  function setzePos(el, p) { el.setAttribute('transform', 'translate(' + z(p.x) + ' ' + z(p.y) + ')'); }
+  function rechteck(el, x1, y1, x2, y2) {
+    el.setAttribute('x', z(Math.min(x1, x2))); el.setAttribute('y', z(Math.min(y1, y2)));
+    el.setAttribute('width', z(Math.abs(x2 - x1))); el.setAttribute('height', z(Math.abs(y2 - y1)));
+  }
+
+  /* Ziehgriff: meldet die Zielposition in Zeichnungskoordinaten (mit Griffversatz). */
+  function ziehbar(griff, svg, holePos, beiPunkt, beiTaste) {
+    var zeiger = null, versatz = { x: 0, y: 0 };
+    function punkt(ev) {
+      var pt = svg.createSVGPoint();
+      pt.x = ev.clientX; pt.y = ev.clientY;
+      return pt.matrixTransform(svg.getScreenCTM().inverse());
+    }
+    griff.addEventListener('pointerdown', function (ev) {
+      if (ev.button !== undefined && ev.button > 0) return;
+      ev.preventDefault();
+      zeiger = ev.pointerId;
+      try { griff.setPointerCapture(ev.pointerId); } catch (f) { /* ältere Browser */ }
+      var p = punkt(ev), pos = holePos();
+      versatz = { x: pos.x - p.x, y: pos.y - p.y };
+    });
+    griff.addEventListener('pointermove', function (ev) {
+      if (ev.pointerId !== zeiger) return;
+      ev.preventDefault();
+      var p = punkt(ev);
+      beiPunkt({ x: p.x + versatz.x, y: p.y + versatz.y });
+    });
+    function los(ev) { if (ev.pointerId === zeiger) zeiger = null; }
+    griff.addEventListener('pointerup', los);
+    griff.addEventListener('pointercancel', los);
+    griff.addEventListener('lostpointercapture', los);
+    // Safari: Scrollen nur auf dem Griff unterdrücken
+    griff.addEventListener('touchstart', function (ev) { ev.preventDefault(); }, { passive: false });
+    if (beiTaste) {
+      griff.addEventListener('keydown', function (ev) {
+        var d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
+        if (!d) return;
+        ev.preventDefault();
+        beiTaste(d[0], d[1]);
+      });
+    }
+  }
+
+  /* =====================================================================
+     GEOMETRIE — reine Rechnung ohne Seitenelemente, alles in cm.
+     x nach rechts, y nach unten. Waagerechte Wasseroberfläche bei y = 0:
+     Wasser y > 0, Luft y < 0. Brechzahl Wasser 1,33, Luft 1.
+     ===================================================================== */
+  // GEO-ANFANG
+  var GEO = (function () {
+    var N = 1.33;
+    function v(x, y) { return { x: x, y: y }; }
+    function plus(a, b) { return v(a.x + b.x, a.y + b.y); }
+    function minus(a, b) { return v(a.x - b.x, a.y - b.y); }
+    function mal(a, k) { return v(a.x * k, a.y * k); }
+    function skalar(a, b) { return a.x * b.x + a.y * b.y; }
+    function kreuz(a, b) { return a.x * b.y - a.y * b.x; }
+    function laenge(a) { return Math.sqrt(skalar(a, a)); }
+    function einheit(a) { var l = laenge(a); return l ? v(a.x / l, a.y / l) : v(0, 0); }
+    function rad(g) { return g * Math.PI / 180; }
+    function grad(r) { return r * 180 / Math.PI; }
+
+    // Richtung (Einheitsvektor, nach oben) des Strahls von Q (im Wasser) durch den
+    // Oberflächenpunkt (x | 0) nach dem Übertritt in die Luft: sin(Luft) = N · sin(Wasser).
+    function luftRichtung(Q, x) {
+      var u = x - Q.x, sw = u / Math.sqrt(u * u + Q.y * Q.y), sl = N * sw;
+      if (Math.abs(sl) >= 1) return null;          // Totalreflexion: kein Austritt
+      return v(sl, -Math.sqrt(1 - sl * sl));
+    }
+
+    // Austrittspunkt des Strahls von Q (Wasser) zum Auge E (Luft), Bisektion.
+    // f(x) = N · sin(Wasserwinkel) − sin(Luftwinkel) steigt streng mit x; Nullstelle zwischen Q.x und E.x.
+    function austritt(Q, E) {
+      var a = Math.min(Q.x, E.x), b = Math.max(Q.x, E.x);
+      if (b - a < 1e-12) return v(a, 0);
+      function f(x) {
+        var u = x - Q.x, w = E.x - x;
+        return N * u / Math.sqrt(u * u + Q.y * Q.y) - w / Math.sqrt(w * w + E.y * E.y);
+      }
+      for (var i = 0; i < 80; i++) {
+        var m = (a + b) / 2;
+        if (f(m) > 0) b = m; else a = m;
+      }
+      return v((a + b) / 2, 0);
+    }
+
+    // Schnitt zweier Geraden p1 + s·d1 und p2 + t·d2 (null bei nahezu parallel)
+    function schnitt(p1, d1, p2, d2) {
+      var n = kreuz(einheit(d1), einheit(d2));
+      if (Math.abs(n) < 1e-7) return null;
+      var s = kreuz(minus(p2, p1), d2) / kreuz(d1, d2);
+      return plus(p1, mal(d1, s));
+    }
+
+    // Ort, an dem das Auge E den Punkt Q sieht: Schnitt der rückwärts verlängerten
+    // Strahlen zweier dicht benachbarter Sehstrahlen (Austritt bei x ± h).
+    function sehOrt(Q, E) {
+      if (Q.y <= 1e-9) return v(Q.x, Q.y);
+      var P = austritt(Q, E), h = 1e-4;
+      var a = v(P.x - h, 0), b = v(P.x + h, 0);
+      var da = luftRichtung(Q, a.x), db = luftRichtung(Q, b.x);
+      if (!da || !db) return null;
+      return schnitt(a, da, b, db);
+    }
+
+    // Vergleichswert in geschlossener Form (nur für die Selbstprüfung):
+    // Abstand des Sehorts vom Austrittspunkt längs des Strahls = L · cos²(Luft) / (N · cos²(Wasser)).
+    function sehOrtFormel(Q, E) {
+      var P = austritt(Q, E), u = P.x - Q.x, L = Math.sqrt(u * u + Q.y * Q.y);
+      var cw = Q.y / L, d = luftRichtung(Q, P.x), cl = -d.y;
+      return minus(P, mal(d, L * cl * cl / (N * cw * cw)));
+    }
+
+    // Strahl von o in Richtung d (nach unten) bis an den Rand des Wasserbereichs
+    function bisRand(o, d, box) {
+      var tx = Infinity, ty = Infinity;
+      if (d.x > 1e-9) tx = (box.r - o.x) / d.x; else if (d.x < -1e-9) tx = (box.l - o.x) / d.x;
+      if (d.y > 1e-9) ty = (box.b - o.y) / d.y;
+      return plus(o, mal(d, Math.min(tx, ty)));
+    }
+
+    return {
+      N: N, v: v, plus: plus, minus: minus, mal: mal, skalar: skalar, kreuz: kreuz, laenge: laenge,
+      einheit: einheit, rad: rad, grad: grad, luftRichtung: luftRichtung, austritt: austritt,
+      schnitt: schnitt, sehOrt: sehOrt, sehOrtFormel: sehOrtFormel, bisRand: bisRand
+    };
+  })();
+  // GEO-ENDE
+
+  var v = GEO.v;
+  var GELB = '#f5c842';
+
+  function pfeilSpitze(p, richtung, farbe) {
+    return '<path d="M 10 0 L -7 -8 L -7 8 Z" fill="' + farbe +
+      '" stroke="#0f1117" stroke-width="1.5" transform="translate(' + z(p.x) + ' ' + z(p.y) + ') rotate(' +
+      z(GEO.grad(Math.atan2(richtung.y, richtung.x))) + ')"/>';
+  }
+  function strecke(a, c, farbe, breite, extra) {
+    return '<line x1="' + z(a.x) + '" y1="' + z(a.y) + '" x2="' + z(c.x) + '" y2="' + z(c.y) +
+      '" stroke="' + farbe + '" stroke-width="' + breite + '" stroke-linecap="round"' + (extra || '') + '/>';
+  }
+  // Lichtstrahl über einen Knickpunkt ins Auge, je Teilstück ein Pfeil in Laufrichtung
+  function lichtweg(punkte) {
+    var html = '';
+    for (var i = 0; i < punkte.length - 1; i++) {
+      var a = punkte[i], b = punkte[i + 1];
+      if (i === punkte.length - 2) b = GEO.minus(b, GEO.mal(GEO.einheit(GEO.minus(b, a)), 17));
+      html += strecke(a, b, GELB, 3);
+      if (GEO.laenge(GEO.minus(b, a)) > 26) {
+        html += pfeilSpitze(GEO.plus(a, GEO.mal(GEO.minus(b, a), 0.55)), GEO.minus(b, a), GELB);
+      }
+    }
+    return html;
+  }
+  var GESTRICHELT = ' stroke-dasharray="7 6" opacity="0.6"';
+
+  function blickRichtung(gruppe, von, nach) {
+    var b = GEO.minus(nach, von);
+    gruppe.querySelector('.augeForm').setAttribute('transform', 'rotate(' + z(GEO.grad(Math.atan2(b.y, b.x))) + ')');
+  }
+
+  function tabelleHtml(zeilen, messung, aktuell, spalten) {
+    var html = '';
+    zeilen.forEach(function (w) {
+      var m = messung[w], ist = (w === aktuell);
+      html += '<tr class="' + (ist ? 'current-row ' : '') + (m !== undefined ? '' : 'locked') + '">' +
+        '<td><span class="row-indicator"></span>' + w + ' cm</td>';
+      for (var k = 0; k < spalten; k++) {
+        html += (m !== undefined) ? '<td>' + m[k] + ' cm</td>' : '<td class="offen">…</td>';
+      }
+      html += '</tr>';
+    });
+    return html;
+  }
+
+  function schriftMass(svg) {
+    var w = svg.getBoundingClientRect().width;
+    if (!w) return null;
+    var texte = svg.querySelectorAll('.bild-text');
+    for (var i = 0; i < texte.length; i++) texte[i].style.fontSize = Math.max(12, 11 * 600 / w) + 'px';
+    return { fs: Math.max(12, 12 * 600 / w), schritt: w < 480 ? 10 : 5 };
+  }
+
+  /* ---------- Reiter ---------- */
+  var MODULE = ['muenze', 'strohhalm'];
+  var beimZeigen = {};
+
+  function zeigeModul(name, adresse) {
+    MODULE.forEach(function (n) {
+      var an = (n === name);
+      $('modul-' + n).hidden = !an;
+      $('reiter-' + n).classList.toggle('aktiv', an);
+      $('reiter-' + n).setAttribute('aria-selected', an ? 'true' : 'false');
+    });
+    if (adresse) {
+      try { history.replaceState(null, '', '#' + name); } catch (f) { /* lokal geöffnet */ }
+    }
+    if (beimZeigen[name]) beimZeigen[name]();
+  }
+
+  MODULE.forEach(function (n) {
+    $('reiter-' + n).addEventListener('click', function () { zeigeModul(n, true); });
+  });
+
+  function ausAdresse() {
+    var h = (location.hash || '').replace('#', '');
+    return MODULE.indexOf(h) >= 0 ? h : null;
+  }
+  window.addEventListener('hashchange', function () { var h = ausAdresse(); if (h) zeigeModul(h, false); });
+
+  /* =====================================================================
+     MODUL 1 · MÜNZE
+     Becken in cm: Wasseroberfläche y = 0, Münze bei (xm | tiefe).
+     Auge 1 läuft auf einem Bogen (Radius RA) um den Oberflächenpunkt über der
+     Startlage der Münze; phi = Winkel gegen die Senkrechte.
+     ===================================================================== */
+  var M1 = (function () {
+    var S = 6, X0 = 330, Y0 = 250;                     // px je cm, Lage von (0 | 0) in der Zeichnung
+    var BECKEN = { l: -44, r: 43, b: 44 };            // Innenmaß: Wände links/rechts, Boden
+    var RA = 36;
+    var START = { tiefe: 20, xm: 0, phi: 41 };
+    var GRENZE = { xm: [-30, 30], phi: [-60, 60], a2x: [-42, 42], a2y: [-36, -4] };
+    var ZEILEN = [10, 20, 30];
+
+    function px(p) { return v(X0 + p.x * S, Y0 + p.y * S); }
+    function cm(p) { return v((p.x - X0) / S, (p.y - Y0) / S); }
+    function augeAufBogen(phi) { return v(RA * Math.sin(GEO.rad(phi)), -RA * Math.cos(GEO.rad(phi))); }
+    // Zweites Auge: etwa 10 cm neben Auge 1, gleiche Höhe
+    function nebenAuge(E1) {
+      return v(begrenze(E1.x >= 10 ? E1.x - 10 : E1.x + 10, GRENZE.a2x[0], GRENZE.a2x[1]), begrenze(E1.y, GRENZE.a2y[0], GRENZE.a2y[1]));
+    }
+    // Schnittpunkt der rückwärts verlängerten Strahlen beider Augen; null, wenn keiner im Wasser liegt
+    function schnittpunkt(Q, E1, E2) {
+      var P1 = GEO.austritt(Q, E1), P2 = GEO.austritt(Q, E2);
+      var X = GEO.schnitt(P1, GEO.minus(P1, E1), P2, GEO.minus(P2, E2));
+      if (!X || X.y <= 0 || X.y > BECKEN.b || X.x < BECKEN.l || X.x > BECKEN.r) return null;
+      return X;
+    }
+    return { S: S, X0: X0, Y0: Y0, BECKEN: BECKEN, RA: RA, START: START, GRENZE: GRENZE, ZEILEN: ZEILEN,
+      px: px, cm: cm, augeAufBogen: augeAufBogen, nebenAuge: nebenAuge, schnittpunkt: schnittpunkt };
+  })();
+
+  (function () {
+    var S = M1.S, B = M1.BECKEN, px = M1.px;
+    var tiefe, xm, phi, auge2, zweites, lot, verl, messung;
+    var svg = $('m1Bild');
+    var el = {
+      muenze: $('m1Muenze'), auge1: $('m1Auge1'), auge2: $('m1Auge2'), auge1Nr: $('m1Auge1Nr'),
+      strahlen: $('m1Strahlen'), lote: $('m1Lote'), verl: $('m1Verlaengerung'), schnittOrt: $('m1SchnittOrt'),
+      hilfM: $('m1HilfMuenze'), hilfS: $('m1HilfSchnitt'), zahlen: $('m1Zahlen'),
+      wert: $('m1Wert'), regler: $('m1Regler'), augeRegler: $('m1AugeRegler'), tabelle: $('m1Tabelle'),
+      zweites: $('m1ZweitesAuge'), lotTaste: $('m1LotTaste'), verlTaste: $('m1VerlTaste')
+    };
+
+    /* Feste Teile: Becken, Wasser, Oberfläche, Beschriftung, Bahn, Skala */
+    (function () {
+      var lo = px(v(B.l, -4)), lu = px(v(B.l, B.b)), ru = px(v(B.r, B.b)), ro = px(v(B.r, -4));
+      $('m1Becken').setAttribute('d', 'M ' + z(lo.x) + ' ' + z(lo.y) + ' L ' + z(lu.x) + ' ' + z(lu.y) +
+        ' L ' + z(ru.x) + ' ' + z(ru.y) + ' L ' + z(ro.x) + ' ' + z(ro.y));
+      var o1 = px(v(B.l, 0)), o2 = px(v(B.r, 0));
+      rechteck($('m1Wasser'), o1.x, o1.y, ru.x, ru.y);
+      linie($('m1Oberflaeche'), o1, o2);
+      $('m1Luft').setAttribute('x', z(o2.x - 8)); $('m1Luft').setAttribute('y', z(o2.y - 10));
+      $('m1WasserText').setAttribute('x', z(o2.x - 8)); $('m1WasserText').setAttribute('y', z(o2.y + 22));
+      var a = px(M1.augeAufBogen(M1.GRENZE.phi[0])), b = px(M1.augeAufBogen(M1.GRENZE.phi[1])), r = M1.RA * S;
+      $('m1Bahn').setAttribute('d', 'M ' + z(a.x) + ' ' + z(a.y) + ' A ' + r + ' ' + r + ' 0 0 1 ' + z(b.x) + ' ' + z(b.y));
+      var g = $('m1Skala'), x0 = px(v(B.l, 0)).x - 6;
+      var l = document.createElementNS(SVGNS, 'line');
+      linie(l, v(x0, px(v(0, 0)).y), v(x0, px(v(0, 40)).y));
+      g.appendChild(l);
+      for (var c = 0; c <= 40; c++) {
+        var lang = (c % 10 === 0), mittel = (c % 5 === 0), y = px(v(0, c)).y;
+        var t = document.createElementNS(SVGNS, 'line');
+        linie(t, v(x0 - (lang ? 11 : (mittel ? 7 : 4)), y), v(x0, y));
+        if (lang) t.setAttribute('stroke-width', '2'); else if (!mittel) t.setAttribute('stroke-width', '1');
+        g.appendChild(t);
+      }
+    })();
+
+    function zeichneSkalaZahlen() {
+      var m = schriftMass(svg);
+      if (!m) return;
+      var x = px(v(B.l, 0)).x - 21;
+      el.zahlen.textContent = '';
+      for (var c = 0; c <= 40; c += m.schritt) {
+        var t = document.createElementNS(SVGNS, 'text');
+        t.setAttribute('x', z(x));
+        t.setAttribute('y', z(px(v(0, c)).y));
+        t.setAttribute('dy', '0.35em');
+        t.setAttribute('text-anchor', 'end');
+        t.setAttribute('font-size', z(m.fs));
+        t.setAttribute('class', 'skala-zahl');
+        t.textContent = String(c);
+        el.zahlen.appendChild(t);
+      }
+      var e = document.createElementNS(SVGNS, 'text');
+      e.setAttribute('x', z(x));
+      e.setAttribute('y', z(px(v(0, 0)).y - m.fs * 1.1));
+      e.setAttribute('dy', '0.35em');
+      e.setAttribute('text-anchor', 'end');
+      e.setAttribute('font-size', z(m.fs));
+      e.setAttribute('class', 'skala-zahl');
+      e.textContent = 'cm';
+      el.zahlen.appendChild(e);
+    }
+
+    function muenze() { return v(xm, tiefe); }
+    function auge1() { return M1.augeAufBogen(phi); }
+    function augen() { return zweites ? [auge1(), auge2] : [auge1()]; }
+
+    function zeichne() {
+      var Q = muenze(), pQ = px(Q), E = augen();
+      var strahlen = '', lote = '', verlaengerung = '';
+      E.forEach(function (Ei, i) {
+        var P = GEO.austritt(Q, Ei), pP = px(P), pE = px(Ei);
+        strahlen += lichtweg([pQ, pP, pE]);
+        if (lot) lote += strecke(px(v(P.x, -10)), px(v(P.x, 10)), '#c9ced6', 2, ' stroke-dasharray="8 5" opacity="0.85"');
+        if (verl) verlaengerung += strecke(pP, px(GEO.bisRand(P, GEO.minus(P, Ei), B)), GELB, 2, GESTRICHELT);
+        blickRichtung(i === 0 ? el.auge1 : el.auge2, pE, pP);
+      });
+      el.strahlen.innerHTML = strahlen;
+      el.lote.innerHTML = lote;
+      el.verl.innerHTML = verlaengerung;
+
+      // Schnittpunkt: nur mit zwei Augen und eingeschalteter Verlängerung
+      var X = (zweites && verl) ? M1.schnittpunkt(Q, E[0], E[1]) : null;
+      el.schnittOrt.innerHTML = X ?
+        '<g transform="translate(' + z(px(X).x) + ' ' + z(px(X).y) + ')" opacity="0.4">' +
+        '<ellipse rx="11" ry="3.6" fill="#d9a93a" stroke="#8a6a1a" stroke-width="1.5"/></g>' : '';
+      linie(el.hilfM, v(px(v(B.l, 0)).x, pQ.y), v(pQ.x - 14, pQ.y));
+      zeige(el.hilfS, !!X);
+      if (X) linie(el.hilfS, v(px(v(B.l, 0)).x, px(X).y), v(px(X).x - 14, px(X).y));
+
+      if (X && M1.ZEILEN.indexOf(tiefe) >= 0 && messung[tiefe] === undefined) messung[tiefe] = [Math.round(X.y)];
+
+      setzePos(el.muenze, pQ);
+      setzePos(el.auge1, px(E[0]));
+      setzePos(el.auge2, px(auge2));
+      zeige(el.auge2, zweites);
+      zeige(el.auge1Nr, zweites);
+
+      el.wert.textContent = 'Tiefe der Münze: ' + tiefe + ' cm';
+      el.regler.value = String(tiefe);
+      el.augeRegler.value = String(phi);
+      schalterSetzen(el.zweites, zweites);
+      schalterSetzen(el.lotTaste, lot);
+      schalterSetzen(el.verlTaste, verl);
+      el.tabelle.innerHTML = tabelleHtml(M1.ZEILEN, messung, tiefe, 1);
+    }
+
+    function setzeTiefe(t) { t = begrenze(Math.round(t), 5, 40); if (t !== tiefe) { tiefe = t; zeichne(); } }
+    function setzeSeite(x) { x = begrenze(Math.round(x), M1.GRENZE.xm[0], M1.GRENZE.xm[1]); if (x !== xm) { xm = x; zeichne(); } }
+    function setzePhi(p) { p = begrenze(Math.round(p), M1.GRENZE.phi[0], M1.GRENZE.phi[1]); if (p !== phi) { phi = p; zeichne(); } }
+    function setzeAuge2(x, y) {
+      x = begrenze(Math.round(x), M1.GRENZE.a2x[0], M1.GRENZE.a2x[1]);
+      y = begrenze(Math.round(y), M1.GRENZE.a2y[0], M1.GRENZE.a2y[1]);
+      if (x !== auge2.x || y !== auge2.y) { auge2 = v(x, y); zeichne(); }
+    }
+
+    ziehbar(el.muenze, svg, function () { return px(muenze()); }, function (p) { setzeSeite(M1.cm(p).x); },
+      function (dx) { setzeSeite(xm + dx); });
+    ziehbar(el.auge1, svg, function () { return px(auge1()); }, function (p) {
+      var c = M1.cm(p);
+      setzePhi(GEO.grad(Math.atan2(c.x, -c.y)));
+    }, function (dx) { setzePhi(phi + dx); });
+    ziehbar(el.auge2, svg, function () { return px(auge2); }, function (p) { var c = M1.cm(p); setzeAuge2(c.x, c.y); },
+      function (dx, dy) { setzeAuge2(auge2.x + dx, auge2.y + dy); });
+
+    el.regler.addEventListener('input', function () { setzeTiefe(Number(el.regler.value)); });
+    $('m1Minus').addEventListener('click', function () { setzeTiefe(tiefe - 1); });
+    $('m1Plus').addEventListener('click', function () { setzeTiefe(tiefe + 1); });
+    el.augeRegler.addEventListener('input', function () { setzePhi(Number(el.augeRegler.value)); });
+    $('m1AugeMinus').addEventListener('click', function () { setzePhi(phi - 1); });
+    $('m1AugePlus').addEventListener('click', function () { setzePhi(phi + 1); });
+    el.zweites.addEventListener('click', function () {
+      zweites = !zweites;
+      if (zweites) auge2 = M1.nebenAuge(auge1());
+      zeichne();
+    });
+    el.lotTaste.addEventListener('click', function () { lot = !lot; zeichne(); });
+    el.verlTaste.addEventListener('click', function () { verl = !verl; zeichne(); });
+
+    function startlage() {
+      tiefe = M1.START.tiefe; xm = M1.START.xm; phi = M1.START.phi;
+      auge2 = M1.nebenAuge(M1.augeAufBogen(phi));
+      zweites = false; lot = false; verl = false; messung = {};
+    }
+    $('m1Reset').addEventListener('click', function () { startlage(); zeichne(); });
+
+    beimZeigen.muenze = zeichneSkalaZahlen;
+    window.addEventListener('resize', function () { if (!$('modul-muenze').hidden) zeichneSkalaZahlen(); });
+
+    startlage();
+    zeichneSkalaZahlen();
+    zeichne();
+  })();
+
+  /* =====================================================================
+     MODUL 2 · STROHHALM
+     Glas in cm, Höhe nach oben gemessen: Boden innen Y = 0, Innenbreite 0 … 15,
+     Höhe 20. Strohhalm gerade, 35° gegen die Senkrechte, unteres Ende am Boden.
+     Für die Rechnung wird in Tiefe unter der Wasseroberfläche umgerechnet.
+     ===================================================================== */
+  var H2 = (function () {
+    var S = 11, X0 = 70, Y0 = 490;                    // px je cm, Lage von Boden-innen-links
+    var GLAS = { l: 0, r: 15, h: 20, wand: 0.4, boden: 0.6 };
+    var HALM = { x: 0.8, winkel: 35, laenge: 30, dicke: 0.7 };
+    var BOGEN = { x: 7.5, y: 0, r: 40 };              // Bogen des Auges um die Bodenmitte
+    var START = { stand: 0, psi: 15 };
+    var GRENZE = { stand: [0, 15], psi: [-10, 45] };
+    var ZEILEN = [5, 10, 15];
+    var richtung = v(Math.sin(HALM.winkel * Math.PI / 180), Math.cos(HALM.winkel * Math.PI / 180));
+
+    function px(p) { return v(X0 + p.x * S, Y0 - p.y * S); }
+    function cm(p) { return v((p.x - X0) / S, (Y0 - p.y) / S); }
+    function auge(psi) { var r = psi * Math.PI / 180; return v(BOGEN.x + BOGEN.r * Math.sin(r), BOGEN.y + BOGEN.r * Math.cos(r)); }
+    function halmPunkt(t) { return v(HALM.x + t * richtung.x, t * richtung.y); }
+    function unten() { return halmPunkt(0); }
+    function oben() { return halmPunkt(HALM.laenge); }
+    // Umrechnung Höhe ↔ Tiefe unter der Oberfläche (für GEO)
+    function tief(p, stand) { return v(p.x, stand - p.y); }
+    function hoch(p, stand) { return v(p.x, stand - p.y); }
+    // Ort, an dem das Auge den Punkt p (Höhe) sieht
+    function gesehen(p, E, stand) {
+      if (p.y >= stand) return p;
+      var o = GEO.sehOrt(tief(p, stand), tief(E, stand));
+      return o ? hoch(o, stand) : p;
+    }
+    // Verlauf des Strohhalms, so wie das Auge ihn sieht
+    function gesehenerHalm(E, stand) {
+      var tW = stand > 0 ? Math.min(stand / richtung.y, HALM.laenge) : 0, pkt = [], n = 48;
+      if (tW > 0) for (var k = 0; k <= n; k++) pkt.push(gesehen(halmPunkt(tW * k / n), E, stand));
+      else pkt.push(unten());
+      if (tW < HALM.laenge) pkt.push(oben());
+      return pkt;
+    }
+    return { S: S, X0: X0, Y0: Y0, GLAS: GLAS, HALM: HALM, BOGEN: BOGEN, START: START, GRENZE: GRENZE, ZEILEN: ZEILEN,
+      richtung: richtung, px: px, cm: cm, auge: auge, halmPunkt: halmPunkt, unten: unten, oben: oben,
+      tief: tief, hoch: hoch, gesehen: gesehen, gesehenerHalm: gesehenerHalm };
+  })();
+
+  (function () {
+    var S = H2.S, G = H2.GLAS, px = H2.px;
+    var stand, psi, echtAn, strahlAn, verlAn, messung;
+    var svg = $('h2Bild');
+    var el = {
+      halm: $('h2Halm'), echt: $('h2Echt'), wasser: $('h2Wasser'), oberflaeche: $('h2Oberflaeche'),
+      strahlen: $('h2Strahlen'), verl: $('h2Verlaengerung'), auge: $('h2Auge'),
+      wert: $('h2Wert'), regler: $('h2Regler'), augeRegler: $('h2AugeRegler'), tabelle: $('h2Tabelle'),
+      echtTaste: $('h2EchtTaste'), strahlTaste: $('h2StrahlTaste'), verlTaste: $('h2VerlTaste')
+    };
+
+    /* Feste Teile: Glas, Bahn, Umriss des wirklichen Strohhalms */
+    (function () {
+      var w = G.wand, b = G.boden;
+      var pts = [v(G.l - w, G.h), v(G.l - w, -b), v(G.r + w, -b), v(G.r + w, G.h), v(G.r, G.h), v(G.r, 0), v(G.l, 0), v(G.l, G.h)];
+      $('h2Glas').setAttribute('d', pts.map(function (p, i) { var q = px(p); return (i ? 'L ' : 'M ') + z(q.x) + ' ' + z(q.y); }).join(' ') + ' Z');
+      var a = px(H2.auge(H2.GRENZE.psi[0])), c = px(H2.auge(H2.GRENZE.psi[1])), r = H2.BOGEN.r * S;
+      $('h2Bahn').setAttribute('d', 'M ' + z(a.x) + ' ' + z(a.y) + ' A ' + r + ' ' + r + ' 0 0 1 ' + z(c.x) + ' ' + z(c.y));
+      var n = v(H2.richtung.y * H2.HALM.dicke / 2, -H2.richtung.x * H2.HALM.dicke / 2);
+      var u = H2.unten(), o = H2.oben();
+      var ecken = [GEO.plus(u, n), GEO.plus(o, n), GEO.minus(o, n), GEO.minus(u, n)];
+      el.echt.setAttribute('d', ecken.map(function (p, i) { var q = px(p); return (i ? 'L ' : 'M ') + z(q.x) + ' ' + z(q.y); }).join(' ') + ' Z');
+      el.halm.setAttribute('stroke-width', z(H2.HALM.dicke * S));
+    })();
+
+    function zeichne() {
+      var E = H2.auge(psi), pE = px(E), Bu = H2.unten();
+      var halm = H2.gesehenerHalm(E, stand);
+      el.halm.setAttribute('d', halm.map(function (p, i) { var q = px(p); return (i ? 'L ' : 'M ') + z(q.x) + ' ' + z(q.y); }).join(' '));
+      zeige(el.echt, echtAn);
+
+      zeige(el.wasser, stand > 0);
+      zeige(el.oberflaeche, stand > 0);
+      if (stand > 0) {
+        var wl = px(v(G.l, stand)), wr = px(v(G.r, stand));
+        rechteck(el.wasser, wl.x, wl.y, wr.x, px(v(G.r, 0)).y);
+        linie(el.oberflaeche, wl, wr);
+      }
+
+      var strahlen = '', verlaengerung = '', ziel = Bu, gesehenB = null;
+      if (strahlAn) {
+        if (stand > 0) {
+          var Pt = GEO.austritt(H2.tief(Bu, stand), H2.tief(E, stand)), P = H2.hoch(Pt, stand);
+          gesehenB = H2.gesehen(Bu, E, stand);
+          strahlen = lichtweg([px(Bu), px(P), pE]);
+          if (verlAn) verlaengerung = strecke(px(P), px(gesehenB), GELB, 2, GESTRICHELT);
+          ziel = P;
+        } else {
+          strahlen = lichtweg([px(Bu), pE]);
+        }
+      } else if (stand > 0) {
+        ziel = H2.hoch(GEO.austritt(H2.tief(Bu, stand), H2.tief(E, stand)), stand);
+      }
+      el.strahlen.innerHTML = strahlen;
+      el.verl.innerHTML = verlaengerung;
+      setzePos(el.auge, pE);
+      blickRichtung(el.auge, pE, px(ziel));
+
+      if (strahlAn && gesehenB && H2.ZEILEN.indexOf(stand) >= 0 && messung[stand] === undefined) {
+        messung[stand] = [Math.round(stand - Bu.y), Math.round(stand - gesehenB.y)];
+      }
+
+      el.wert.textContent = 'Wasserstand: ' + stand + ' cm';
+      el.regler.value = String(stand);
+      el.augeRegler.value = String(psi);
+      schalterSetzen(el.echtTaste, echtAn);
+      schalterSetzen(el.strahlTaste, strahlAn);
+      schalterSetzen(el.verlTaste, verlAn);
+      el.tabelle.innerHTML = tabelleHtml(H2.ZEILEN, messung, stand, 2);
+    }
+
+    function setzeStand(s) { s = begrenze(Math.round(s), H2.GRENZE.stand[0], H2.GRENZE.stand[1]); if (s !== stand) { stand = s; zeichne(); } }
+    function setzePsi(p) { p = begrenze(Math.round(p), H2.GRENZE.psi[0], H2.GRENZE.psi[1]); if (p !== psi) { psi = p; zeichne(); } }
+
+    ziehbar(el.auge, svg, function () { return px(H2.auge(psi)); }, function (p) {
+      var c = H2.cm(p);
+      setzePsi(GEO.grad(Math.atan2(c.x - H2.BOGEN.x, c.y - H2.BOGEN.y)));
+    }, function (dx) { setzePsi(psi + dx); });
+
+    el.regler.addEventListener('input', function () { setzeStand(Number(el.regler.value)); });
+    $('h2Minus').addEventListener('click', function () { setzeStand(stand - 1); });
+    $('h2Plus').addEventListener('click', function () { setzeStand(stand + 1); });
+    el.augeRegler.addEventListener('input', function () { setzePsi(Number(el.augeRegler.value)); });
+    $('h2AugeMinus').addEventListener('click', function () { setzePsi(psi - 1); });
+    $('h2AugePlus').addEventListener('click', function () { setzePsi(psi + 1); });
+    el.echtTaste.addEventListener('click', function () { echtAn = !echtAn; zeichne(); });
+    el.strahlTaste.addEventListener('click', function () { strahlAn = !strahlAn; zeichne(); });
+    el.verlTaste.addEventListener('click', function () { verlAn = !verlAn; zeichne(); });
+
+    function startlage() {
+      stand = H2.START.stand; psi = H2.START.psi;
+      echtAn = false; strahlAn = false; verlAn = false; messung = {};
+    }
+    $('h2Reset').addEventListener('click', function () { startlage(); zeichne(); });
+
+    beimZeigen.strohhalm = function () { schriftMass(svg); };
+
+    startlage();
+    zeichne();
+  })();
+
+  zeigeModul(ausAdresse() || 'muenze', false);
+})();
+</script>
+</body>
+</html>
