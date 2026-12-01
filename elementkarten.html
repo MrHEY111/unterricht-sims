@@ -327,7 +327,7 @@
   </section>
 </div>
 
-<p class="hint">Ziehe die Karten ins Raster oder tippe erst eine Karte und dann ein Feld an. Tippe eine Karte an, um alle Angaben zu sehen.</p>
+<p class="hint">Ziehe die Karten ins Raster oder tippe erst eine Karte und dann ein Feld an. Tippe eine Karte an, um alle Angaben zu sehen. Zum Tauschen ziehe eine Karte auf eine andere.</p>
 
 <section class="card raster-wrap">
   <div class="raster" id="raster"></div>
@@ -470,11 +470,17 @@
   }
 
   // Jede Änderung macht die letzte Prüfung ungültig.
+  // Ist der Stapel danach leer, läuft die Prüfung von „Ordnung prüfen“ automatisch.
   function nachZug() {
     zustand.auswahl = null;
     zustand.falsch = new Set();
     zustand.meldungen = [];
-    zeichnen();
+    if (imStapel().length === 0) {
+      pruefen();
+      rueckmeldungZeigen();
+    } else {
+      zeichnen();
+    }
   }
 
   /* ---------- Ordnung prüfen ---------- */
@@ -645,12 +651,8 @@
   function karteAntippen(id) {
     zustand.detail = id;
     if (istFest(id) || zustand.geordnet) { zustand.auswahl = null; zeichnen(); return; }
-    const ausw = zustand.auswahl;
-    if (ausw === id) { zustand.auswahl = null; zeichnen(); return; }
-    if (ausw !== null && zustand.pos[id] !== null) {   // angetippte Karte liegt im Raster: ihr Feld ist das Ziel
-      setzen(ausw, zustand.pos[id]);
-      return;
-    }
+    // Antippen tauscht nie: getauscht wird nur per Ziehen.
+    if (zustand.auswahl === id) { zustand.auswahl = null; zeichnen(); return; }
     zustand.auswahl = id;
     zeichnen();
   }
@@ -764,10 +766,14 @@
 
   /* ---------- Tasten ---------- */
 
-  $('tastePruefen').addEventListener('click', () => {
-    pruefen();
+  function rueckmeldungZeigen() {
     const rm = $('rueckmeldung').getBoundingClientRect();
     if (rm.bottom > window.innerHeight) $('rueckmeldung').scrollIntoView({ block: 'nearest', behavior: ruhig ? 'auto' : 'smooth' });
+  }
+
+  $('tastePruefen').addEventListener('click', () => {
+    pruefen();
+    rueckmeldungZeigen();
   });
 
   $('tasteZurueck').addEventListener('click', () => { grundzustand(); zeichnen(); });
