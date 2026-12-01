@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ordnung in den Elementen</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --muted: #7b82a0;
+    --blue: #4a9eff;
+    --blue-dim: #1e3a5f;
+    --yellow: #f5c842;
+    --red: #e74c3c;
+    --green: #2ecc71;
+    --name: #9dff9a;
+    --entdeckt: #ff9f43;
+    --radius: 12px;
+    --kw: 120px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 6px 12px 28px;
+  }
+
+  button { font: inherit; color: inherit; touch-action: manipulation; }
+
+  .seite {
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .box-titel {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* KOPFZEILE: Kopf · Regeln · Bedienung */
+  .oben { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  @media (min-width: 640px) {
+    .oben { grid-template-columns: minmax(0, 1fr) 290px; }
+    .kopf { grid-column: 1 / -1; }
+  }
+  @media (min-width: 980px) {
+    .oben { grid-template-columns: auto minmax(0, 1fr) 290px; align-items: stretch; }
+    .kopf { grid-column: auto; text-align: left; align-self: center; }
+  }
+
+  .kopf { text-align: center; }
+  .label-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--blue);
+    background: var(--blue-dim);
+    border: 1px solid var(--blue);
+    padding: 3px 10px;
+    border-radius: 4px;
+    margin-bottom: 4px;
+  }
+  h1 { font-size: 21px; font-weight: 600; line-height: 1.25; }
+
+  .regeln { padding: 8px 14px 10px; }
+  .regeln ol { padding-left: 20px; margin-top: 4px; font-size: 13.5px; line-height: 1.45; }
+
+  .bedienung { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+  .tasten { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .status { font-size: 13px; color: var(--muted); text-align: center; }
+  .status b { color: var(--text); font-weight: 600; }
+
+  .taste {
+    min-height: 40px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.2s, background 0.2s, transform 0.1s;
+  }
+  .taste:active:not(:disabled) { transform: scale(0.97); }
+  .taste.primaer { border-color: var(--blue); background: rgba(74,158,255,0.16); color: #cfe4ff; }
+  .taste.aufdecken { border-color: var(--name); background: rgba(157,255,154,0.10); color: #d8ffd6; }
+  .taste.aufdecken.ent { border-color: var(--entdeckt); background: rgba(255,159,67,0.12); color: #ffe0c2; }
+  .taste.aktiv { opacity: 0.55; cursor: default; }
+  .taste[hidden] { display: none; }
+
+  .hint { font-size: 12.5px; color: var(--muted); line-height: 1.45; text-align: center; }
+
+  /* RASTER */
+  .raster-wrap { padding: 8px 10px 10px; }
+  .raster {
+    display: grid;
+    grid-template-columns: 52px repeat(7, minmax(0, 1fr));
+    gap: 6px;
+    align-items: stretch;
+  }
+  .spalten-kopf, .zeilen-kopf {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .zeilen-kopf { justify-content: flex-start; }
+
+  .zelle {
+    min-height: 68px;
+    border-radius: 9px;
+    border: 1.5px dashed #3a4060;
+    display: flex;
+    min-width: 0;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .zelle.fest-zeile { border: none; }
+  .zelle.frei { cursor: pointer; }
+  .zelle.ziel { border-color: var(--blue); border-style: solid; background: rgba(74,158,255,0.14); }
+  .zelle.gewaehlt-ziel.frei { border-color: rgba(74,158,255,0.55); }
+  .zelle > .karte { flex: 1; }
+
+  /* KARTEN */
+  .karte {
+    position: relative;
+    min-width: 0;
+    min-height: 68px;
+    padding: 4px 7px;
+    border-radius: 9px;
+    border: 1.5px solid #3d4a6b;
+    background: var(--surface2);
+    font-size: 12px;
+    line-height: 1.2;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .karte.beweglich {
+    touch-action: none;
+    cursor: grab;
+    box-shadow: 0 2px 0 rgba(0,0,0,0.45), 0 3px 8px rgba(0,0,0,0.25);
+  }
+  .karte.liegt {
+    background: #151821;
+    border: 1.5px solid #2a2f40;
+    box-shadow: none;
+    touch-action: manipulation;
+  }
+  .karte.liegt .k-kopf b { color: #c9cde0; }
+  .karte.gewaehlt { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(74,158,255,0.55); }
+  .karte.angezeigt:not(.gewaehlt) { border-color: #6b7598; }
+  .karte.falsch { border-color: var(--red); background: rgba(231,76,60,0.14); }
+  .karte.falsch::after {
+    content: "!";
+    position: absolute; top: 3px; right: 4px;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--red); color: #fff;
+    font-size: 11px; font-weight: 700; line-height: 16px; text-align: center;
+  }
+  .karte.falsch .k-masse { margin-right: 16px; }
+  .karte.wird-gezogen { opacity: 0.3; }
+  .karte.geist {
+    position: fixed; z-index: 1000; pointer-events: none;
+    opacity: 0.94; transform: scale(1.06) rotate(-2deg);
+    box-shadow: 0 10px 24px rgba(0,0,0,0.55);
+  }
+  .karte:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+
+  .k-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+  .k-kopf b { font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .k-masse { font-size: 13px; font-weight: 600; color: #cfe4ff; white-space: nowrap; }
+  .k-zeile { color: #c4c9db; }
+  .k-h span { white-space: nowrap; }
+  .k-name { margin-top: 2px; color: var(--name); font-weight: 600; }
+
+  .karte.entdeckung {
+    border: 1.5px dashed var(--entdeckt);
+    background: rgba(255,159,67,0.10);
+    cursor: default;
+  }
+  .karte.entdeckung .k-name { color: #ffd2a6; margin-top: 0; font-size: 13px; }
+
+  /* UNTERER BEREICH: Stapel/Entdeckungen · Seitenspalte */
+  .unten { display: grid; grid-template-columns: 1fr; gap: 8px; align-items: start; }
+  @media (min-width: 760px) {
+    .unten { grid-template-columns: minmax(0, 1fr) 290px; }
+  }
+  .links, .rechts { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+  .stapel-wrap { padding: 8px 10px 10px; }
+  .stapel-wrap[hidden] { display: none; }
+  #stapel {
+    margin-top: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 80px;
+    border-radius: 9px;
+    padding: 3px;
+    border: 1.5px solid transparent;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  #stapel.ziel { border-color: var(--blue); background: rgba(74,158,255,0.10); }
+  #stapel .karte { width: var(--kw); flex: 0 0 auto; }
+
+  .rueckmeldung { padding: 8px 12px 10px; }
+  .rueckmeldung[hidden] { display: none; }
+  .rueckmeldung ul { list-style: none; margin-top: 4px; display: flex; flex-direction: column; gap: 5px; }
+  .rueckmeldung li { font-size: 13px; line-height: 1.4; padding-left: 14px; position: relative; }
+  .rueckmeldung li::before {
+    content: ""; position: absolute; left: 0; top: 6px;
+    width: 7px; height: 7px; border-radius: 50%; background: var(--muted);
+  }
+  .rueckmeldung li.falsch::before { background: var(--red); }
+  .rueckmeldung li.gut { color: #d8ffd6; }
+  .rueckmeldung li.gut::before { background: var(--green); }
+
+  .detail { padding: 8px 12px 12px; min-height: 120px; }
+  .detail h2 { font-size: 16px; font-weight: 700; margin: 4px 0 4px; }
+  .detail dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; font-size: 13px; line-height: 1.4; }
+  .detail dt { color: var(--muted); }
+  .detail dd.name { color: var(--name); font-weight: 600; }
+
+  /* ENTDECKUNGEN */
+  .entdeckungen { padding: 8px 10px 10px; }
+  .entdeckungen[hidden] { display: none; }
+  .vergleich-liste { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 6px; }
+  @media (min-width: 640px) { .vergleich-liste { grid-template-columns: 1fr 1fr; } }
+  .vergleich { border: 1px solid rgba(255,159,67,0.45); border-radius: 9px; overflow: hidden; }
+  .vergleich h3 {
+    font-size: 13.5px; font-weight: 600; color: #ffd2a6;
+    padding: 7px 10px; background: rgba(255,159,67,0.08); border-bottom: 1px solid rgba(255,159,67,0.3);
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    padding: 6px 8px; text-align: left; font-size: 11.5px; font-weight: 600;
+    color: var(--muted); background: var(--surface2); border-bottom: 1px solid var(--border);
+  }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td { padding: 6px 8px; font-size: 13px; line-height: 1.35; vertical-align: top; }
+  td:first-child { color: var(--muted); }
+
+  /* SCHMALE BILDSCHIRME: kompakte Karten */
+  @media (max-width: 639px) {
+    body { padding: 8px 6px 28px; }
+    h1 { font-size: 19px; }
+    .raster-wrap, .stapel-wrap, .entdeckungen { padding: 6px; }
+    .raster { grid-template-columns: 16px repeat(7, minmax(0, 1fr)); gap: 3px; }
+    .zeilen-kopf { writing-mode: vertical-rl; transform: rotate(180deg); justify-content: center; font-size: 10px; }
+    .spalten-kopf { font-size: 9px; letter-spacing: 0; line-height: 1.1; }
+    .zelle, .karte { min-height: 66px; }
+    .karte { padding: 3px 3px; font-size: 10px; border-radius: 7px; }
+    .k-kopf { flex-direction: column; gap: 0; }
+    .k-kopf b, .k-masse { font-size: 11px; }
+    .k-wort, .k-lang { display: none; }
+    #stapel { gap: 3px; }
+    .karte.falsch::after { width: 13px; height: 13px; line-height: 13px; font-size: 9px; top: 2px; right: 2px; }
+    .karte.falsch .k-masse { margin-right: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<div class="oben">
+  <header class="kopf">
+    <div class="label-tag">Chemie · Jahrgang 9</div>
+    <h1>Ordnung in den Elementen</h1>
+  </header>
+
+  <section class="card regeln">
+    <div class="box-titel">Mendelejews Regeln</div>
+    <ol>
+      <li>Lege die Karten in einer Zeile nach steigender Atommasse.</li>
+      <li>Lege Karten mit ähnlichen Eigenschaften untereinander.</li>
+    </ol>
+  </section>
+
+  <section class="card bedienung">
+    <div class="tasten">
+      <button type="button" class="taste primaer" id="tastePruefen">Ordnung prüfen</button>
+      <button type="button" class="taste" id="tasteZurueck">Zurücksetzen</button>
+      <button type="button" class="taste aufdecken" id="tasteNamen" hidden aria-pressed="false">Namen aufdecken</button>
+      <button type="button" class="taste aufdecken ent" id="tasteEntdeckungen" hidden aria-pressed="false">Entdeckungen nach 1869</button>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+  </section>
+</div>
+
+<p class="hint">Ziehe die Karten ins Raster oder tippe erst eine Karte und dann ein Feld an. Tippe eine Karte an, um alle Angaben zu sehen.</p>
+
+<section class="card raster-wrap">
+  <div class="raster" id="raster"></div>
+</section>
+
+<div class="unten">
+  <div class="links">
+    <section class="card stapel-wrap" id="stapelWrap">
+      <div class="box-titel">Kartenstapel</div>
+      <div id="stapel" aria-label="Kartenstapel"></div>
+    </section>
+    <section class="card entdeckungen" id="entdeckungen" hidden></section>
+  </div>
+  <div class="rechts">
+    <section class="card rueckmeldung" id="rueckmeldung" hidden aria-live="polite">
+      <div class="box-titel">Rückmeldung</div>
+      <ul id="meldungen"></ul>
+    </section>
+    <section class="card detail" id="detail" aria-live="polite">
+      <div class="box-titel">Angaben zur Karte</div>
+      <div id="detailInhalt"></div>
+    </section>
+  </div>
+</div>
+
+</div>
+
+<script>
+  /* ---------- Daten (Wissensstand 1869; Atommassen gerundet auf heutige Werte) ---------- */
+  // n/s = Name und Symbol: erscheinen erst nach „Namen aufdecken“ im Dokument.
+  const KARTEN = {
+    14: { m: '7',    z: 'fest',      h: 1, n: 'Lithium',     s: 'Li', a: 'weiches, silbrig glänzendes Metall, leichter als Wasser', v: 'reagiert heftig mit Wasser' },
+    3:  { m: '9',    z: 'fest',      h: 2, n: 'Beryllium',   s: 'Be', a: 'hartes, grau glänzendes Leichtmetall', v: 'reagiert nicht mit Wasser' },
+    17: { m: '11',   z: 'fest',      h: 3, n: 'Bor',         s: 'B',  a: 'schwarzbraunes Pulver oder sehr harte schwarze Kristalle', v: 'leitet den Strom schlecht' },
+    8:  { m: '12',   z: 'fest',      h: 4, n: 'Kohlenstoff', s: 'C',  a: 'schwarzer, weicher Feststoff oder farblose, sehr harte Kristalle', v: 'verbrennt zu einem farblosen Gas' },
+    11: { m: '14',   z: 'gasförmig', h: 3, n: 'Stickstoff',  s: 'N',  a: 'farbloses Gas ohne Geruch', v: 'reagiert kaum; die Wasserstoffverbindung ist ein Gas mit stechendem Geruch' },
+    1:  { m: '16',   z: 'gasförmig', h: 2, n: 'Sauerstoff',  s: 'O',  a: 'farbloses Gas ohne Geruch', v: 'ein glimmender Holzspan flammt darin auf; die Wasserstoffverbindung ist eine farblose Flüssigkeit' },
+    19: { m: '19',   z: 'gasförmig', h: 1, n: 'Fluor',       s: 'F',  a: 'blassgelbes Gas mit stechendem Geruch, sehr giftig', v: 'reagiert mit fast allem; die Wasserstoffverbindung löst sich in Wasser zu einer Säure' },
+    6:  { m: '23',   z: 'fest',      h: 1, n: 'Natrium',     s: 'Na', a: 'weiches, silbrig glänzendes Metall, lässt sich mit dem Messer schneiden', v: 'reagiert heftig mit Wasser' },
+    12: { m: '24',   z: 'fest',      h: 2, n: 'Magnesium',   s: 'Mg', a: 'silbrig glänzendes Leichtmetall, verbrennt mit grellem weißem Licht', v: 'reagiert mit heißem Wasser langsam' },
+    2:  { m: '27',   z: 'fest',      h: 3, n: 'Aluminium',   s: 'Al', a: 'silbrig glänzendes Leichtmetall, leitet den Strom gut', v: 'reagiert nicht mit Wasser' },
+    15: { m: '28',   z: 'fest',      h: 4, n: 'Silicium',    s: 'Si', a: 'grau glänzende, harte und spröde Kristalle', v: 'leitet den Strom schlecht' },
+    9:  { m: '31',   z: 'fest',      h: 3, n: 'Phosphor',    s: 'P',  a: 'weißer oder roter Feststoff', v: 'die weiße Form entzündet sich an der Luft von selbst; die Wasserstoffverbindung ist ein giftiges Gas mit üblem Geruch' },
+    18: { m: '32',   z: 'fest',      h: 2, n: 'Schwefel',    s: 'S',  a: 'gelber, spröder Feststoff', v: 'die Wasserstoffverbindung ist ein giftiges Gas und riecht nach faulen Eiern' },
+    4:  { m: '35,5', z: 'gasförmig', h: 1, n: 'Chlor',       s: 'Cl', a: 'gelbgrünes Gas mit stechendem Geruch, giftig', v: 'die Wasserstoffverbindung löst sich in Wasser zu einer Säure' },
+    10: { m: '39',   z: 'fest',      h: 1, n: 'Kalium',      s: 'K',  a: 'weiches, silbrig glänzendes Metall, lässt sich mit dem Messer schneiden', v: 'reagiert sehr heftig mit Wasser' },
+    16: { m: '40',   z: 'fest',      h: 2, n: 'Calcium',     s: 'Ca', a: 'silbrig glänzendes Metall', v: 'reagiert mit kaltem Wasser, es steigen Gasblasen auf' },
+    5:  { m: '75',   z: 'fest',      h: 3, n: 'Arsen',       s: 'As', a: 'grau, metallisch glänzend, spröde, giftig', v: 'die Wasserstoffverbindung ist ein giftiges Gas mit üblem Geruch' },
+    13: { m: '79',   z: 'fest',      h: 2, n: 'Selen',       s: 'Se', a: 'grauer, spröder Feststoff', v: 'die Wasserstoffverbindung ist ein giftiges Gas mit üblem Geruch' },
+    7:  { m: '80',   z: 'flüssig',   h: 1, n: 'Brom',        s: 'Br', a: 'rotbraune Flüssigkeit, verdampft leicht, stechender Geruch, giftig', v: 'die Wasserstoffverbindung löst sich in Wasser zu einer Säure' }
+  };
+
+  // Lösungsraster (Zeile 1 liegt fest); null = bleibt frei
+  const LOESUNG = [
+    [14, 3, 17, 8, 11, 1, 19],
+    [6, 12, 2, 15, 9, 18, 4],
+    [10, 16, null, null, 5, 13, 7]
+  ];
+  const STAPEL_START = [6, 13, 2, 16, 9, 4, 15, 10, 18, 5, 12, 7];
+
+  const ZIEL = {};   // Kartennummer -> "zeile,spalte" (1-basiert)
+  LOESUNG.forEach((reihe, r) => reihe.forEach((id, c) => { if (id !== null) ZIEL[id] = `${r + 1},${c + 1}`; }));
+
+  const ENTDECKUNGEN = [
+    { feld: '3,3', name: 'Gallium (Ga)', kurz: 'entdeckt 1875', masse: '69,7 u',
+      titel: 'Zeile 3, Spalte 3 — Gallium (Ga), entdeckt 1875',
+      zeilen: [['Atommasse', 'etwa 68 u', '69,7 u'],
+               ['Dichte', '5,9 g/cm³', '5,9 g/cm³'],
+               ['Schmelzen', 'schmilzt leicht', 'schmilzt schon bei 30 °C']] },
+    { feld: '3,4', name: 'Germanium (Ge)', kurz: 'entdeckt 1886', masse: '72,6 u',
+      titel: 'Zeile 3, Spalte 4 — Germanium (Ge), entdeckt 1886 von Clemens Winkler',
+      zeilen: [['Atommasse', 'etwa 72 u', '72,6 u'],
+               ['Dichte', '5,5 g/cm³', '5,3 g/cm³'],
+               ['Aussehen', 'dunkelgrau, metallisch', 'grauweiß, metallisch glänzend'],
+               ['bindet Wasserstoff-Atome', '4', '4']] }
+  ];
+
+  const MELDUNG_ALLES = 'Alle Karten liegen so, wie Mendelejew sie geordnet hätte. Zwei Plätze sind frei geblieben.';
+
+  /* ---------- Zustand ---------- */
+  const zustand = {
+    pos: {},            // bewegliche Karte -> "zeile,spalte" oder null (Stapel)
+    auswahl: null,      // angetippte bewegliche Karte (für Antippen-Antippen)
+    detail: null,       // Karte im Detailfeld
+    falsch: new Set(),  // markierte Karten nach „Ordnung prüfen“
+    meldungen: [],      // [{text, art}]
+    geordnet: false,    // vollständig richtig geordnet -> Aufdecken möglich, Raster fest
+    namen: false,
+    entdeckungen: false
+  };
+
+  const $ = id => document.getElementById(id);
+  const istFest = id => ZIEL[id] && ZIEL[id].startsWith('1,');
+  const ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function grundzustand() {
+    STAPEL_START.forEach(id => { zustand.pos[id] = null; });
+    zustand.auswahl = null;
+    zustand.detail = null;
+    zustand.falsch = new Set();
+    zustand.meldungen = [];
+    zustand.geordnet = false;
+    zustand.namen = false;
+    zustand.entdeckungen = false;
+  }
+
+  function karteAm(feld) {
+    const [r, c] = feld.split(',').map(Number);
+    if (r === 1) return LOESUNG[0][c - 1];
+    return STAPEL_START.find(id => zustand.pos[id] === feld) ?? null;
+  }
+
+  const imStapel = () => STAPEL_START.filter(id => zustand.pos[id] === null);
+
+  function stapelText(n) {
+    return n === 1 ? 'Noch 1 Karte im Stapel.' : `Noch ${n} Karten im Stapel.`;
+  }
+
+  const wasserstoff = h => `bindet ${h} Wasserstoff-Atom${h === 1 ? '' : 'e'}`;
+
+  /* ---------- Spielzüge ---------- */
+
+  // Karte auf ein Feld (Zeile 2/3) legen; liegt dort schon eine Karte, wird getauscht.
+  function setzen(id, feld) {
+    if (zustand.geordnet || istFest(id)) return;
+    const herkunft = zustand.pos[id];
+    if (herkunft === feld) { zustand.auswahl = null; zeichnen(); return; }
+    const belegt = karteAm(feld);
+    if (belegt !== null && belegt !== id) zustand.pos[belegt] = herkunft;   // Tausch (ggf. zurück in den Stapel)
+    zustand.pos[id] = feld;
+    zustand.detail = id;
+    nachZug();
+  }
+
+  function zurueckInStapel(id) {
+    if (zustand.geordnet || istFest(id) || zustand.pos[id] === null) return;
+    zustand.pos[id] = null;
+    zustand.detail = id;
+    nachZug();
+  }
+
+  // Jede Änderung macht die letzte Prüfung ungültig.
+  function nachZug() {
+    zustand.auswahl = null;
+    zustand.falsch = new Set();
+    zustand.meldungen = [];
+    zeichnen();
+  }
+
+  /* ---------- Ordnung prüfen ---------- */
+
+  function pruefen() {
+    const liegend = STAPEL_START
+      .filter(id => zustand.pos[id] !== null)
+      .map(id => ({ id, feld: zustand.pos[id].split(',').map(Number), ziel: ZIEL[id].split(',').map(Number) }))
+      .sort((a, b) => a.feld[0] - b.feld[0] || a.feld[1] - b.feld[1]);
+
+    const meldungen = [];
+    const falsch = new Set();
+    liegend.forEach(k => {
+      if (k.feld[0] !== k.ziel[0]) {
+        falsch.add(k.id);
+        meldungen.push({ art: 'falsch', text: `Karte ${k.id} liegt in der falschen Zeile. Vergleiche die Atommasse mit den anderen Karten der Zeile.` });
+      } else if (k.feld[1] !== k.ziel[1]) {
+        falsch.add(k.id);
+        meldungen.push({ art: 'falsch', text: `Karte ${k.id} passt nicht zu den Karten über oder unter ihr. Vergleiche die Eigenschaften.` });
+      }
+    });
+
+    const rest = imStapel().length;
+    if (!meldungen.length && rest > 0) {
+      meldungen.push({ art: 'neutral', text: `Bisher passt alles. ${stapelText(rest)}` });
+    } else if (!meldungen.length) {
+      meldungen.push({ art: 'gut', text: MELDUNG_ALLES });
+      zustand.geordnet = true;
+    }
+    zustand.auswahl = null;
+    zustand.falsch = falsch;
+    zustand.meldungen = meldungen;
+    zeichnen();
+    return { falsch: [...falsch], meldungen: meldungen.map(m => m.text), geordnet: zustand.geordnet };
+  }
+
+  /* ---------- Darstellung ---------- */
+
+  function karteHtml(id, ort) {
+    const k = KARTEN[id];
+    const fest = istFest(id);
+    const beweglich = !fest && !zustand.geordnet;
+    const klassen = ['karte'];
+    if (fest) klassen.push('liegt');
+    if (beweglich) klassen.push('beweglich');
+    if (zustand.auswahl === id) klassen.push('gewaehlt');
+    if (zustand.detail === id) klassen.push('angezeigt');
+    if (zustand.falsch.has(id)) klassen.push('falsch');
+    const zustandAnzeige = k.z === 'gasförmig' ? 'gas&shy;förmig' : k.z;
+    let label = `Karte ${id}, Atommasse ${k.m} u, ${k.z}, ${wasserstoff(k.h)}`;
+    if (zustand.namen) label += `, ${k.n} (${k.s})`;
+    if (zustand.falsch.has(id)) label += ', liegt falsch';
+    if (fest) label += ', liegt fest';
+    return `<div class="${klassen.join(' ')}" data-id="${id}" data-ort="${ort}" role="button" tabindex="0"
+              aria-pressed="${zustand.auswahl === id}" aria-label="${label}">
+        <div class="k-kopf"><b><span class="k-wort">Karte </span>${id}</b><span class="k-masse">${k.m} u</span></div>
+        <div class="k-zeile">${zustandAnzeige}</div>
+        <div class="k-zeile k-h"><span>bindet ${k.h}</span> <span class="k-lang">Wasserstoff-Atom${k.h === 1 ? '' : 'e'}</span></div>
+        ${zustand.namen ? `<div class="k-name">${k.n} (${k.s})</div>` : ''}
+      </div>`;
+  }
+
+  function entdeckungHtml(e) {
+    return `<div class="karte entdeckung" aria-label="${e.name}, ${e.kurz}, ${e.masse}">
+        <div class="k-name">${e.name}</div>
+        <div class="k-zeile">${e.kurz}</div>
+        <div class="k-zeile">${e.masse}</div>
+      </div>`;
+  }
+
+  function rasterZeichnen() {
+    let h = '<div></div>';
+    for (let c = 1; c <= 7; c++) h += `<div class="spalten-kopf">Spalte ${c}</div>`;
+    for (let r = 1; r <= 3; r++) {
+      h += `<div class="zeilen-kopf">Zeile ${r}</div>`;
+      for (let c = 1; c <= 7; c++) {
+        const feld = `${r},${c}`;
+        const id = karteAm(feld);
+        const ent = zustand.entdeckungen && ENTDECKUNGEN.find(e => e.feld === feld);
+        const klassen = ['zelle'];
+        if (r === 1) klassen.push('fest-zeile');
+        let inhalt = '';
+        let attr = '';
+        if (id !== null) inhalt = karteHtml(id, feld);
+        else if (ent) inhalt = entdeckungHtml(ent);
+        else {
+          if (!zustand.geordnet) {
+            klassen.push('frei');
+            attr = ` role="button" tabindex="0" aria-label="Zeile ${r}, Spalte ${c}, frei"`;
+          } else {
+            attr = ` aria-label="Zeile ${r}, Spalte ${c}, frei"`;
+          }
+          if (zustand.auswahl !== null) klassen.push('gewaehlt-ziel');
+        }
+        h += `<div class="${klassen.join(' ')}" data-feld="${feld}"${attr}>${inhalt}</div>`;
+      }
+    }
+    $('raster').innerHTML = h;
+  }
+
+  function stapelZeichnen() {
+    $('stapel').innerHTML = imStapel().map(id => karteHtml(id, 'stapel')).join('');
+    $('stapelWrap').hidden = zustand.geordnet;
+  }
+
+  function detailZeichnen() {
+    const id = zustand.detail;
+    if (id === null) { $('detailInhalt').innerHTML = ''; return; }
+    const k = KARTEN[id];
+    $('detailInhalt').innerHTML = `
+      <h2>Karte ${id}</h2>
+      <dl>
+        ${zustand.namen ? `<dt>Name</dt><dd class="name">${k.n} (${k.s})</dd>` : ''}
+        <dt>Atommasse</dt><dd>${k.m} u</dd>
+        <dt>bei 20 °C</dt><dd>${k.z}</dd>
+        <dt>Wasserstoff</dt><dd>${wasserstoff(k.h)}</dd>
+        <dt>Aussehen</dt><dd>${k.a}</dd>
+        <dt>Verhalten</dt><dd>${k.v}</dd>
+      </dl>`;
+  }
+
+  function entdeckungenZeichnen() {
+    const sek = $('entdeckungen');
+    if (!zustand.entdeckungen) { sek.hidden = true; sek.innerHTML = ''; return; }
+    sek.hidden = false;
+    sek.innerHTML = `<div class="box-titel">Entdeckungen nach 1869</div>
+      <div class="vergleich-liste">${ENTDECKUNGEN.map(e => `
+        <div class="vergleich">
+          <h3>${e.titel}</h3>
+          <table>
+            <thead><tr><th></th><th>Vorhergesagt von Mendelejew (1871)</th><th>Gefunden</th></tr></thead>
+            <tbody>${e.zeilen.map(z => `<tr><td>${z[0]}</td><td>${z[1]}</td><td>${z[2]}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>`).join('')}
+      </div>`;
+  }
+
+  function zeichnen() {
+    rasterZeichnen();
+    stapelZeichnen();
+    detailZeichnen();
+    entdeckungenZeichnen();
+
+    $('status').innerHTML = stapelText(imStapel().length);
+
+    const rm = $('rueckmeldung');
+    rm.hidden = !zustand.meldungen.length;
+    $('meldungen').innerHTML = zustand.meldungen.map(m => `<li class="${m.art}">${m.text}</li>`).join('');
+
+    const tn = $('tasteNamen'), te = $('tasteEntdeckungen');
+    tn.hidden = te.hidden = !zustand.geordnet;
+    tn.classList.toggle('aktiv', zustand.namen);
+    te.classList.toggle('aktiv', zustand.entdeckungen);
+    tn.setAttribute('aria-pressed', zustand.namen);
+    te.setAttribute('aria-pressed', zustand.entdeckungen);
+
+    kartenbreiteSetzen();
+  }
+
+  // Stapelkarten so breit wie die Rasterfelder
+  function kartenbreiteSetzen() {
+    const z = document.querySelector('.raster .zelle');
+    if (z) document.documentElement.style.setProperty('--kw', z.getBoundingClientRect().width + 'px');
+  }
+
+  /* ---------- Bedienung: Antippen ---------- */
+
+  function karteAntippen(id) {
+    zustand.detail = id;
+    if (istFest(id) || zustand.geordnet) { zustand.auswahl = null; zeichnen(); return; }
+    const ausw = zustand.auswahl;
+    if (ausw === id) { zustand.auswahl = null; zeichnen(); return; }
+    if (ausw !== null && zustand.pos[id] !== null) {   // angetippte Karte liegt im Raster: ihr Feld ist das Ziel
+      setzen(ausw, zustand.pos[id]);
+      return;
+    }
+    zustand.auswahl = id;
+    zeichnen();
+  }
+
+  function feldAntippen(feld) {
+    if (zustand.auswahl !== null) setzen(zustand.auswahl, feld);
+  }
+
+  function stapelAntippen() {
+    if (zustand.auswahl !== null && zustand.pos[zustand.auswahl] !== null) zurueckInStapel(zustand.auswahl);
+  }
+
+  let klickSperre = false;
+
+  function antippen(ziel) {
+    const karte = ziel.closest('.karte[data-id]');
+    if (karte) return karteAntippen(Number(karte.dataset.id));
+    const zelle = ziel.closest('.zelle.frei');
+    if (zelle) return feldAntippen(zelle.dataset.feld);
+    if (ziel.closest('#stapel')) return stapelAntippen();
+  }
+
+  document.addEventListener('click', e => {
+    if (klickSperre) { klickSperre = false; return; }
+    if (e.target.closest('button')) return;
+    antippen(e.target);
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const el = e.target.closest('.karte[data-id], .zelle.frei');
+    if (!el) return;
+    e.preventDefault();
+    const merk = el.dataset.id ? `.karte[data-id="${el.dataset.id}"]` : `.zelle[data-feld="${el.dataset.feld}"]`;
+    antippen(el);
+    const neu = document.querySelector(merk);
+    if (neu) neu.focus();
+  });
+
+  /* ---------- Bedienung: Ziehen (Pointer Events, touch-first) ---------- */
+
+  let zug = null;   // { id, el, x0, y0, pid, aktiv, geist, dx, dy, ziel }
+
+  document.addEventListener('pointerdown', e => {
+    klickSperre = false;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const el = e.target.closest('.karte.beweglich');
+    if (!el || zug) return;
+    zug = { id: Number(el.dataset.id), el, x0: e.clientX, y0: e.clientY, pid: e.pointerId, aktiv: false, geist: null, ziel: null };
+  });
+
+  function zielUnter(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el) return null;
+    const zelle = el.closest('.zelle');
+    if (zelle && !zelle.classList.contains('fest-zeile') && !zelle.querySelector('.entdeckung')) return zelle;
+    const st = el.closest('#stapel, #stapelWrap');
+    if (st) return $('stapel');
+    return null;
+  }
+
+  function zielMarkieren(neu) {
+    if (zug.ziel === neu) return;
+    if (zug.ziel) zug.ziel.classList.remove('ziel');
+    zug.ziel = neu;
+    if (neu) neu.classList.add('ziel');
+  }
+
+  document.addEventListener('pointermove', e => {
+    if (!zug || e.pointerId !== zug.pid) return;
+    if (!zug.aktiv) {
+      if (Math.hypot(e.clientX - zug.x0, e.clientY - zug.y0) < 8) return;
+      const r = zug.el.getBoundingClientRect();
+      const g = zug.el.cloneNode(true);
+      g.classList.add('geist');
+      g.classList.remove('gewaehlt', 'falsch', 'angezeigt');
+      g.removeAttribute('tabindex');
+      g.setAttribute('aria-hidden', 'true');
+      g.style.width = r.width + 'px';
+      g.style.height = r.height + 'px';
+      document.body.appendChild(g);
+      zug.dx = zug.x0 - r.left;
+      zug.dy = zug.y0 - r.top;
+      zug.geist = g;
+      zug.aktiv = true;
+      zug.el.classList.add('wird-gezogen');
+    }
+    e.preventDefault();
+    zug.geist.style.left = (e.clientX - zug.dx) + 'px';
+    zug.geist.style.top = (e.clientY - zug.dy) + 'px';
+    zielMarkieren(zielUnter(e.clientX, e.clientY));
+  }, { passive: false });
+
+  function zugBeenden(e, abbrechen) {
+    if (!zug || e.pointerId !== zug.pid) return;
+    const z = zug;
+    zug = null;
+    if (!z.aktiv) return;          // kein Ziehen -> normaler Klick (Antippen)
+    klickSperre = true;
+    z.geist.remove();
+    z.el.classList.remove('wird-gezogen');
+    if (z.ziel) z.ziel.classList.remove('ziel');
+    const ziel = abbrechen ? null : zielUnter(e.clientX, e.clientY);
+    if (!ziel) return;
+    if (ziel.id === 'stapel') zurueckInStapel(z.id);
+    else setzen(z.id, ziel.dataset.feld);
+  }
+
+  document.addEventListener('pointerup', e => zugBeenden(e, false));
+  document.addEventListener('pointercancel', e => zugBeenden(e, true));
+
+  /* ---------- Tasten ---------- */
+
+  $('tastePruefen').addEventListener('click', () => {
+    pruefen();
+    const rm = $('rueckmeldung').getBoundingClientRect();
+    if (rm.bottom > window.innerHeight) $('rueckmeldung').scrollIntoView({ block: 'nearest', behavior: ruhig ? 'auto' : 'smooth' });
+  });
+
+  $('tasteZurueck').addEventListener('click', () => { grundzustand(); zeichnen(); });
+
+  $('tasteNamen').addEventListener('click', () => {
+    if (!zustand.geordnet) return;
+    zustand.namen = true;
+    zeichnen();
+  });
+
+  $('tasteEntdeckungen').addEventListener('click', () => {
+    if (!zustand.geordnet) return;
+    zustand.entdeckungen = true;
+    zeichnen();
+  });
+
+  /* ---------- #tafel: fertiges Raster für den Beamer (nur Lehrkraft) ---------- */
+
+  function tafel() {
+    grundzustand();
+    STAPEL_START.forEach(id => { zustand.pos[id] = ZIEL[id]; });
+    zustand.geordnet = true;
+    zustand.namen = true;
+    zustand.entdeckungen = true;
+    zustand.meldungen = [{ art: 'gut', text: MELDUNG_ALLES }];
+  }
+
+  function start() {
+    if (location.hash === '#tafel') tafel(); else grundzustand();
+    zeichnen();
+  }
+
+  window.addEventListener('hashchange', start);
+  window.addEventListener('resize', kartenbreiteSetzen);
+  start();
+</script>
+</body>
+</html>
