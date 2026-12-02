@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Licht in der Glasfaser</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --muted: #7b82a0;
+    --blue: #4a9eff;
+    --blue-dim: #1e3a5f;
+    --yellow: #f5c842;
+    --wire-off: #3a4060;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 20px 16px 40px;
+  }
+
+  .seite { width: 100%; max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+  .kopf { display: flex; flex-direction: column; gap: 14px; text-align: center; }
+
+  .label-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--blue);
+    background: var(--blue-dim);
+    border: 1px solid var(--blue);
+    padding: 3px 10px;
+    border-radius: 4px;
+    margin-bottom: 8px;
+  }
+
+  h1 { font-size: 21px; font-weight: 600; margin-bottom: 4px; line-height: 1.25; }
+
+  .reiter { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+
+  .reiter-taste {
+    flex: 1; min-height: 48px; padding: 0 10px; border-radius: 9px; border: 1.5px solid transparent;
+    background: transparent; color: var(--muted); font-family: var(--font); font-size: 15px; font-weight: 600;
+    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none; transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .reiter-taste.aktiv { background: var(--blue-dim); border-color: var(--blue); color: #fff; }
+  @media (hover: hover) { .reiter-taste:not(.aktiv):hover { color: var(--text); background: var(--surface2); } }
+
+  .modul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  .modul[hidden] { display: none; }
+  .spalte { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  .card { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+
+  .card-label {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted); display: block; margin-bottom: 8px;
+  }
+
+  .zeichnung svg { width: 100%; height: auto; display: block; -webkit-user-select: none; user-select: none; }
+  .zeichnung svg text { font-family: var(--mono); }
+  .bild-text { fill: var(--muted); font-size: 12px; letter-spacing: 0.08em; }
+  .winkel-text { fill: #e8eaf0; font-size: 15px; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
+
+  .legende { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+  .legende span { display: inline-flex; align-items: center; gap: 7px; }
+  .legende svg { width: 34px; height: 14px; flex-shrink: 0; }
+
+  .wert { font-family: var(--mono); font-size: 19px; font-weight: 500; margin-bottom: 10px; }
+  .stell-reihe { display: flex; gap: 10px; align-items: center; }
+
+  .taste {
+    flex: 1; min-width: 0; min-height: 48px; padding: 0 10px; border-radius: 10px; border: 1.5px solid var(--border);
+    background: var(--surface2); color: var(--text); font-family: var(--font); font-size: 15px; font-weight: 500;
+    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none; transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  }
+  .taste.pfeil { flex: 0 0 52px; font-size: 24px; line-height: 1; }
+  .taste:active { transform: translateY(1px); }
+  @media (hover: hover) { .taste:hover { border-color: var(--blue); } }
+
+  .regler-schiene {
+    flex: 1; min-width: 0; height: 48px; -webkit-appearance: none; appearance: none; background: transparent;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .regler-schiene:focus { outline: none; }
+  .regler-schiene:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
+  .regler-schiene::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--border); }
+  .regler-schiene::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 30px; height: 30px; margin-top: -12px; border-radius: 50%;
+    background: var(--blue); border: 3px solid #cfe3ff;
+  }
+  .regler-schiene::-moz-range-track { height: 6px; border-radius: 3px; background: var(--border); }
+  .regler-schiene::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--blue); border: 3px solid #cfe3ff; }
+
+  .schalter-liste { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 16px; }
+
+  .schalter {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 14px 6px 10px;
+    border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface2); color: var(--text);
+    font-family: var(--font); font-size: 15px; font-weight: 500; text-align: left; cursor: pointer;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  }
+  .schalter .bahn { position: relative; width: 44px; height: 26px; border-radius: 13px; background: var(--wire-off); transition: background 0.2s; flex-shrink: 0; }
+  .schalter .bahn::after {
+    content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+    background: #9aa1bb; transition: transform 0.2s, background 0.2s;
+  }
+  .schalter[aria-checked="true"] .bahn { background: var(--blue); }
+  .schalter[aria-checked="true"] .bahn::after { transform: translateX(18px); background: #fff; }
+
+  .reset-row { display: flex; justify-content: flex-end; margin-top: 14px; }
+  .reset {
+    background: transparent; border: 1.5px solid var(--border); border-radius: 10px; color: var(--muted);
+    font-family: var(--font); font-size: 14px; font-weight: 500; padding: 0 22px; min-height: 46px; cursor: pointer;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+    transition: border-color 0.15s, background 0.15s, color 0.15s, transform 0.1s;
+  }
+  .reset:active { transform: translateY(1px); background: var(--blue-dim); border-color: var(--blue); color: var(--text); }
+  @media (hover: hover) { .reset:hover { border-color: var(--blue); color: var(--text); } }
+
+  .table-wrap { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; overflow-x: auto; }
+  .table-header {
+    padding: 13px 16px 10px; font-size: 12px; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    padding: 9px 8px; text-align: center; font-size: 11px; font-family: var(--mono); font-weight: 500; letter-spacing: 0.03em;
+    color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface2); line-height: 1.3;
+  }
+  thead th:first-child { text-align: left; padding-left: 16px; }
+  tbody tr { transition: background 0.15s; }
+  tbody tr.current-row { background: rgba(245,200,66,0.08); box-shadow: inset 3px 0 0 var(--yellow); }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td { padding: 10px 8px; text-align: center; font-size: 14px; color: var(--text); line-height: 1.3; font-family: var(--mono); }
+  td:first-child { text-align: left; padding-left: 16px; white-space: nowrap; }
+  tbody tr.locked td { color: var(--muted); }
+  tbody tr.locked.current-row td { color: var(--text); }
+  td.offen { color: #5b6180 !important; letter-spacing: 0.15em; }
+  .row-indicator { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--yellow); margin-right: 8px; vertical-align: middle; opacity: 0; transition: opacity 0.2s; }
+  tbody tr.current-row .row-indicator { opacity: 1; }
+
+  .hint { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.6; }
+
+  @media (max-width: 460px) {
+    h1 { font-size: 19px; }
+    .card { padding: 14px 12px; }
+    td, thead th { padding-left: 6px; padding-right: 6px; }
+    td:first-child, thead th:first-child { padding-left: 12px; }
+    td { font-size: 13px; }
+    .wert { font-size: 17px; }
+    .schalter { font-size: 14px; }
+  }
+
+  @media (min-width: 860px) {
+    .seite { max-width: 1100px; }
+    .kopf { flex-direction: row; align-items: flex-end; justify-content: space-between; text-align: left; gap: 24px; }
+    .reiter { width: 420px; flex-shrink: 0; }
+    .modul { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+    .hint { text-align: left; }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="kopf">
+  <div>
+    <div class="label-tag">Physik · Jahrgang 8</div>
+    <h1>Licht in der Glasfaser</h1>
+  </div>
+  <div class="reiter" role="tablist" aria-label="Module">
+    <button type="button" class="reiter-taste aktiv" role="tab" id="reiter-gerade" aria-controls="modul-gerade" aria-selected="true">Gerade Faser</button>
+    <button type="button" class="reiter-taste" role="tab" id="reiter-gebogen" aria-controls="modul-gebogen" aria-selected="false">Gebogene Faser</button>
+  </div>
+</header>
+
+<!-- ===================== MODUL 1 · GERADE FASER ===================== -->
+<section class="modul" id="modul-gerade" role="tabpanel" aria-labelledby="reiter-gerade">
+  <div class="spalte">
+    <div class="card zeichnung">
+      <svg id="g1Bild" viewBox="0 0 600 250" xmlns="http://www.w3.org/2000/svg" role="img"
+           aria-label="Seitenansicht: gerade Glasfaser, links ein Laser, der schräg in das Ende der Faser leuchtet">
+        <g id="g1Faser"></g>
+        <g id="g1Lote"></g>
+        <g id="g1Strahlen"></g>
+        <g id="g1Laser"></g>
+        <g id="g1Texte"></g>
+      </svg>
+      <div class="legende">
+        <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" stroke="#f5c842" stroke-width="3"/><path d="M 22 7 L 13 2 L 13 12 Z" fill="#f5c842"/></svg>Lichtstrahl</span>
+        <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" stroke="#c9ced6" stroke-width="2" stroke-dasharray="8 5"/></svg>Lot</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="spalte">
+    <div class="card">
+      <div class="wert" id="g1Wert" aria-live="polite">Winkel des Lasers: 20°</div>
+      <div class="stell-reihe">
+        <button type="button" class="taste pfeil" id="g1Minus" aria-label="Laser flacher stellen">−</button>
+        <input type="range" class="regler-schiene" id="g1Regler" min="0" max="80" step="5" value="20" aria-label="Winkel des Lasers in Grad">
+        <button type="button" class="taste pfeil" id="g1Plus" aria-label="Laser steiler stellen">+</button>
+      </div>
+      <div class="schalter-liste">
+        <button type="button" class="schalter" role="switch" aria-checked="false" id="g1LotTaste"><span class="bahn" aria-hidden="true"></span>Lot und Winkel anzeigen</button>
+      </div>
+      <div class="reset-row"><button type="button" class="reset" id="g1Reset">Zurücksetzen</button></div>
+    </div>
+
+    <p class="hint">Stelle den Winkel des Lasers mit Regler oder Tasten ein.</p>
+
+    <div class="table-wrap">
+      <div class="table-header">Messtabelle</div>
+      <table>
+        <thead>
+          <tr><th>Winkel des Lasers</th><th>Einfallswinkel an der Wand</th><th>Licht tritt seitlich aus</th></tr>
+        </thead>
+        <tbody id="g1Tabelle"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== MODUL 2 · GEBOGENE FASER ===================== -->
+<section class="modul" id="modul-gebogen" role="tabpanel" aria-labelledby="reiter-gebogen" hidden>
+  <div class="spalte">
+    <div class="card zeichnung">
+      <svg id="b2Bild" viewBox="0 0 600 520" xmlns="http://www.w3.org/2000/svg" role="img"
+           aria-label="Seitenansicht: gebogene Glasfaser, links eine Lampe mit einem Bündel aus sieben Lichtstrahlen">
+        <g id="b2Faser"></g>
+        <g id="b2Lote"></g>
+        <g id="b2Strahlen"></g>
+        <g id="b2Lampe"></g>
+        <g id="b2Texte"></g>
+      </svg>
+      <div class="legende">
+        <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" stroke="#f5c842" stroke-width="3"/><path d="M 22 7 L 13 2 L 13 12 Z" fill="#f5c842"/></svg>Lichtstrahl</span>
+        <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" stroke="#f5c842" stroke-width="2" opacity="0.3"/></svg>schwacher Lichtstrahl</span>
+        <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" stroke="#c9ced6" stroke-width="2" stroke-dasharray="8 5"/></svg>Lot</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="spalte">
+    <div class="card">
+      <div class="wert" id="b2Wert" aria-live="polite">Radius der Biegung: 16 cm</div>
+      <div class="stell-reihe">
+        <button type="button" class="taste pfeil" id="b2Minus" aria-label="Enger biegen">−</button>
+        <input type="range" class="regler-schiene" id="b2Regler" min="1" max="16" step="1" value="16" aria-label="Radius der Biegung in Zentimetern">
+        <button type="button" class="taste pfeil" id="b2Plus" aria-label="Weiter biegen">+</button>
+      </div>
+      <div class="schalter-liste">
+        <button type="button" class="schalter" role="switch" aria-checked="false" id="b2LotTaste"><span class="bahn" aria-hidden="true"></span>Lot und Winkel anzeigen</button>
+      </div>
+      <div class="reset-row"><button type="button" class="reset" id="b2Reset">Zurücksetzen</button></div>
+    </div>
+
+    <p class="hint">Stelle den Radius der Biegung mit Regler oder Tasten ein. Kleiner Radius heißt: enger gebogen.</p>
+
+    <div class="table-wrap">
+      <div class="table-header">Messtabelle</div>
+      <table>
+        <thead>
+          <tr><th>Radius der Biegung</th><th>Kleinster Einfallswinkel an der Wand</th><th>Strahlen, die seitlich austreten</th></tr>
+        </thead>
+        <tbody id="b2Tabelle"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  function $(id) { return document.getElementById(id); }
+  function begrenze(x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
+  function z(x) { return String(Math.round(x * 100) / 100); }
+
+  /* =====================================================================
+     GEOMETRIE — reine Rechnung, alles in cm. x nach rechts, y nach unten.
+     Glas mit Brechzahl 1,5 in Luft (Brechzahl 1). Ein Strahl wird im Glas
+     verfolgt: An jeder Grenzfläche entweder vollständig zurückgeworfen oder
+     aufgeteilt (Anteile nach Fresnel, unpolarisiert).
+     ===================================================================== */
+  // GEO-ANFANG
+  var GEO = (function () {
+    var N = 1.5;
+    function v(x, y) { return { x: x, y: y }; }
+    function plus(a, b) { return v(a.x + b.x, a.y + b.y); }
+    function minus(a, b) { return v(a.x - b.x, a.y - b.y); }
+    function mal(a, k) { return v(a.x * k, a.y * k); }
+    function skalar(a, b) { return a.x * b.x + a.y * b.y; }
+    function laenge(a) { return Math.sqrt(skalar(a, a)); }
+    function einheit(a) { var l = laenge(a); return l ? v(a.x / l, a.y / l) : v(0, 0); }
+    function grad(r) { return r * 180 / Math.PI; }
+    function rad(g) { return g * Math.PI / 180; }
+
+    function fresnel(n1, n2, ci, ct) {
+      var rs = (n1 * ci - n2 * ct) / (n1 * ci + n2 * ct), rp = (n1 * ct - n2 * ci) / (n1 * ct + n2 * ci);
+      return (rs * rs + rp * rp) / 2;
+    }
+
+    // Randstück: {art:'linie', a, b, n (Normale nach außen), rolle} oder
+    //            {art:'bogen', C, r, aussen, w0, w1, rolle}
+    function treffer(P, u, teil) {
+      var EPS = 1e-7;
+      if (teil.art === 'linie') {
+        var d = minus(teil.b, teil.a), den = skalar(u, teil.n);
+        if (Math.abs(den) < 1e-12) return null;
+        var t = skalar(minus(teil.a, P), teil.n) / den;
+        if (t <= EPS) return null;
+        var X = plus(P, mal(u, t)), s = skalar(minus(X, teil.a), d) / skalar(d, d);
+        if (s < -1e-9 || s > 1 + 1e-9) return null;
+        return { t: t, X: X, n: teil.n };
+      }
+      var f = minus(P, teil.C), b = skalar(f, u), c = skalar(f, f) - teil.r * teil.r, disk = b * b - c;
+      if (disk < 0) return null;
+      var w = Math.sqrt(disk), best = null;
+      [-b - w, -b + w].forEach(function (t) {
+        if (t <= EPS || best) return;
+        var X = plus(P, mal(u, t)), a = Math.atan2(X.y - teil.C.y, X.x - teil.C.x);
+        if (a < teil.w0 - 1e-9 || a > teil.w1 + 1e-9) return;
+        var radial = einheit(minus(X, teil.C));
+        best = { t: t, X: X, n: teil.aussen ? radial : mal(radial, -1) };
+      });
+      return best;
+    }
+
+    // Verfolgt einen Strahl im Glas. Stücke im Glas und in der Luft, dazu alle Treffer.
+    function verfolge(P, u, I, raender) {
+      var stuecke = [], treff = [], stapel = [{ P: P, u: u, I: I }], zaehl = 0;
+      while (stapel.length && zaehl < 400) {
+        var s = stapel.shift(); zaehl++;
+        var best = null, teil = null;
+        raender.forEach(function (r) { var h = treffer(s.P, s.u, r); if (h && (!best || h.t < best.t)) { best = h; teil = r; } });
+        if (!best) break;
+        stuecke.push({ a: s.P, b: best.X, I: s.I, art: 'glas' });
+        var ci = skalar(s.u, best.n);
+        var ein = grad(Math.acos(Math.min(1, Math.abs(ci))));
+        var sint = N * Math.sqrt(Math.max(0, 1 - ci * ci));
+        var refl = minus(s.u, mal(best.n, 2 * ci));
+        var h = { X: best.X, n: best.n, winkel: ein, rolle: teil.rolle, I: s.I, austritt: false, It: 0 };
+        treff.push(h);
+        if (sint >= 1) { if (s.I > 0.02) stapel.push({ P: best.X, u: refl, I: s.I }); continue; }
+        var ct = Math.sqrt(1 - sint * sint), R = fresnel(N, 1, Math.abs(ci), ct);
+        var tang = minus(s.u, mal(best.n, ci));
+        var ud = laenge(tang) > 1e-12 ? plus(mal(einheit(tang), sint), mal(best.n, ct)) : best.n;
+        h.austritt = true; h.It = s.I * (1 - R);
+        stuecke.push({ a: best.X, b: plus(best.X, mal(ud, teil.rolle === 'ende' ? 2.5 : 5)), I: h.It, art: 'luft' });
+        // Stirnflächen: der kleine zurückgeworfene Anteil wird nicht weiter verfolgt (Übersicht)
+        if (teil.rolle !== 'ende' && teil.rolle !== 'anfang' && s.I * R > 0.02) stapel.push({ P: best.X, u: refl, I: s.I * R });
+      }
+      return { stuecke: stuecke, treffer: treff };
+    }
+
+    // Eintritt aus der Luft durch die senkrechte Stirnfläche, Winkel alpha gegen die Faserachse
+    function eintritt(alpha) {
+      var a = rad(alpha), sb = Math.sin(a) / N, cb = Math.sqrt(1 - sb * sb);
+      return { u: v(cb, sb), I: 1 - fresnel(1, N, Math.cos(a), cb), uLuft: v(Math.cos(a), Math.sin(a)) };
+    }
+
+    function geradeRaender(L, d) {
+      return [
+        { art: 'linie', a: v(0, 0), b: v(L, 0), n: v(0, -1), rolle: 'wand' },
+        { art: 'linie', a: v(0, d), b: v(L, d), n: v(0, 1), rolle: 'wand' },
+        { art: 'linie', a: v(L, 0), b: v(L, d), n: v(1, 0), rolle: 'ende' },
+        { art: 'linie', a: v(0, 0), b: v(0, d), n: v(-1, 0), rolle: 'anfang' }
+      ];
+    }
+
+    // Gerade Strecke L1, Viertelbogen nach unten (innerer Radius R), gerade Strecke L2 nach unten
+    function bogenRaender(L1, R, L2, d) {
+      var C = v(L1, d + R);
+      return [
+        { art: 'linie', a: v(0, 0), b: v(L1, 0), n: v(0, -1), rolle: 'wand' },
+        { art: 'linie', a: v(0, d), b: v(L1, d), n: v(0, 1), rolle: 'wand' },
+        { art: 'bogen', C: C, r: R + d, aussen: true, w0: -Math.PI / 2, w1: 0, rolle: 'aussen' },
+        { art: 'bogen', C: C, r: R, aussen: false, w0: -Math.PI / 2, w1: 0, rolle: 'innen' },
+        { art: 'linie', a: v(L1 + R + d, C.y), b: v(L1 + R + d, C.y + L2), n: v(1, 0), rolle: 'wand' },
+        { art: 'linie', a: v(L1 + R, C.y), b: v(L1 + R, C.y + L2), n: v(-1, 0), rolle: 'wand' },
+        { art: 'linie', a: v(L1 + R, C.y + L2), b: v(L1 + R + d, C.y + L2), n: v(0, 1), rolle: 'ende' },
+        { art: 'linie', a: v(0, 0), b: v(0, d), n: v(-1, 0), rolle: 'anfang' }
+      ];
+    }
+
+    // Kennwerte: kleinster Einfallswinkel des Hauptlichts an einer Seitenwand, seitlicher Austritt
+    function auswerten(erg) {
+      var wand = erg.treffer.filter(function (h) { return h.rolle !== 'ende' && h.rolle !== 'anfang'; });
+      var haupt = wand.filter(function (h) { return h.I > 0.5; });
+      var min = null;
+      haupt.forEach(function (h) { if (!min || h.winkel < min.winkel) min = h; });
+      var seitlich = wand.some(function (h) { return h.austritt && h.It > 0.05; });
+      return { min: min, seitlich: seitlich };
+    }
+
+    return { N: N, v: v, plus: plus, minus: minus, mal: mal, einheit: einheit, laenge: laenge, grad: grad, rad: rad,
+      verfolge: verfolge, eintritt: eintritt, geradeRaender: geradeRaender, bogenRaender: bogenRaender, auswerten: auswerten };
+  })();
+  // GEO-ENDE
+
+  var v = GEO.v;
+  var GELB = '#f5c842';
+
+  function pfeilSpitze(p, richtung, deckkraft) {
+    return '<path d="M 9 0 L -6 -7 L -6 7 Z" fill="' + GELB + '" fill-opacity="' + z(deckkraft) +
+      '" transform="translate(' + z(p.x) + ' ' + z(p.y) + ') rotate(' + z(GEO.grad(Math.atan2(richtung.y, richtung.x))) + ')"/>';
+  }
+  function strecke(a, b, farbe, breite, extra) {
+    return '<line x1="' + z(a.x) + '" y1="' + z(a.y) + '" x2="' + z(b.x) + '" y2="' + z(b.y) +
+      '" stroke="' + farbe + '" stroke-width="' + breite + '" stroke-linecap="round"' + (extra || '') + '/>';
+  }
+  function deckkraft(I) { return I > 0.5 ? 1 : (I > 0.15 ? 0.55 : 0.3); }
+
+  // Strahlenstücke zeichnen; px: Umrechnung cm → Zeichnung. Pfeil nur auf längeren Stücken.
+  function zeichneStuecke(stuecke, px, nurLuftPfeile) {
+    var html = '';
+    stuecke.forEach(function (s) {
+      if (s.I < 0.02) return;
+      var a = px(s.a), b = px(s.b), o = deckkraft(s.I);
+      html += strecke(a, b, GELB, s.I > 0.5 ? 3 : 2, ' stroke-opacity="' + z(o) + '"');
+      if (GEO.laenge(GEO.minus(b, a)) > 34 && s.I > 0.15 && (!nurLuftPfeile || s.art === 'luft')) {
+        html += pfeilSpitze(GEO.plus(a, GEO.mal(GEO.minus(b, a), 0.55)), GEO.minus(b, a), o);
+      }
+    });
+    return html;
+  }
+
+  // Lot (nach außen und innen) und Einfallswinkel an einem Treffer
+  function lotUndWinkel(h, px, laengeCm, textAbstand) {
+    var a = px(GEO.plus(h.X, GEO.mal(h.n, laengeCm))), b = px(GEO.minus(h.X, GEO.mal(h.n, laengeCm)));
+    var t = px(GEO.plus(h.X, GEO.mal(h.n, textAbstand)));
+    return strecke(a, b, '#c9ced6', 2, ' stroke-dasharray="8 5" opacity="0.85"') +
+      '<text x="' + z(t.x) + '" y="' + z(t.y) + '" dy="0.35em" text-anchor="middle" class="winkel-text">' + Math.round(h.winkel) + '°</text>';
+  }
+
+  function tabelleHtml(zeilen, messung, aktuell, einheit, spalten) {
+    var html = '';
+    zeilen.forEach(function (w) {
+      var m = messung[w], ist = (w === aktuell);
+      html += '<tr class="' + (ist ? 'current-row ' : '') + (m !== undefined ? '' : 'locked') + '">' +
+        '<td><span class="row-indicator"></span>' + w + einheit + '</td>';
+      for (var k = 0; k < spalten; k++) html += (m !== undefined) ? '<td>' + m[k] + '</td>' : '<td class="offen">…</td>';
+      html += '</tr>';
+    });
+    return html;
+  }
+  function schalterSetzen(taste, an) { taste.setAttribute('aria-checked', an ? 'true' : 'false'); }
+
+  /* ---------- Reiter ---------- */
+  var MODULE = ['gerade', 'gebogen'];
+
+  function zeigeModul(name, adresse) {
+    MODULE.forEach(function (n) {
+      var an = (n === name);
+      $('modul-' + n).hidden = !an;
+      $('reiter-' + n).classList.toggle('aktiv', an);
+      $('reiter-' + n).setAttribute('aria-selected', an ? 'true' : 'false');
+    });
+    if (adresse) { try { history.replaceState(null, '', '#' + name); } catch (f) { /* lokal geöffnet */ } }
+  }
+  MODULE.forEach(function (n) { $('reiter-' + n).addEventListener('click', function () { zeigeModul(n, true); }); });
+  function ausAdresse() { var h = (location.hash || '').replace('#', ''); return MODULE.indexOf(h) >= 0 ? h : null; }
+  window.addEventListener('hashchange', function () { var h = ausAdresse(); if (h) zeigeModul(h, false); });
+
+  /* =====================================================================
+     MODUL 1 · GERADE FASER — Glasstab 40 cm lang, 4 cm dick (Modell).
+     Ein Laser in der Luft leuchtet unter dem Winkel alpha gegen die
+     Faserachse in die Mitte der linken Stirnfläche.
+     ===================================================================== */
+  (function () {
+    var L = 40, D = 4, S = 11.5, X0 = 96, Y0 = 120;
+    var ZEILEN = [20, 40, 60, 80];
+    var alpha, lot, messung;
+    function px(p) { return v(X0 + p.x * S, Y0 + p.y * S); }
+    var raender = GEO.geradeRaender(L, D), E = v(0, D / 2);
+    var el = { faser: $('g1Faser'), strahlen: $('g1Strahlen'), lote: $('g1Lote'), laser: $('g1Laser'), texte: $('g1Texte'),
+      wert: $('g1Wert'), regler: $('g1Regler'), lotTaste: $('g1LotTaste'), tabelle: $('g1Tabelle') };
+
+    (function () {
+      var a = px(v(0, 0)), b = px(v(L, D));
+      el.faser.innerHTML = '<rect x="' + z(a.x) + '" y="' + z(a.y) + '" width="' + z(b.x - a.x) + '" height="' + z(b.y - a.y) +
+        '" fill="rgba(143,211,255,0.16)" stroke="#8fd3ff" stroke-opacity="0.85" stroke-width="2"/>';
+      var t = px(v(L, D));
+      el.texte.innerHTML = '<text x="' + z(t.x) + '" y="' + z(t.y + 20) + '" text-anchor="end" class="bild-text">GLASFASER</text>' +
+        '<text x="' + z(t.x) + '" y="' + z(px(v(0, 0)).y - 54) + '" text-anchor="end" class="bild-text">LUFT</text>';
+    })();
+
+    function zeichne() {
+      var e = GEO.eintritt(alpha), erg = GEO.verfolge(E, e.u, e.I, raender);
+      var start = GEO.minus(E, GEO.mal(e.uLuft, 4)), pS = px(start), pE = px(E);
+      var html = strecke(pS, pE, GELB, 3) + pfeilSpitze(GEO.plus(pS, GEO.mal(GEO.minus(pE, pS), 0.55)), GEO.minus(pE, pS), 1);
+      html += zeichneStuecke(erg.stuecke, px);
+      el.strahlen.innerHTML = html;
+
+      // Laser: Gehäuse am Startpunkt, in Strahlrichtung gedreht
+      var w = GEO.grad(Math.atan2(e.uLuft.y, e.uLuft.x));
+      el.laser.innerHTML = '<g transform="translate(' + z(pS.x) + ' ' + z(pS.y) + ') rotate(' + z(w) + ')">' +
+        '<rect x="-42" y="-9" width="42" height="18" rx="4" fill="#3a4060" stroke="#9aa3c0" stroke-width="1.5"/>' +
+        '<rect x="-4" y="-4" width="5" height="8" fill="#f5c842"/></g>';
+
+      var aus = GEO.auswerten(erg), lote = '';
+      if (lot) {
+        var wand = erg.treffer.filter(function (h) { return h.rolle === 'wand' && h.I > 0.5; }).slice(0, 2);
+        wand.forEach(function (h) { lote += lotUndWinkel(h, px, 2.2, 3.3); });
+      }
+      el.lote.innerHTML = lote;
+
+      if (ZEILEN.indexOf(alpha) >= 0 && messung[alpha] === undefined && aus.min) {
+        messung[alpha] = [Math.round(aus.min.winkel) + '°', aus.seitlich ? 'ja' : 'nein'];
+      }
+
+      el.wert.textContent = 'Winkel des Lasers: ' + alpha + '°';
+      el.regler.value = String(alpha);
+      schalterSetzen(el.lotTaste, lot);
+      el.tabelle.innerHTML = tabelleHtml(ZEILEN, messung, alpha, '°', 2);
+    }
+
+    function setze(a) { a = begrenze(Math.round(a / 5) * 5, 0, 80); if (a !== alpha) { alpha = a; zeichne(); } }
+    el.regler.addEventListener('input', function () { setze(Number(el.regler.value)); });
+    $('g1Minus').addEventListener('click', function () { setze(alpha - 5); });
+    $('g1Plus').addEventListener('click', function () { setze(alpha + 5); });
+    el.lotTaste.addEventListener('click', function () { lot = !lot; zeichne(); });
+    function startlage() { alpha = 20; lot = false; messung = {}; }
+    $('g1Reset').addEventListener('click', function () { startlage(); zeichne(); });
+
+    startlage();
+    zeichne();
+  })();
+
+  /* =====================================================================
+     MODUL 2 · GEBOGENE FASER — gleicher Glasstab (4 cm dick): 12 cm gerade,
+     Viertelbogen nach unten mit innerem Radius R, 10 cm gerade nach unten.
+     Eine Lampe schickt sieben parallele Strahlen längs der Achse hinein.
+     ===================================================================== */
+  (function () {
+    var L1 = 12, L2 = 10, D = 4, S = 13.5, X0 = 92, Y0 = 34;
+    var ZEILEN = [16, 8, 4, 2];
+    var HOEHEN = [0.5, 1, 1.5, 2, 2.5, 3, 3.5];
+    var R, lot, messung;
+    function px(p) { return v(X0 + p.x * S, Y0 + p.y * S); }
+    var el = { faser: $('b2Faser'), strahlen: $('b2Strahlen'), lote: $('b2Lote'), lampe: $('b2Lampe'), texte: $('b2Texte'),
+      wert: $('b2Wert'), regler: $('b2Regler'), lotTaste: $('b2LotTaste'), tabelle: $('b2Tabelle') };
+
+    // Lampe: fest links vor der Stirnfläche
+    (function () {
+      var a = px(v(-5.2, -0.6)), b = px(v(-3.2, D + 0.6));
+      el.lampe.innerHTML = '<rect x="' + z(a.x) + '" y="' + z(a.y) + '" width="' + z(b.x - a.x) + '" height="' + z(b.y - a.y) +
+        '" rx="5" fill="#3a4060" stroke="#9aa3c0" stroke-width="1.5"/>' +
+        '<rect x="' + z(b.x - 4) + '" y="' + z(a.y + 4) + '" width="5" height="' + z(b.y - a.y - 8) + '" fill="#f5c842"/>';
+    })();
+
+    function faserPfad() {
+      var C = v(L1, D + R), ra = (R + D) * S, ri = R * S;
+      var p = function (q) { var w = px(q); return z(w.x) + ' ' + z(w.y); };
+      return 'M ' + p(v(0, 0)) + ' L ' + p(v(L1, 0)) +
+        ' A ' + z(ra) + ' ' + z(ra) + ' 0 0 1 ' + p(v(L1 + R + D, C.y)) +
+        ' L ' + p(v(L1 + R + D, C.y + L2)) + ' L ' + p(v(L1 + R, C.y + L2)) + ' L ' + p(v(L1 + R, C.y)) +
+        ' A ' + z(ri) + ' ' + z(ri) + ' 0 0 0 ' + p(v(L1, D)) + ' L ' + p(v(0, D)) + ' Z';
+    }
+
+    function zeichne() {
+      var raender = GEO.bogenRaender(L1, R, L2, D);
+      el.faser.innerHTML = '<path d="' + faserPfad() + '" fill="rgba(143,211,255,0.16)" stroke="#8fd3ff" stroke-opacity="0.85" stroke-width="2" stroke-linejoin="round"/>';
+            el.texte.innerHTML = '<text x="' + z(px(v(0, D)).x) + '" y="' + z(px(v(0, D)).y + 22) + '" class="bild-text">GLASFASER</text>' +
+        '<text x="586" y="30" text-anchor="end" class="bild-text">LUFT</text>';
+
+      var html = '', aus = 0, min = null;
+      HOEHEN.forEach(function (y) {
+        var P = v(0, y), Q = v(-3.2, y);
+        html += strecke(px(Q), px(P), GELB, 3);
+        var erg = GEO.verfolge(P, v(1, 0), 1, raender), w = GEO.auswerten(erg);
+        // Pfeile nur in der Luft und auf dem ersten Stück des mittleren Strahls, sonst wird das Bündel unübersichtlich
+        if (y === 2) html += pfeilSpitze(px(v(L1 * 0.45, y)), v(1, 0), 1);
+        html += zeichneStuecke(erg.stuecke, px, true);
+        if (w.seitlich) aus++;
+        if (w.min && (!min || w.min.winkel < min.winkel)) min = w.min;
+      });
+      el.strahlen.innerHTML = html;
+      el.lote.innerHTML = (lot && min) ? lotUndWinkel(min, px, 2.4, 3.6) : '';
+
+      if (ZEILEN.indexOf(R) >= 0 && messung[R] === undefined && min) {
+        messung[R] = [Math.round(min.winkel) + '°', aus + ' von 7'];
+      }
+
+      el.wert.textContent = 'Radius der Biegung: ' + R + ' cm';
+      el.regler.value = String(R);
+      schalterSetzen(el.lotTaste, lot);
+      el.tabelle.innerHTML = tabelleHtml(ZEILEN, messung, R, ' cm', 2);
+    }
+
+    function setze(r) { r = begrenze(Math.round(r), 1, 16); if (r !== R) { R = r; zeichne(); } }
+    el.regler.addEventListener('input', function () { setze(Number(el.regler.value)); });
+    $('b2Minus').addEventListener('click', function () { setze(R - 1); });
+    $('b2Plus').addEventListener('click', function () { setze(R + 1); });
+    el.lotTaste.addEventListener('click', function () { lot = !lot; zeichne(); });
+    function startlage() { R = 16; lot = false; messung = {}; }
+    $('b2Reset').addEventListener('click', function () { startlage(); zeichne(); });
+
+    startlage();
+    zeichne();
+  })();
+
+  zeigeModul(ausAdresse() || 'gerade', false);
+})();
+</script>
+</body>
+</html>
