@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Licht im Wassertropfen</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --muted: #7b82a0;
+    --blue: #4a9eff;
+    --blue-dim: #1e3a5f;
+    --yellow: #f5c842;
+    --wire-off: #3a4060;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 20px 16px 40px;
+  }
+
+  .seite { width: 100%; max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+  .kopf { display: flex; flex-direction: column; gap: 14px; text-align: center; }
+
+  .label-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--blue);
+    background: var(--blue-dim);
+    border: 1px solid var(--blue);
+    padding: 3px 10px;
+    border-radius: 4px;
+    margin-bottom: 8px;
+  }
+
+  h1 { font-size: 21px; font-weight: 600; margin-bottom: 4px; line-height: 1.25; }
+
+  .reiter { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+
+  .reiter-taste {
+    flex: 1; min-height: 48px; padding: 0 10px; border-radius: 9px; border: 1.5px solid transparent;
+    background: transparent; color: var(--muted); font-family: var(--font); font-size: 15px; font-weight: 600;
+    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none; transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .reiter-taste.aktiv { background: var(--blue-dim); border-color: var(--blue); color: #fff; }
+  @media (hover: hover) { .reiter-taste:not(.aktiv):hover { color: var(--text); background: var(--surface2); } }
+
+  .modul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  .modul[hidden] { display: none; }
+  .spalte { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  .card { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+
+  .card-label {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted); display: block; margin-bottom: 8px;
+  }
+
+  .zeichnung svg { width: 100%; height: auto; display: block; -webkit-user-select: none; user-select: none; }
+  .zeichnung svg text { font-family: var(--mono); }
+  .bild-text { fill: var(--muted); font-size: 12px; letter-spacing: 0.08em; }
+  .winkel-text { fill: #e8eaf0; font-size: 15px; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
+
+  .legende { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+  .legende span { display: inline-flex; align-items: center; gap: 7px; }
+  .legende svg { width: 34px; height: 14px; flex-shrink: 0; }
+
+  .wert { font-family: var(--mono); font-size: 19px; font-weight: 500; margin-bottom: 10px; }
+  .stell-reihe { display: flex; gap: 10px; align-items: center; }
+
+  .taste {
+    flex: 1; min-width: 0; min-height: 48px; padding: 0 10px; border-radius: 10px; border: 1.5px solid var(--border);
+    background: var(--surface2); color: var(--text); font-family: var(--font); font-size: 15px; font-weight: 500;
+    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none; transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  }
+  .taste.pfeil { flex: 0 0 52px; font-size: 24px; line-height: 1; }
+  .taste:active { transform: translateY(1px); }
+  @media (hover: hover) { .taste:hover { border-color: var(--blue); } }
+
+  .regler-schiene {
+    flex: 1; min-width: 0; height: 48px; -webkit-appearance: none; appearance: none; background: transparent;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .regler-schiene:focus { outline: none; }
+  .regler-schiene:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
+  .regler-schiene::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--border); }
+  .regler-schiene::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 30px; height: 30px; margin-top: -12px; border-radius: 50%;
+    background: var(--blue); border: 3px solid #cfe3ff;
+  }
+  .regler-schiene::-moz-range-track { height: 6px; border-radius: 3px; background: var(--border); }
+  .regler-schiene::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--blue); border: 3px solid #cfe3ff; }
+
+  .schalter-liste { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 16px; }
+
+  .schalter {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 14px 6px 10px;
+    border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface2); color: var(--text);
+    font-family: var(--font); font-size: 15px; font-weight: 500; text-align: left; cursor: pointer;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  }
+  .schalter .bahn { position: relative; width: 44px; height: 26px; border-radius: 13px; background: var(--wire-off); transition: background 0.2s; flex-shrink: 0; }
+  .schalter .bahn::after {
+    content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+    background: #9aa1bb; transition: transform 0.2s, background 0.2s;
+  }
+  .schalter[aria-checked="true"] .bahn { background: var(--blue); }
+  .schalter[aria-checked="true"] .bahn::after { transform: translateX(18px); background: #fff; }
+
+  .reset-row { display: flex; justify-content: flex-end; margin-top: 14px; }
+  .reset {
+    background: transparent; border: 1.5px solid var(--border); border-radius: 10px; color: var(--muted);
+    font-family: var(--font); font-size: 14px; font-weight: 500; padding: 0 22px; min-height: 46px; cursor: pointer;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+    transition: border-color 0.15s, background 0.15s, color 0.15s, transform 0.1s;
+  }
+  .reset:active { transform: translateY(1px); background: var(--blue-dim); border-color: var(--blue); color: var(--text); }
+  @media (hover: hover) { .reset:hover { border-color: var(--blue); color: var(--text); } }
+
+  .table-wrap { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; overflow-x: auto; }
+  .table-header {
+    padding: 13px 16px 10px; font-size: 12px; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    padding: 9px 8px; text-align: center; font-size: 11px; font-family: var(--mono); font-weight: 500; letter-spacing: 0.03em;
+    color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface2); line-height: 1.3;
+  }
+  thead th:first-child { text-align: left; padding-left: 16px; }
+  tbody tr { transition: background 0.15s; }
+  tbody tr.current-row { background: rgba(245,200,66,0.08); box-shadow: inset 3px 0 0 var(--yellow); }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td { padding: 10px 8px; text-align: center; font-size: 14px; color: var(--text); line-height: 1.3; font-family: var(--mono); }
+  td:first-child { text-align: left; padding-left: 16px; white-space: nowrap; }
+  tbody tr.locked td { color: var(--muted); }
+  tbody tr.locked.current-row td { color: var(--text); }
+  td.offen { color: #5b6180 !important; letter-spacing: 0.15em; }
+  .row-indicator { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--yellow); margin-right: 8px; vertical-align: middle; opacity: 0; transition: opacity 0.2s; }
+  tbody tr.current-row .row-indicator { opacity: 1; }
+
+  .hint { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.6; }
+
+  @media (max-width: 460px) {
+    h1 { font-size: 19px; }
+    .card { padding: 14px 12px; }
+    td, thead th { padding-left: 6px; padding-right: 6px; }
+    td:first-child, thead th:first-child { padding-left: 12px; }
+    td { font-size: 13px; }
+    .wert { font-size: 17px; }
+    .schalter { font-size: 14px; }
+  }
+
+  @media (min-width: 860px) {
+    .seite { max-width: 1100px; }
+    .kopf { flex-direction: row; align-items: flex-end; justify-content: space-between; text-align: left; gap: 24px; }
+    .reiter { width: 420px; flex-shrink: 0; }
+    .modul { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+    .hint { text-align: left; }
+  }
+
+  /* Ergänzungen Wassertropfen */
+  body { padding: 14px 16px 28px; }
+  .card { padding: 14px; }
+  .legende { color: #9aa1bb; }
+  .legende span[hidden] { display: none; }
+  .hint { color: #9aa1bb; font-size: 14px; }
+  .skala { fill: #9aa1bb; font-size: 13px; }
+  .winkel-text { font-size: 18px; }
+  .farbwahl { display: flex; gap: 10px; margin-bottom: 12px; }
+  .taste.farbe { display: flex; align-items: center; justify-content: center; gap: 9px; }
+  .taste.farbe i, .punkt { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
+  .taste.farbe[aria-pressed="true"] { background: var(--blue-dim); border-color: var(--blue); color: #fff; }
+  .ablesen { margin-top: 8px; font-size: 15px; line-height: 1.4; color: #b9bfd4; }
+  .ablesen b { font-family: var(--mono); font-size: 19px; color: var(--text); }
+  .schalter-liste.unten { grid-template-columns: minmax(0, 1fr) auto; margin-top: 12px; }
+  .schalter-liste.oben { margin: 0 0 16px; }
+  .eng td { padding-top: 8px; padding-bottom: 8px; font-size: 15px; }
+  .eng thead th { font-size: 12.5px; font-family: var(--font); color: #9aa1bb; }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="kopf">
+  <div>
+    <div class="label-tag">Physik · Jahrgang 8</div>
+    <h1>Licht im Wassertropfen</h1>
+  </div>
+  <div class="reiter" role="tablist" aria-label="Module">
+    <button type="button" class="reiter-taste aktiv" role="tab" id="reiter-tropfen" aria-controls="modul-tropfen" aria-selected="true">Tropfen</button>
+    <button type="button" class="reiter-taste" role="tab" id="reiter-beobachter" aria-controls="modul-beobachter" aria-selected="false">Beobachter</button>
+  </div>
+</header>
+
+<!-- ===================== MODUL 1 · TROPFEN ===================== -->
+<section class="modul" id="modul-tropfen" role="tabpanel" aria-labelledby="reiter-tropfen">
+  <div class="spalte">
+    <div class="card zeichnung">
+      <svg id="tBild" viewBox="0 0 600 440" xmlns="http://www.w3.org/2000/svg" role="img"
+           aria-label="Seitenansicht: Ein waagerechter Lichtstrahl trifft von links auf einen großen Wassertropfen"></svg>
+      <div class="legende">
+        <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" stroke="#e8eaf0" stroke-width="3"/><path d="M 22 7 L 13 2 L 13 12 Z" fill="#e8eaf0"/></svg>Lichtstrahl</span>
+        <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" stroke="#e8eaf0" stroke-width="2" opacity="0.4"/></svg>Licht, das an der Rückseite austritt</span>
+        <span><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" stroke="#9aa1bb" stroke-width="2" stroke-dasharray="2 4"/></svg>Richtung zur Sonne</span>
+        <span id="tLegendeLot" hidden><svg viewBox="0 0 34 14"><line x1="1" y1="7" x2="33" y2="7" stroke="#c9ced6" stroke-width="2" stroke-dasharray="8 5"/></svg>Lot</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="spalte">
+    <div class="card">
+      <div class="farbwahl" role="group" aria-label="Lichtfarbe">
+        <button type="button" class="taste farbe" id="tRot" aria-pressed="true"><i style="background:#ff5a4d"></i>Rot</button>
+        <button type="button" class="taste farbe" id="tViolett" aria-pressed="false"><i style="background:#b07cff"></i>Violett</button>
+      </div>
+      <div class="wert" id="tWert" aria-live="polite"></div>
+      <div class="stell-reihe">
+        <button type="button" class="taste pfeil" id="tMinus" aria-label="Lichtstrahl tiefer">−</button>
+        <input type="range" class="regler-schiene" id="tRegler" min="0" max="9.5" step="0.5" value="1" aria-label="Einfallshöhe, 0 ist die Mitte und 10 der Rand des Tropfens">
+        <button type="button" class="taste pfeil" id="tPlus" aria-label="Lichtstrahl höher">+</button>
+      </div>
+      <div class="ablesen">Winkel zwischen einfallendem und zurückkommendem Licht: <b id="tWinkel" aria-live="polite"></b></div>
+      <div class="schalter-liste unten">
+        <button type="button" class="schalter" role="switch" aria-checked="false" id="tLot"><span class="bahn" aria-hidden="true"></span>Lot anzeigen</button>
+        <button type="button" class="reset" id="tReset">Zurücksetzen</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="eng">
+        <thead>
+          <tr><th>Einfallshöhe</th><th>Winkel bei Rot</th><th>Winkel bei Violett</th></tr>
+        </thead>
+        <tbody id="tTabelle"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== MODUL 2 · BEOBACHTER ===================== -->
+<section class="modul" id="modul-beobachter" role="tabpanel" aria-labelledby="reiter-beobachter" hidden>
+  <div class="spalte">
+    <div class="card zeichnung">
+      <svg id="bBild" viewBox="0 0 600 440" xmlns="http://www.w3.org/2000/svg" role="img"
+           aria-label="Seitenansicht: Eine Person hat die Sonne im Rücken und schaut auf Regentropfen"></svg>
+    </div>
+  </div>
+
+  <div class="spalte">
+    <div class="card">
+      <div class="schalter-liste oben">
+        <button type="button" class="schalter" role="switch" aria-checked="false" id="bRot"><span class="bahn" aria-hidden="true"></span><i class="punkt" style="background:#ff5a4d"></i>Lichtweg Rot</button>
+        <button type="button" class="schalter" role="switch" aria-checked="false" id="bViolett"><span class="bahn" aria-hidden="true"></span><i class="punkt" style="background:#b07cff"></i>Lichtweg Violett</button>
+      </div>
+      <div class="wert" id="bWert" aria-live="polite"></div>
+      <div class="stell-reihe">
+        <button type="button" class="taste pfeil" id="bMinus" aria-label="Sonne tiefer">−</button>
+        <input type="range" class="regler-schiene" id="bRegler" min="0" max="40" step="5" value="10" aria-label="Höhe der Sonne über dem Horizont in Grad">
+        <button type="button" class="taste pfeil" id="bPlus" aria-label="Sonne höher">+</button>
+      </div>
+      <div class="reset-row"><button type="button" class="reset" id="bReset">Zurücksetzen</button></div>
+    </div>
+    <p class="hint">Schalte die Lichtwege ein. Verändere dann die Höhe der Sonne.</p>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  function $(id) { return document.getElementById(id); }
+  function z(x) { return String(Math.round(x * 100) / 100); }
+  function rad(g) { return g * Math.PI / 180; }
+  function grad(r) { return r * 180 / Math.PI; }
+  function komma(x) { return String(x).replace('.', ','); }
+
+  var FARBE = { rot: '#ff5a4d', violett: '#b07cff' };
+  var N = { rot: 1.331, violett: 1.345 };          // Wasser, nur für die Rechnung
+
+  /* ---------- Zeichenhilfen (Punkte als [x, y] in der Zeichnung) ---------- */
+  function linie(a, b, farbe, breite, extra) {
+    return '<line x1="' + z(a[0]) + '" y1="' + z(a[1]) + '" x2="' + z(b[0]) + '" y2="' + z(b[1]) +
+      '" stroke="' + farbe + '" stroke-width="' + breite + '" stroke-linecap="round" ' + (extra || '') + '/>';
+  }
+  function strahl(a, b, farbe, anteil) {           // Linie mit Pfeilspitze
+    var t = anteil || 0.55, w = grad(Math.atan2(b[1] - a[1], b[0] - a[0]));
+    return linie(a, b, farbe, 3) + '<path d="M 9 0 L -6 -7 L -6 7 Z" fill="' + farbe + '" transform="translate(' +
+      z(a[0] + (b[0] - a[0]) * t) + ' ' + z(a[1] + (b[1] - a[1]) * t) + ') rotate(' + z(w) + ')"/>';
+  }
+  function polar(m, r, w) { return [m[0] + r * Math.cos(w), m[1] + r * Math.sin(w)]; }
+  function bogen(m, r, w1, w2, farbe) {            // w1 < w2, kürzer als 180°
+    var a = polar(m, r, w1), b = polar(m, r, w2);
+    return '<path d="M ' + z(a[0]) + ' ' + z(a[1]) + ' A ' + r + ' ' + r + ' 0 0 1 ' + z(b[0]) + ' ' + z(b[1]) +
+      '" fill="none" stroke="' + farbe + '" stroke-width="2"/>';
+  }
+  function text(p, t, klasse, anker) {
+    return '<text x="' + z(p[0]) + '" y="' + z(p[1]) + '" dy="0.35em" text-anchor="' + (anker || 'middle') + '" class="' + klasse + '">' + t + '</text>';
+  }
+  function schalter(taste, an) { taste.setAttribute('aria-checked', an ? 'true' : 'false'); }
+
+  /* ---------- Reiter ---------- */
+  var MODULE = ['tropfen', 'beobachter'];
+  function zeigeModul(name, adresse) {
+    MODULE.forEach(function (n) {
+      var an = (n === name);
+      $('modul-' + n).hidden = !an;
+      $('reiter-' + n).classList.toggle('aktiv', an);
+      $('reiter-' + n).setAttribute('aria-selected', an ? 'true' : 'false');
+    });
+    if (adresse) { try { history.replaceState(null, '', '#' + name); } catch (f) { /* lokal geöffnet */ } }
+  }
+  MODULE.forEach(function (n) { $('reiter-' + n).addEventListener('click', function () { zeigeModul(n, true); }); });
+  function ausAdresse() { var h = (location.hash || '').replace('#', ''); return MODULE.indexOf(h) >= 0 ? h : null; }
+  window.addEventListener('hashchange', function () { var h = ausAdresse(); if (h) zeigeModul(h, false); });
+
+  /* =====================================================================
+     MODUL 1 · TROPFEN
+     Einfallshöhe h in Zehnteln des Radius. Strahl exakt gerechnet:
+     Brechung, Zurückwerfen an der Rückseite, Brechung beim Austritt.
+     An der Rückseite geht ein Teil des Lichts hindurch (blass).
+     ===================================================================== */
+  (function () {
+    var M = [355, 168], R = 132, SKALA_X = 120;
+    var ZEILEN = [2, 4, 6, 8, 9, 9.5];
+    var h, farbe, lot, messung;
+
+    function rechne(h, f) {
+      var i = Math.asin(h / 10), r = Math.asin(h / 10 / N[f]);
+      var w1 = Math.PI + i;                        // Eintritt (Winkel in der Zeichnung, y nach unten)
+      var w2 = w1 + Math.PI - 2 * r;               // Rückseite
+      var w3 = w2 + Math.PI - 2 * r;               // Austritt
+      return { i: i, r: r, w: [w1, w2, w3], rueck: 4 * r - 2 * i };
+    }
+
+    function zeichne() {
+      var e = rechne(h, farbe), c = FARBE[farbe];
+      var P = e.w.map(function (w) { return polar(M, R, w); });
+      var s = '';
+
+      // Tropfen und Höhenskala
+      s += '<circle cx="' + M[0] + '" cy="' + M[1] + '" r="' + R + '" fill="rgba(74,158,255,0.16)" stroke="#4a9eff" stroke-width="2"/>';
+      s += linie([SKALA_X, M[1]], [M[0] + R, M[1]], '#4d5470', 1.2, 'stroke-dasharray="3 5"');
+      s += linie([SKALA_X, M[1]], [SKALA_X, M[1] - R], '#7b82a0', 1.5);
+      for (var k = 0; k <= 10; k += 2) {
+        var y = M[1] - R * k / 10;
+        s += linie([SKALA_X - 5, y], [SKALA_X, y], '#7b82a0', 1.5) + text([SKALA_X - 10, y], k, 'skala', 'end');
+      }
+
+      if (lot) {
+        e.w.forEach(function (w) { s += linie(polar(M, R - 55, w), polar(M, R + 42, w), '#c9ced6', 2, 'stroke-dasharray="8 5" opacity="0.85"'); });
+      }
+
+      // blasser Durchgang an der Rückseite: Austritt unter i gegen das Lot, auf der Seite der alten Richtung
+      s += linie(P[1], polar(P[1], 105, e.w[1] + e.i), c, 2, 'stroke-opacity="0.4"');
+
+      // Lichtweg
+      s += strahl([8, P[0][1]], P[0], c, 0.62) + strahl(P[0], P[1], c) + strahl(P[1], P[2], c);
+      var raus = Math.PI - e.rueck;                // Richtung nach links unten
+      var lang = Math.min((P[2][0] - 8) / Math.cos(e.rueck), e.rueck > 0.01 ? (432 - P[2][1]) / Math.sin(e.rueck) : 1e4);
+      s += linie(P[2], [Math.max(8, P[2][0] - 175), P[2][1]], '#9aa1bb', 2, 'stroke-dasharray="2 5"');
+      s += strahl(P[2], polar(P[2], lang, raus), c, 0.72);
+
+      // Winkel am Austritt
+      if (h > 0) {
+        var rb = h < 2 ? 130 : 84;
+        s += bogen(P[2], rb, raus, Math.PI, '#f5c842');
+        s += text(polar(P[2], rb + 24, h < 4 ? raus - 0.14 : Math.PI - e.rueck / 2), Math.round(grad(e.rueck)) + '°', 'winkel-text');
+      }
+      $('tBild').innerHTML = s;
+
+      $('tWert').textContent = 'Einfallshöhe: ' + komma(h) + ' von 10';
+      $('tWinkel').textContent = Math.round(grad(e.rueck)) + '°';
+      $('tRegler').value = h;
+      ['rot', 'violett'].forEach(function (f) { $(f === 'rot' ? 'tRot' : 'tViolett').setAttribute('aria-pressed', f === farbe ? 'true' : 'false'); });
+      schalter($('tLot'), lot);
+      $('tLegendeLot').hidden = !lot;
+
+      $('tTabelle').innerHTML = ZEILEN.map(function (w) {
+        return '<tr class="' + (w === h ? 'current-row' : '') + '"><td><span class="row-indicator"></span>' + komma(w) + ' von 10</td>' +
+          ['rot', 'violett'].map(function (f) {
+            var m = messung[f + w];
+            return m === undefined ? '<td class="offen">…</td>' : '<td>' + m + '°</td>';
+          }).join('') + '</tr>';
+      }).join('');
+    }
+
+    // Eintragen nur, wenn der Regler auf dieser Höhe steht (nicht beim Darüberziehen)
+    function messe() {
+      if (ZEILEN.indexOf(h) >= 0 && messung[farbe + h] === undefined) messung[farbe + h] = Math.round(grad(rechne(h, farbe).rueck));
+      zeichne();
+    }
+    function stelle(neu) { h = Math.max(0, Math.min(9.5, neu)); messe(); }
+    function anfang() { h = 1; farbe = 'rot'; lot = false; messung = {}; zeichne(); }
+
+    $('tRegler').addEventListener('input', function () { h = Number(this.value); zeichne(); });
+    $('tRegler').addEventListener('change', function () { stelle(Number(this.value)); });
+    $('tMinus').addEventListener('click', function () { stelle(h - 0.5); });
+    $('tPlus').addEventListener('click', function () { stelle(h + 0.5); });
+    $('tRot').addEventListener('click', function () { farbe = 'rot'; messe(); });
+    $('tViolett').addEventListener('click', function () { farbe = 'violett'; messe(); });
+    $('tLot').addEventListener('click', function () { lot = !lot; zeichne(); });
+    $('tReset').addEventListener('click', anfang);
+    anfang();
+  })();
+
+  /* =====================================================================
+     MODUL 2 · BEOBACHTER
+     Sonnenlicht parallel, um die Sonnenhöhe geneigt. Aus einem Tropfen
+     kommt die Farbe ins Auge, wenn der Winkel zwischen einfallendem und
+     zurückkommendem Licht 42° (Rot) bzw. 40° (Violett) beträgt.
+     ===================================================================== */
+  (function () {
+    var BODEN = 400, AUGE = [150, 342], WAND = 480;
+    var WINKEL = { rot: 42, violett: 40 };
+    var sonne, an;
+
+    var regen = [];                                // feste, unregelmäßig verteilte Tropfen
+    for (var sp = 0; sp < 7; sp++) for (var ze = 0; ze < 15; ze++) {
+      regen.push([WAND - 66 + sp * 27 + (ze % 2) * 12, 16 + ze * 26 + (sp * 11) % 17]);
+    }
+
+    function zeichne() {
+      var s = '', t = Math.tan(rad(sonne));
+      function licht(p, x) { return [x, p[1] + (x - p[0]) * t]; }   // Punkt auf dem Sonnenstrahl durch p
+
+      // Boden, Sonne, paralleles Sonnenlicht
+      s += '<clipPath id="himmel"><rect x="0" y="0" width="600" height="' + BODEN + '"/></clipPath>';
+      s += '<g clip-path="url(#himmel)">';
+      for (var y = -330; y < BODEN; y += 62) s += linie([0, y], [600, y + 600 * t], '#f5c842', 1.3, 'opacity="0.2"');
+      var S = licht(AUGE, 26);
+      s += '<circle cx="' + z(S[0]) + '" cy="' + z(S[1]) + '" r="17" fill="#f5c842"/></g>';
+      s += '<rect x="0" y="' + BODEN + '" width="600" height="40" fill="#26382e"/>';
+
+      // Tropfen
+      var T = {};
+      ['rot', 'violett'].forEach(function (f) { T[f] = [WAND, AUGE[1] - (WAND - AUGE[0]) * Math.tan(rad(WINKEL[f] - sonne))]; });
+      regen.forEach(function (p) {
+        var frei = ['rot', 'violett'].every(function (f) { return Math.hypot(p[0] - T[f][0], p[1] - T[f][1]) > 15; });
+        if (frei && p[1] < BODEN - 6) s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="#4a9eff" opacity="0.45"/>';
+      });
+      ['rot', 'violett'].forEach(function (f) {
+        s += '<circle cx="' + T[f][0] + '" cy="' + z(T[f][1]) + '" r="' + (an[f] ? 7 : 4) + '" fill="' + (an[f] ? FARBE[f] : '#4a9eff') + '" opacity="' + (an[f] ? 1 : 0.45) + '"/>';
+      });
+
+      // Person mit Schatten
+      var fuss = AUGE[0] - 2, schatten = t > 0 ? Math.min(600, AUGE[0] + (BODEN - AUGE[1] + 9) / t) : 600;
+      s += linie([fuss, BODEN + 5], [schatten, BODEN + 5], '#0c120f', 7);
+      s += '<g stroke="#c9ced6" stroke-width="5" stroke-linecap="round" fill="none"><path d="M ' + fuss + ' 354 V 378 L ' + (fuss - 7) + ' 398 M ' + fuss + ' 378 L ' + (fuss + 7) + ' 398 M ' + fuss + ' 360 L ' + (fuss + 9) + ' 374"/></g>';
+      s += '<circle cx="' + (AUGE[0] - 4) + '" cy="' + AUGE[1] + '" r="10" fill="#c9ced6"/><circle cx="' + (AUGE[0] + 3) + '" cy="' + AUGE[1] + '" r="2.4" fill="#0f1117"/>';
+
+      // Lichtwege und Winkelbögen
+      var texte = '', auge = [AUGE[0] + 4, AUGE[1]];
+      if (an.rot || an.violett) {
+        var ende = t > 0 ? Math.min(WAND, AUGE[0] + (BODEN - AUGE[1]) / t) : WAND;
+        s += linie(auge, licht(AUGE, ende), '#9aa1bb', 2, 'stroke-dasharray="2 5"');
+      }
+      ['rot', 'violett'].forEach(function (f, k) {
+        if (!an[f]) return;
+        var c = FARBE[f], w = rad(WINKEL[f]), n = rad(sonne), p = T[f];
+        var start = licht(p, 0);
+        if (start[1] < 0) start = [p[0] - p[1] / t, 0];
+        s += strahl(start, p, '#f5e6b0', 0.45) + strahl(p, auge, c, 0.5);
+        var r1 = k ? 112 : 62, r2 = k ? 118 : 66;
+        s += bogen(p, r1, Math.PI + n - w, Math.PI + n, c) + bogen(AUGE, r2, n - w, n, c);
+        texte += text(polar(p, r1 + 21, Math.PI + n - w / 2), WINKEL[f] + '°', 'winkel-text') +
+                 text(polar(AUGE, r2 + 21, n - w / 2), WINKEL[f] + '°', 'winkel-text');
+      });
+      $('bBild').innerHTML = s + texte;
+
+      $('bWert').textContent = 'Höhe der Sonne: ' + sonne + '°';
+      $('bRegler').value = sonne;
+      schalter($('bRot'), an.rot);
+      schalter($('bViolett'), an.violett);
+    }
+    function stelle(neu) { sonne = Math.max(0, Math.min(40, neu)); zeichne(); }
+    function anfang() { an = { rot: false, violett: false }; stelle(10); }
+
+    $('bRegler').addEventListener('input', function () { stelle(Number(this.value)); });
+    $('bMinus').addEventListener('click', function () { stelle(sonne - 5); });
+    $('bPlus').addEventListener('click', function () { stelle(sonne + 5); });
+    $('bRot').addEventListener('click', function () { an.rot = !an.rot; zeichne(); });
+    $('bViolett').addEventListener('click', function () { an.violett = !an.violett; zeichne(); });
+    $('bReset').addEventListener('click', anfang);
+    anfang();
+  })();
+
+  zeigeModul(ausAdresse() || 'tropfen', false);
+})();
+</script>
+</body>
+</html>
