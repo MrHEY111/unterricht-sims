@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Energiemessgerät – Messen an der Steckdose</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --muted: #9aa1bd;
+    --blue: #4a9eff;
+    --blue-dim: #1e3a5f;
+    --yellow: #f5c842;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, Menlo, Consolas, monospace;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 14px 12px 28px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  header { text-align: center; margin-bottom: 14px; }
+
+  .label-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--blue);
+    background: var(--blue-dim);
+    border: 1px solid var(--blue);
+    padding: 3px 10px;
+    border-radius: 4px;
+    margin-bottom: 6px;
+  }
+
+  h1 { font-size: 22px; font-weight: 600; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    max-width: 560px;
+    margin: 0 auto;
+  }
+
+  @media (min-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-width: 1060px; align-items: start; }
+  }
+
+  .spalte { display: grid; gap: 14px; min-width: 0; }
+
+  .karte {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  /* Messplatz */
+  .messplatz svg { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
+  .messplatz text { font-family: var(--font); }
+  .messplatz .ziffern { font-family: var(--mono); font-weight: 700; }
+
+  #taste { cursor: pointer; outline: none; }
+  #taste .flaeche { fill: #2f6fb8; stroke: #17395f; }
+  #taste:active .flaeche { fill: #24578f; }
+  #taste:focus-visible .flaeche { stroke: var(--yellow); stroke-width: 3; }
+
+  /* Geräteauswahl */
+  .kopf {
+    padding: 12px 16px 10px;
+    font-size: 12px;
+    font-family: var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .auswahl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px; }
+
+  button { font-family: var(--font); color: var(--text); cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+
+  .geraet {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    min-height: 88px;
+    padding: 8px 4px;
+    background: var(--surface2);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+  .geraet svg { width: 50px; height: 46px; }
+  .geraet[aria-pressed="true"] { border-color: var(--yellow); background: rgba(245,200,66,0.1); }
+
+  .tasten { display: flex; gap: 8px; padding: 0 12px 12px; }
+
+  .knopf {
+    flex: 1;
+    min-height: 46px;
+    padding: 0 10px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .knopf:active { background: var(--blue-dim); border-color: var(--blue); }
+  .knopf:disabled { color: var(--muted); opacity: 0.55; cursor: default; background: transparent; border-color: var(--border); }
+
+  @media (hover: hover) {
+    .geraet:hover, .knopf:not(:disabled):hover { border-color: var(--blue); }
+    .geraet[aria-pressed="true"]:hover { border-color: var(--yellow); }
+  }
+
+  /* Beobachtungstabelle */
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th:first-child, td:first-child { width: 40%; text-align: left; padding-left: 14px; }
+  thead th {
+    padding: 10px 6px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+  tbody th, td { padding: 12px 6px; font-size: 15px; font-weight: 500; }
+  td { text-align: center; font-family: var(--mono); font-size: 16px; }
+  tbody tr:not(:last-child) > * { border-bottom: 1px solid var(--border); }
+  td.leer { color: var(--muted); }
+  tr.aktuell > * { background: rgba(245,200,66,0.09); }
+  tr.aktuell th { box-shadow: inset 4px 0 0 var(--yellow); }
+  td.angezeigt { color: var(--yellow); font-weight: 700; }
+
+  .hint { max-width: 1060px; margin: 14px auto 0; text-align: center; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+  .nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="label-tag">Physik · Jahrgang 10</div>
+  <h1>Messen an der Steckdose</h1>
+</header>
+
+<!-- Gerätebilder: je 100 × 92, Kabelanschluss links bei (0, 80) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="bild-led" viewBox="0 0 100 92">
+    <path d="M0 80 H36" stroke="#8b93b3" stroke-width="3" fill="none"/>
+    <circle cx="54" cy="32" r="30" fill="#f5c842" opacity="0.18"/>
+    <path d="M54 8 a23 23 0 0 1 13 42 q-3 3 -3 8 h-20 q0 -5 -3 -8 a23 23 0 0 1 13 -42z" fill="#fbe9a6" stroke="#f5c842" stroke-width="2"/>
+    <rect x="43" y="59" width="22" height="13" rx="2" fill="#aab1c9"/>
+    <path d="M43 63.5 h22 M43 68 h22" stroke="#6d7594" stroke-width="1.5"/>
+    <path d="M36 72 h36 v12 q0 3 -3 3 h-30 q-3 0 -3 -3z" fill="#5d678f"/>
+  </symbol>
+  <symbol id="bild-lade" viewBox="0 0 100 92">
+    <path d="M0 80 H10 M34 72 C48 72 44 86 60 86 H68 V80" stroke="#8b93b3" stroke-width="3" fill="none"/>
+    <rect x="8" y="58" width="28" height="28" rx="5" fill="#e8eaf0"/>
+    <rect x="50" y="6" width="38" height="74" rx="6" fill="#0c0e14" stroke="#aab1c9" stroke-width="2.5"/>
+    <rect x="55" y="14" width="28" height="56" rx="2" fill="#1e3a5f"/>
+    <rect x="61" y="34" width="14" height="8" rx="1.5" fill="none" stroke="#7ec4ff" stroke-width="1.8"/>
+    <rect x="75.5" y="36.5" width="2" height="3" fill="#7ec4ff"/>
+    <rect x="63" y="36" width="6" height="4" fill="#7ec4ff"/>
+  </symbol>
+  <symbol id="bild-laptop" viewBox="0 0 100 92">
+    <path d="M0 80 H10 M34 80 C42 80 40 66 48 66" stroke="#8b93b3" stroke-width="3" fill="none"/>
+    <rect x="30" y="10" width="62" height="44" rx="4" fill="#0c0e14" stroke="#aab1c9" stroke-width="2.5"/>
+    <rect x="35" y="15" width="52" height="34" fill="#1e3a5f"/>
+    <path d="M41 24 h26 M41 31 h36 M41 38 h20" stroke="#7ec4ff" stroke-width="2.2"/>
+    <path d="M26 56 h70 l3 9 q0 3 -3 3 h-70 q-3 0 -3 -3z" fill="#aab1c9"/>
+    <rect x="8" y="72" width="30" height="15" rx="3" fill="#3b415a" stroke="#8b93b3" stroke-width="1.5"/>
+  </symbol>
+  <symbol id="bild-tv" viewBox="0 0 100 92">
+    <path d="M0 80 H54 V72" stroke="#8b93b3" stroke-width="3" fill="none"/>
+    <rect x="8" y="10" width="88" height="56" rx="4" fill="#0c0e14" stroke="#aab1c9" stroke-width="2.5"/>
+    <rect x="13" y="15" width="78" height="46" fill="#2a6ea8"/>
+    <path d="M13 61 V48 L34 33 L52 50 L66 40 L91 56 V61z" fill="#2c8a57"/>
+    <circle cx="75" cy="27" r="6" fill="#f5c842"/>
+    <path d="M36 66 h32 l5 8 h-42z" fill="#aab1c9"/>
+  </symbol>
+  <symbol id="bild-foehn" viewBox="0 0 100 92">
+    <path d="M0 80 H30 Q38 80 40 76" stroke="#8b93b3" stroke-width="3" fill="none"/>
+    <path d="M36 40 h18 l-6 36 q-1 4 -5 4 h-4 q-5 0 -5 -5z" fill="#a83e7a"/>
+    <path d="M38 12 h30 l8 5 v22 l-8 5 h-30 a16 16 0 0 1 0 -32z" fill="#e056a0"/>
+    <circle cx="38" cy="28" r="8" fill="#a83e7a"/>
+    <path d="M82 19 q4 -4 8 0 t8 0 M82 28 q4 -4 8 0 t8 0 M82 37 q4 -4 8 0 t8 0" stroke="#ff9d6b" stroke-width="2.2" fill="none"/>
+  </symbol>
+  <symbol id="bild-kocher" viewBox="0 0 100 92">
+    <path d="M0 80 H26" stroke="#8b93b3" stroke-width="3" fill="none"/>
+    <path d="M44 16 q-4 -4 0 -8 t0 -7 M56 16 q-4 -4 0 -8 t0 -7" stroke="#cfd6ea" stroke-width="2.2" fill="none"/>
+    <path d="M70 32 h10 q10 0 10 10 v18 q0 10 -10 10 h-6" fill="none" stroke="#5d678f" stroke-width="7"/>
+    <path d="M30 24 h40 l7 52 h-52 l3 -38 l-10 -9z" fill="#cfd6ea"/>
+    <rect x="34" y="19" width="32" height="6" rx="3" fill="#5d678f"/>
+    <rect x="46" y="38" width="9" height="30" rx="3" fill="#4a9eff"/>
+    <rect x="22" y="77" width="58" height="10" rx="3" fill="#5d678f"/>
+  </symbol>
+</svg>
+
+<main class="layout">
+  <div class="spalte">
+    <section class="karte messplatz" aria-label="Messplatz">
+      <svg viewBox="0 0 380 290" xmlns="http://www.w3.org/2000/svg">
+        <!-- Steckdosenrahmen an der Wand, dahinter -->
+        <rect x="8" y="128" width="194" height="154" rx="10" fill="#343a52" stroke="#4a5170" stroke-width="1.5"/>
+
+        <!-- Messgerät -->
+        <rect x="22" y="10" width="166" height="262" rx="18" fill="#e3e6ee" stroke="#aab1c9" stroke-width="2"/>
+        <rect x="34" y="22" width="142" height="80" rx="7" fill="#b9c9ae" stroke="#7e8b76" stroke-width="2"/>
+        <text id="groesse" x="43" y="41" font-size="14" font-weight="600" fill="#1d261a"></text>
+        <text id="zahl" class="ziffern" x="146" y="87" font-size="28" text-anchor="end" fill="#10160e"></text>
+        <text id="einheit" x="151" y="87" font-size="19" font-weight="700" fill="#10160e"></text>
+
+        <g id="taste" role="button" tabindex="0" aria-label="Anzeige wechseln">
+          <rect x="30" y="106" width="150" height="54" fill="transparent"/>
+          <rect class="flaeche" x="40" y="112" width="130" height="42" rx="10" stroke-width="2"/>
+          <text x="105" y="138" font-size="15" font-weight="600" text-anchor="middle" fill="#ffffff">Anzeige</text>
+        </g>
+
+        <!-- Buchse im Messgerät -->
+        <circle cx="105" cy="215" r="47" fill="#f4f5f9" stroke="#aab1c9" stroke-width="2"/>
+        <circle cx="105" cy="215" r="39" fill="#cdd2e0"/>
+        <circle cx="87" cy="215" r="5" fill="#1a1d26"/>
+        <circle cx="123" cy="215" r="5" fill="#1a1d26"/>
+        <rect x="101" y="176" width="8" height="9" rx="1.5" fill="#8b93b3"/>
+        <rect x="101" y="245" width="8" height="9" rx="1.5" fill="#8b93b3"/>
+
+        <!-- eingestecktes Gerät -->
+        <g id="angeschlossen">
+          <path d="M105 215 C150 215 168 238 198 234 S214 209.5 232 209.5" fill="none" stroke="#12141c" stroke-width="8"/>
+          <path d="M105 215 C150 215 168 238 198 234 S214 209.5 232 209.5" fill="none" stroke="#8b93b3" stroke-width="4"/>
+          <circle cx="105" cy="215" r="36" fill="#2b3045" stroke="#12141c" stroke-width="2"/>
+          <rect x="91" y="203" width="40" height="24" rx="9" fill="#434a68"/>
+          <use id="bild" x="230" y="100" width="137" height="126"/>
+          <text id="geraetename" x="298" y="256" font-size="15" font-weight="600" text-anchor="middle" fill="#e8eaf0"></text>
+        </g>
+        <text id="leerhinweis" x="292" y="170" font-size="15" text-anchor="middle" fill="#9aa1bd">kein Gerät</text>
+      </svg>
+      <div class="nur-vorlesen" id="ansage" aria-live="polite"></div>
+    </section>
+
+    <section class="karte">
+      <div class="kopf">Gerät einstecken</div>
+      <div class="auswahl" id="auswahl"></div>
+      <div class="tasten">
+        <button type="button" class="knopf" id="ausstecken">Gerät ausstecken</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="karte">
+    <div class="kopf">Beobachtungstabelle</div>
+    <table>
+      <thead>
+        <tr><th scope="col">Gerät</th><th scope="col">U in V</th><th scope="col">I in A</th><th scope="col">P in W</th></tr>
+      </thead>
+      <tbody id="tabelle"></tbody>
+    </table>
+    <div class="tasten" style="padding-top:12px">
+      <button type="button" class="knopf" id="zuruecksetzen">Zurücksetzen</button>
+    </div>
+  </section>
+</main>
+
+<p class="hint">Stecke ein Gerät ein. Wechsle mit der blauen Taste „Anzeige“ die Messgröße.<br>Jeder abgelesene Wert erscheint in der Tabelle.</p>
+
+<script>
+  // Anzeigewerte bei 230 V; Stromstärke auf 3 geltende Ziffern gerundet
+  const GERAETE = [
+    { id: 'led',    name: 'LED-Lampe',       U: '230', I: '0,0217', P: '5' },
+    { id: 'lade',   name: 'Ladegerät',       U: '230', I: '0,0435', P: '10' },
+    { id: 'laptop', name: 'Laptop-Netzteil', U: '230', I: '0,283',  P: '65' },
+    { id: 'tv',     name: 'Fernseher',       U: '230', I: '0,435',  P: '100' },
+    { id: 'foehn',  name: 'Föhn',            U: '230', I: '4,35',   P: '1000' },
+    { id: 'kocher', name: 'Wasserkocher',    U: '230', I: '8,70',   P: '2000' }
+  ];
+  const LEERLAUF = { U: '230', I: '0', P: '0' };
+  const GROESSEN = [
+    { key: 'U', name: 'Spannung',    einheit: 'V' },
+    { key: 'I', name: 'Stromstärke', einheit: 'A' },
+    { key: 'P', name: 'Leistung',    einheit: 'W' }
+  ];
+
+  const $ = id => document.getElementById(id);
+  let geraet = null;        // eingestecktes Gerät
+  let anzeige = 0;          // Index in GROESSEN
+  let abgelesen = new Set(); // z. B. "led-I"
+
+  GERAETE.forEach(g => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'geraet';
+    b.id = 'knopf-' + g.id;
+    b.innerHTML = `<svg aria-hidden="true"><use href="#bild-${g.id}"/></svg><span>${g.name}</span>`;
+    b.addEventListener('click', () => { geraet = g; zeichnen(); });
+    $('auswahl').appendChild(b);
+  });
+
+  function anzeigeWechseln() {
+    anzeige = (anzeige + 1) % GROESSEN.length;
+    zeichnen();
+  }
+
+  $('taste').addEventListener('click', anzeigeWechseln);
+  $('taste').addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); anzeigeWechseln(); }
+  });
+  $('ausstecken').addEventListener('click', () => { geraet = null; zeichnen(); });
+  $('zuruecksetzen').addEventListener('click', () => {
+    geraet = null;
+    anzeige = 0;
+    abgelesen = new Set();
+    zeichnen();
+  });
+
+  function zeichnen() {
+    const gr = GROESSEN[anzeige];
+    const wert = (geraet || LEERLAUF)[gr.key];
+    if (geraet) abgelesen.add(geraet.id + '-' + gr.key);
+
+    $('groesse').textContent = gr.name;
+    $('zahl').textContent = wert;
+    $('einheit').textContent = gr.einheit;
+    $('ansage').textContent = `${geraet ? geraet.name : 'Kein Gerät'}: ${gr.name} ${wert} ${gr.einheit}`;
+
+    $('angeschlossen').style.display = geraet ? '' : 'none';
+    $('leerhinweis').style.display = geraet ? 'none' : '';
+    if (geraet) {
+      $('bild').setAttribute('href', '#bild-' + geraet.id);
+      $('geraetename').textContent = geraet.name;
+    }
+    $('ausstecken').disabled = !geraet;
+    GERAETE.forEach(g => $('knopf-' + g.id).setAttribute('aria-pressed', g === geraet));
+
+    $('tabelle').innerHTML = GERAETE.map(g => {
+      const zellen = GROESSEN.map(x => {
+        if (!abgelesen.has(g.id + '-' + x.key)) return '<td class="leer">…</td>';
+        return `<td${g === geraet && x === gr ? ' class="angezeigt"' : ''}>${g[x.key]}</td>`;
+      }).join('');
+      return `<tr${g === geraet ? ' class="aktuell"' : ''}><th scope="row">${g.name}</th>${zellen}</tr>`;
+    }).join('');
+  }
+
+  zeichnen();
+</script>
+</body>
+</html>
