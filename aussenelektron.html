@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Außenelektron und Kern</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --muted: #9aa1bb;
+    --blue: #4a9eff;
+    --blue-dim: #1e3a5f;
+    --yellow: #f5c842;
+    --blatt: #f8f9fc;
+    --e-blau: #1f5fbf;
+    --e-rot: #d62728;
+    --pfeil: #f08c00;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; padding: 14px 16px 28px; }
+
+  .seite { width: 100%; max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+  .kopf { display: flex; flex-direction: column; gap: 12px; text-align: center; }
+  .label-tag {
+    display: inline-block; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--blue); background: var(--blue-dim); border: 1px solid var(--blue); padding: 2px 10px; border-radius: 4px; margin-bottom: 6px;
+  }
+  h1 { font-size: 21px; font-weight: 600; line-height: 1.25; }
+
+  .reiter { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  .reiter-taste {
+    flex: 1; min-height: 48px; padding: 0 10px; border-radius: 9px; border: 1.5px solid transparent;
+    background: transparent; color: var(--muted); font-family: var(--font); font-size: 16px; font-weight: 600;
+    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none; transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .reiter-taste.aktiv { background: var(--blue-dim); border-color: var(--blue); color: #fff; }
+  .reiter.klein { width: fit-content; margin: 0 auto 10px; background: var(--surface2); }
+  .reiter.klein .reiter-taste { min-height: 44px; font-size: 14px; padding: 0 18px; white-space: nowrap; }
+  @media (hover: hover) { .reiter-taste:not(.aktiv):hover { color: var(--text); background: var(--surface2); } }
+
+  .modul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+  .modul[hidden] { display: none; }
+  .spalte { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+  .card { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+  .card-label { font-size: 14px; color: var(--muted); display: block; margin-bottom: 8px; line-height: 1.35; }
+  .card-label b { color: var(--text); font-weight: 600; }
+
+  .auftrag { font-size: 16px; line-height: 1.4; margin-bottom: 10px; }
+
+  .zeichnung svg.bild, .lupe svg {
+    width: 100%; height: auto; display: block; background: var(--blatt); border-radius: 8px;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  .bild text { font-family: var(--font); }
+  .schale { fill: none; stroke: #111; stroke-width: 1.8; }
+  .schale.grau { stroke: #b4b9c6; }
+  .schale-name { font-size: 15px; fill: #555; }
+  .atom-name { font-size: 20px; fill: #111; }
+  .e-blau { fill: var(--e-blau); }
+  .e-rot { fill: var(--e-rot); }
+  .platz { fill: none; stroke: #8a8f9e; stroke-width: 1.4; stroke-dasharray: 3 3; }
+  .abstand { stroke: #8a8f9e; stroke-width: 1.2; stroke-dasharray: 4 4; }
+  .pfeil { fill: var(--pfeil); stroke: #fff; stroke-width: 1; stroke-linejoin: round; paint-order: stroke; }
+  .griff { cursor: grab; touch-action: none; outline: none; -webkit-tap-highlight-color: transparent; }
+  .griff:active { cursor: grabbing; }
+  .griff .flaeche { fill: transparent; }
+  .griff .hof { fill: rgba(214,39,40,0.16); }
+  .griff:focus-visible .hof { stroke: var(--e-rot); stroke-width: 2; }
+
+  .legende { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; font-size: 13.5px; color: var(--muted); }
+  .legende span { display: inline-flex; align-items: center; gap: 7px; }
+  .legende span[hidden] { display: none; }
+  .legende svg { width: 26px; height: 18px; flex-shrink: 0; background: var(--blatt); border-radius: 4px; }
+
+  .table-wrap { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    padding: 10px 8px; text-align: center; font-size: 13px; font-weight: 500;
+    color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface2); line-height: 1.3;
+  }
+  thead th:first-child, td:first-child { text-align: left; padding-left: 14px; }
+  tbody tr { transition: background 0.15s; }
+  tbody tr.current-row { background: rgba(245,200,66,0.08); box-shadow: inset 3px 0 0 var(--yellow); }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td { height: 44px; padding: 0 8px; text-align: center; font-size: 15px; }
+  td:last-child { width: 52%; padding-right: 14px; }
+  .offen { color: #6b7292; letter-spacing: 0.15em; }
+  .balken { display: block; height: 16px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
+  .balken i { display: block; height: 100%; background: var(--pfeil); border-radius: 3px; }
+
+  .reset-row { display: flex; justify-content: flex-end; }
+  .reset {
+    background: transparent; border: 1.5px solid var(--border); border-radius: 10px; color: var(--muted);
+    font-family: var(--font); font-size: 14px; font-weight: 500; padding: 0 22px; min-height: 46px; cursor: pointer;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  }
+  .reset:active { background: var(--blue-dim); border-color: var(--blue); color: var(--text); }
+  @media (hover: hover) { .reset:hover { border-color: var(--blue); color: var(--text); } }
+
+  button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  @media (max-width: 460px) {
+    body { padding-left: 10px; padding-right: 10px; }
+    .card { padding: 10px; }
+    .auftrag { font-size: 15px; }
+  }
+
+  @media (min-width: 860px) {
+    .seite { max-width: 1180px; }
+    .kopf { flex-direction: row; align-items: flex-end; justify-content: space-between; text-align: left; gap: 24px; }
+    .kopf .reiter { width: 420px; flex-shrink: 0; }
+    .modul { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    .kopfzeile { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+    .kopfzeile .auftrag, .kopfzeile .reiter.klein { margin: 0; }
+    .kopfzeile .reiter.klein { flex-shrink: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="kopf">
+  <div>
+    <div class="label-tag">Chemie · Jahrgang 9</div>
+    <h1>Außenelektron und Kern</h1>
+  </div>
+  <div class="reiter" role="tablist" aria-label="Module">
+    <button type="button" class="reiter-taste aktiv" role="tab" id="reiter-alkalimetalle" aria-controls="modul-alkalimetalle" aria-selected="true">Alkalimetalle</button>
+    <button type="button" class="reiter-taste" role="tab" id="reiter-halogene" aria-controls="modul-halogene" aria-selected="false">Halogene</button>
+  </div>
+</header>
+
+<!-- ===================== ALKALIMETALLE ===================== -->
+<section class="modul" id="modul-alkalimetalle" role="tabpanel" aria-labelledby="reiter-alkalimetalle">
+  <div class="card zeichnung">
+    <div class="kopfzeile">
+      <p class="auftrag"><b>Abgeben:</b> Ziehe das rote Außenelektron vom Atom weg. Achte auf den Pfeil zum Kern.</p>
+    </div>
+    <svg class="bild" id="bild-alkalimetalle" viewBox="0 0 712 448" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Schalenmodelle von Lithium, Natrium und Kalium im selben Maßstab"></svg>
+    <div class="legende">
+      <span><svg viewBox="0 0 26 18"><circle cx="13" cy="9" r="7" fill="url(#schraffur)" stroke="#111"/></svg>Kern</span>
+      <span><svg viewBox="0 0 26 18"><circle cx="13" cy="9" r="5.5" class="e-blau"/></svg>Elektron</span>
+      <span><svg viewBox="0 0 26 18"><circle cx="13" cy="9" r="5.5" class="e-rot"/></svg>Außenelektron</span>
+      <span><svg viewBox="0 0 26 18"><path d="M3 7h11V3l9 6-9 6v-4H3z" fill="#f08c00"/></svg>So stark zieht der Kern das Elektron an</span>
+    </div>
+  </div>
+  <div class="spalte">
+    <div class="card lupe">
+      <span class="card-label" id="lupe-text-alkalimetalle"></span>
+      <svg id="lupe-alkalimetalle" viewBox="0 0 300 92" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Atom</th><th>Schalen</th><th>Anziehung an der Außenschale</th></tr></thead>
+        <tbody id="tabelle-alkalimetalle"></tbody>
+      </table>
+    </div>
+    <div class="reset-row"><button type="button" class="reset" id="neu-alkalimetalle">Neu beginnen</button></div>
+  </div>
+</section>
+
+<!-- ===================== HALOGENE ===================== -->
+<section class="modul" id="modul-halogene" role="tabpanel" aria-labelledby="reiter-halogene" hidden>
+  <div class="card zeichnung">
+    <div class="kopfzeile">
+      <p class="auftrag"><b>Aufnehmen:</b> Ziehe das rote freie Elektron an die Außenschale heran und lass es los. Achte auf den Pfeil zum Kern.</p>
+      <div class="reiter klein" role="group" aria-label="Atome auswählen">
+        <button type="button" class="reiter-taste aktiv" id="paar-0" aria-pressed="true">Fluor · Chlor</button>
+        <button type="button" class="reiter-taste" id="paar-1" aria-pressed="false">Brom · Iod</button>
+      </div>
+    </div>
+    <svg class="bild" id="bild-halogene" viewBox="0 0 712 448" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Schalenmodelle der Halogene im selben Maßstab"></svg>
+    <div class="legende">
+      <span><svg viewBox="0 0 26 18"><circle cx="13" cy="9" r="7" fill="url(#schraffur)" stroke="#111"/></svg>Kern</span>
+      <span><svg viewBox="0 0 26 18"><circle cx="13" cy="9" r="5.5" class="e-blau"/></svg>Elektron</span>
+      <span><svg viewBox="0 0 26 18"><circle cx="13" cy="9" r="5.5" class="e-rot"/></svg>freies Elektron</span>
+      <span><svg viewBox="0 0 26 18"><path d="M3 7h11V3l9 6-9 6v-4H3z" fill="#f08c00"/></svg>So stark zieht der Kern das Elektron an</span>
+      <span id="legende-grau" hidden><svg viewBox="0 0 26 18"><path d="M3 9h20" stroke="#b4b9c6" stroke-width="2.5"/></svg>innere Schalen (Elektronen hier nicht gezeichnet)</span>
+    </div>
+  </div>
+  <div class="spalte">
+    <div class="card lupe">
+      <span class="card-label" id="lupe-text-halogene"></span>
+      <svg id="lupe-halogene" viewBox="0 0 300 92" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Atom</th><th>Schalen</th><th>Anziehung an der Außenschale</th></tr></thead>
+        <tbody id="tabelle-halogene"></tbody>
+      </table>
+    </div>
+    <div class="reset-row"><button type="button" class="reset" id="neu-halogene">Neu beginnen</button></div>
+  </div>
+</section>
+
+</div>
+
+<!-- Schraffur des Kerns, gemeinsam genutzt -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="schraffur" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="5" height="5" fill="#d9d9d9"/><path d="M0 0V5" stroke="#111" stroke-width="2"/>
+    </pattern>
+  </defs>
+</svg>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Maßstab: überall gleich ---------- */
+  var U = 40;                                  // Bildpunkte je Längeneinheit
+  var KERN_Y = 6.3 * U;                        // alle Kerne auf einer Höhe
+  var RADIEN = [1.0, 1.75, 2.5, 3.25, 4.0];
+  var NAMEN = ['K', 'L', 'M', 'N'];
+  var KERN_R = 0.32, E_R = 0.14, PAAR = 0.17;
+  var OBEN = 6.0, UNTEN = -4.0;                // Ziehbereich senkrecht (vom Kern aus)
+  var R_REF = 1.75;                            // Bezugsabstand: hier ist der Pfeil am größten
+
+  /* Länge und Dicke des Pfeils wachsen mit 1/Abstand,
+     seine Fläche (und der Balken in der Tabelle) also mit 1/Abstand². */
+  var PFEIL_L = 1.25, PFEIL_D = 0.2;
+  function groesse(r) { return R_REF / r; }
+
+  /* ---------- Atome ---------- */
+  // x: Kernmitte, von/bis: Ziehbereich waagerecht; innen: Besetzung der inneren Schalen (null = nicht gezeichnet)
+  var MODULE = {
+    alkalimetalle: {
+      seiten: [[
+        { name: 'Lithium', schalen: 2, innen: [2],       aussen: 0, x: 2.25,  von: 0.3,  bis: 4.45 },
+        { name: 'Natrium', schalen: 3, innen: [2, 8],    aussen: 0, x: 7.4,   von: 4.45, bis: 10.35 },
+        { name: 'Kalium',  schalen: 4, innen: [2, 8, 8], aussen: 0, x: 14.05, von: 10.35, bis: 17.5 }
+      ]]
+    },
+    halogene: {
+      seiten: [[
+        { name: 'Fluor', schalen: 2, innen: [2],    aussen: 7, x: 4.45, von: 0.3, bis: 8.3 },
+        { name: 'Chlor', schalen: 3, innen: [2, 8], aussen: 7, x: 12.9, von: 8.3, bis: 17.5 }
+      ], [
+        { name: 'Brom', schalen: 4, innen: null, aussen: 7, x: 3.75, von: 0.2, bis: 8.15 },
+        { name: 'Iod',  schalen: 5, innen: null, aussen: 7, x: 13.3, von: 8.15, bis: 17.6 }
+      ]]
+    }
+  };
+  var FREI_ABSTAND = 5.2, FREI_WINKEL = 120 * Math.PI / 180;   // Startplatz: bei jedem Halogen gleich weit vom Kern
+  var RAND = 0.32;                                              // so nah kommt das gezogene Elektron an die Außenschale
+  var FANG = 0.75;                                              // Loslassen in diesem Abstand: Atom nimmt es auf
+
+  var ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function el(name, attr, eltern) {
+    var e = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (var k in attr) e.setAttribute(k, attr[k]);
+    if (eltern) eltern.appendChild(e);
+    return e;
+  }
+
+  /* Plätze: K-Schale beide nebeneinander oben; sonst oben, rechts, unten, links —
+     erst einzeln im Uhrzeigersinn, dann je ein zweites daneben. */
+  function plaetze(schale, n) {
+    var r = RADIEN[schale], pos = [];
+    if (schale === 0) {
+      return n === 1 ? [[0, r]] : [[-PAAR, r], [PAAR, r]];
+    }
+    var belegung = [0, 0, 0, 0], i;
+    for (i = 0; i < n; i++) belegung[i % 4]++;
+    [90, 0, 270, 180].forEach(function (grad, j) {
+      var a = grad * Math.PI / 180, cx = r * Math.cos(a), cy = r * Math.sin(a);
+      if (belegung[j] === 1) pos.push([cx, cy]);
+      if (belegung[j] === 2) {
+        var tx = -Math.sin(a) * PAAR, ty = Math.cos(a) * PAAR;
+        pos.push([cx + tx, cy + ty], [cx - tx, cy - ty]);
+      }
+    });
+    return pos;
+  }
+
+  function pfeilPfad(laenge, dicke) {          // liegt auf der x-Achse, Spitze rechts
+    var kopf = Math.min(laenge * 0.45, dicke * 2), h = dicke / 2, k = dicke * 1.2, s = laenge - kopf;
+    return 'M0 ' + -h + 'H' + s + 'V' + -k + 'L' + laenge + ' 0L' + s + ' ' + k + 'V' + h + 'H0Z';
+  }
+
+  function baueModul(id) {
+    var M = MODULE[id], istAlkali = id === 'alkalimetalle';
+    var bild = $('bild-' + id), seite = 0, aktiv = null;
+    var alle = [].concat.apply([], M.seiten);
+
+    /* ---------- Zeichnen ---------- */
+    M.seiten.forEach(function (atome, s) {
+      var gruppe = el('g', {}, bild);
+      M.seiten[s].gruppe = gruppe;
+      atome.forEach(function (A) {
+        A.R = RADIEN[A.schalen - 1];
+        var g = el('g', { transform: 'translate(' + A.x * U + ' ' + KERN_Y + ')' }, gruppe), i;
+        for (i = 0; i < A.schalen; i++) {
+          el('circle', { r: RADIEN[i] * U, 'class': 'schale' + (!A.innen && i < A.schalen - 1 ? ' grau' : '') }, g);
+          if (A.innen) {
+            var d = (RADIEN[i] + 0.3) * U * Math.SQRT1_2;
+            el('text', { x: -d, y: d + 5, 'text-anchor': 'middle', 'class': 'schale-name' }, g).textContent = NAMEN[i];
+          }
+        }
+        el('circle', { r: KERN_R * U, fill: 'url(#schraffur)', stroke: '#111', 'stroke-width': 1.5 }, g);
+        (A.innen || []).forEach(function (n, i) {
+          plaetze(i, n).forEach(function (p) { el('circle', { cx: p[0] * U, cy: -p[1] * U, r: E_R * U, 'class': 'e-blau' }, g); });
+        });
+        if (A.aussen) {
+          plaetze(A.schalen - 1, A.aussen).forEach(function (p) {
+            var c = el('circle', { cx: p[0] * U, cy: -p[1] * U, r: E_R * U, 'class': 'e-blau' }, g);
+            if (p[0] < -A.R + 0.01 && Math.abs(p[1]) < 0.01) A.nachbar = c;   // einzelnes Elektron links
+          });
+        }
+        el('text', { y: 4.76 * U, 'text-anchor': 'middle', 'class': 'atom-name' }, g).textContent = A.name;
+
+        if (istAlkali) A.platz = el('circle', { cy: -A.R * U, r: E_R * U, 'class': 'platz' }, g);
+        A.linie = el('line', { 'class': 'abstand' }, g);
+        A.pfeil = el('path', { 'class': 'pfeil' }, g);
+        A.griff = el('g', { 'class': 'griff', tabindex: 0, role: 'slider', 'aria-valuemin': 0, 'aria-valuemax': 100,
+          'aria-label': (istAlkali ? 'Außenelektron von ' : 'Freies Elektron bei ') + A.name }, g);
+        el('circle', { r: 0.72 * U, 'class': 'flaeche' }, A.griff);
+        el('circle', { r: 0.34 * U, 'class': 'hof' }, A.griff);
+        el('circle', { r: E_R * U, 'class': 'e-rot' }, A.griff);
+        verbinde(A);
+      });
+    });
+
+    alle.forEach(function (A) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + A.name + '</td><td></td><td></td>';
+      $('tabelle-' + id).appendChild(tr);
+      A.zeile = tr;
+    });
+
+    /* ---------- Zustand ---------- */
+    function anfang(A) {
+      cancelAnimationFrame(A.lauf);
+      A.beruehrt = A.gemessen = A.aufgenommen = false;
+      A.r = istAlkali ? A.R : FREI_ABSTAND;
+      A.w = istAlkali ? Math.PI / 2 : FREI_WINKEL;
+    }
+
+    function zeige() {
+      alle.forEach(function (A) {
+        var x = A.r * Math.cos(A.w), y = A.r * Math.sin(A.w), s = groesse(A.r);
+        A.griff.setAttribute('transform', 'translate(' + x * U + ' ' + -y * U + ')');
+        A.griff.setAttribute('aria-valuenow', Math.round(100 * s * s));
+        A.griff.setAttribute('aria-valuetext', 'Anziehung ' + Math.round(100 * s * s) + ' Prozent');
+        A.pfeil.style.display = A.linie.style.display = A.beruehrt ? '' : 'none';
+        A.linie.setAttribute('x1', x * U); A.linie.setAttribute('y1', -y * U);
+        A.linie.setAttribute('x2', KERN_R * U * Math.cos(A.w)); A.linie.setAttribute('y2', -KERN_R * U * Math.sin(A.w));
+        var start = A.r - E_R;
+        A.pfeil.setAttribute('d', pfeilPfad(PFEIL_L * s * U, PFEIL_D * s * U));
+        A.pfeil.setAttribute('transform', 'translate(' + start * Math.cos(A.w) * U + ' ' + -start * Math.sin(A.w) * U +
+          ') rotate(' + (180 - A.w * 180 / Math.PI) + ')');
+        if (A.nachbar) A.nachbar.setAttribute('cy', A.aufgenommen ? -PAAR * U : 0);
+
+        var q = groesse(A.R), z = A.zeile.children;
+        A.zeile.className = A === aktiv ? 'current-row' : '';
+        z[1].innerHTML = A.gemessen ? A.schalen : '<span class="offen">···</span>';
+        z[2].innerHTML = A.gemessen
+          ? '<span class="balken"><i style="width:' + (100 * q * q).toFixed(1) + '%"></i></span>'
+          : '<span class="offen">···</span>';
+      });
+
+      var lupe = $('lupe-' + id), text = $('lupe-text-' + id);
+      lupe.textContent = '';
+      if (aktiv) {
+        var g = groesse(aktiv.r);
+        text.innerHTML = 'Pfeil vergrößert: <b>' + aktiv.name + '</b>';
+        el('circle', { cx: 24, cy: 46, r: 11, 'class': 'e-rot' }, lupe);
+        el('path', { d: pfeilPfad(200 * g, 32 * g), transform: 'translate(38 46)', 'class': 'pfeil' }, lupe);
+      } else {
+        text.textContent = 'Pfeil vergrößert: noch kein Elektron gezogen';
+      }
+    }
+
+    /* ---------- Bewegen ---------- */
+    function setze(A, x, y) {                  // x, y vom Kern aus, y nach oben
+      x = Math.max(A.von - A.x, Math.min(A.bis - A.x, x));
+      y = Math.max(UNTEN, Math.min(OBEN, y));
+      A.r = Math.max(istAlkali ? A.R : A.R + RAND, Math.hypot(x, y));
+      A.w = Math.atan2(y, x);
+      if (istAlkali && A.r > A.R + 0.5) A.gemessen = true;
+    }
+
+    function nimm(A) {
+      cancelAnimationFrame(A.lauf);
+      aktiv = A;
+      A.beruehrt = true;
+      A.aufgenommen = false;
+    }
+
+    function gleite(A, r1, w1, fertig) {
+      var r0 = A.r, w0 = A.w, dw = Math.atan2(Math.sin(w1 - w0), Math.cos(w1 - w0)), t0 = null;
+      var dauer = ruhig ? 1 : 260 + 90 * Math.abs(dw);
+      function schritt(t) {
+        if (t0 === null) t0 = t;
+        var p = Math.min(1, (t - t0) / dauer), q = 1 - Math.pow(1 - p, 3);
+        A.w = w0 + dw * q;
+        A.r = istAlkali ? r0 + (r1 - r0) * q : r0 + (r1 - r0) * Math.pow(q, 6);   // Halogene: erst am Rand entlang, dann auf die Schale
+        if (p < 1) { A.lauf = requestAnimationFrame(schritt); } else { A.r = r1; A.w = w1; if (fertig) fertig(); }
+        zeige();
+      }
+      A.lauf = requestAnimationFrame(schritt);
+    }
+
+    function lassLos(A) {
+      if (istAlkali) { gleite(A, A.R, Math.PI / 2); return; }
+      if (A.r <= A.R + FANG) {
+        gleite(A, Math.hypot(A.R, PAAR), Math.PI + Math.atan2(PAAR, A.R), function () { A.aufgenommen = A.gemessen = true; });
+      }
+    }
+
+    function verbinde(A) {
+      var zeiger = null, dx = 0, dy = 0;
+      function ort(ev) {
+        var b = bild.getBoundingClientRect(), f = 712 / b.width;
+        return [(ev.clientX - b.left) * f / U - A.x, (KERN_Y - (ev.clientY - b.top) * f) / U];
+      }
+      function bewegt(ev) {
+        if (ev.pointerId !== zeiger) return;
+        var p = ort(ev);
+        setze(A, p[0] + dx, p[1] + dy);
+        zeige();
+      }
+      function ende(ev) {
+        if (ev.pointerId !== zeiger) return;
+        zeiger = null;
+        window.removeEventListener('pointermove', bewegt);
+        window.removeEventListener('pointerup', ende);
+        window.removeEventListener('pointercancel', ende);
+        lassLos(A);
+      }
+      A.griff.addEventListener('pointerdown', function (ev) {
+        if (zeiger !== null || ev.button > 0) return;
+        zeiger = ev.pointerId;
+        nimm(A);
+        var p = ort(ev);
+        dx = A.r * Math.cos(A.w) - p[0];
+        dy = A.r * Math.sin(A.w) - p[1];
+        window.addEventListener('pointermove', bewegt);
+        window.addEventListener('pointerup', ende);
+        window.addEventListener('pointercancel', ende);
+        zeige();
+      });
+      A.griff.addEventListener('touchstart', function (ev) { ev.preventDefault(); }, { passive: false });
+
+      /* Tastatur: Pfeil hoch/rechts = weiter weg, runter/links = näher heran */
+      A.griff.addEventListener('keydown', function (ev) {
+        var d = { ArrowUp: 0.25, ArrowRight: 0.25, ArrowDown: -0.25, ArrowLeft: -0.25 }[ev.key];
+        if (!d) return;
+        ev.preventDefault();
+        var w = A.aufgenommen ? FREI_WINKEL : A.w;
+        nimm(A);
+        var r = Math.max(A.R, A.r + d);
+        setze(A, r * Math.cos(w), r * Math.sin(w));
+        if (!istAlkali && d < 0 && A.r <= A.R + RAND + 0.01) lassLos(A);
+        zeige();
+      });
+      A.griff.addEventListener('blur', function () { if (istAlkali && zeiger === null && A.r > A.R) lassLos(A); });
+    }
+
+    function zeigeSeite(n) {
+      seite = n;
+      M.seiten.forEach(function (s, i) { s.gruppe.style.display = i === n ? '' : 'none'; });
+      if (M.seiten.length > 1) {
+        M.seiten.forEach(function (s, i) {
+          $('paar-' + i).classList.toggle('aktiv', i === n);
+          $('paar-' + i).setAttribute('aria-pressed', i === n ? 'true' : 'false');
+        });
+        $('legende-grau').hidden = n !== 1;
+      }
+      if (aktiv && M.seiten[n].indexOf(aktiv) < 0) aktiv = null;
+      zeige();
+    }
+
+    if (M.seiten.length > 1) M.seiten.forEach(function (s, i) { $('paar-' + i).addEventListener('click', function () { zeigeSeite(i); }); });
+    $('neu-' + id).addEventListener('click', function () { aktiv = null; alle.forEach(anfang); zeigeSeite(0); });
+    alle.forEach(anfang);
+    zeigeSeite(0);
+  }
+
+  /* ---------- Reiter ---------- */
+  var IDS = ['alkalimetalle', 'halogene'];
+  IDS.forEach(baueModul);
+  IDS.forEach(function (id) {
+    $('reiter-' + id).addEventListener('click', function () {
+      IDS.forEach(function (n) {
+        $('modul-' + n).hidden = n !== id;
+        $('reiter-' + n).classList.toggle('aktiv', n === id);
+        $('reiter-' + n).setAttribute('aria-selected', n === id ? 'true' : 'false');
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>
