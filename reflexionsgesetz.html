@@ -1,4 +1,33 @@
 <!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: reflexionsgesetz
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "reflexionsgesetz", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "reflexionsgesetz", typ: "zustand", daten: { ... } }
+      bei Änderung, höchstens 4 je Sekunde.
+      Reiter „Messen“:       { modul: "messen", einfallswinkel, licht }
+                             einfallswinkel 0 bis 85 (Grad, 5er-Schritte), licht true | false
+      Reiter „Ziel treffen“: { modul: "ziel", szene, spiegelwinkel, licht }
+                             szene 1 bis 3, spiegelwinkel 0 bis 180 (Grad, Neigung der
+                             Spiegelfläche gegen die Waagerechte), licht true | false
+  { bruecke: 1, sim: "reflexionsgesetz", typ: "meilenstein", id: "szene_getroffen",
+    daten: { szene, versuche, einfall, reflexion } }
+      erster Treffer einer Szene (die Tabellenzeile füllt sich); Winkel in Grad, gerundet.
+  { bruecke: 1, sim: "reflexionsgesetz", typ: "meilenstein", id: "alle_szenen",
+    daten: { szenen: [ { szene, versuche, einfall, reflexion }, ... ] } }
+      alle drei Szenen getroffen (Tabelle voll); folgt direkt auf das dritte szene_getroffen.
+  Nach „Zurücksetzen“ können beide Meilensteine erneut eintreten; sie werden dann erneut gemeldet.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { modul: "messen" | "ziel", szene: 1 | 2 | 3 } }
+      modul wählt den Reiter; szene wählt die Szene im Reiter „Ziel treffen“ (wechselt den
+      Reiter nicht). Beide Schlüssel sind einzeln möglich. Unbekannte Schlüssel und ungültige
+      Werte werden übergangen.
+-->
 <html lang="de">
 <head>
 <meta charset="UTF-8">
@@ -576,6 +605,74 @@
   function z(x) { return String(Math.round(x * 100) / 100); }
   var SVGNS = 'http://www.w3.org/2000/svg';
 
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'reflexionsgesetz', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quellen = {}, vorgaben = [], modul = 'messen';
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quellen[modul]) return;
+      var daten = quellen[modul]();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (name, liefere) { quellen[name] = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      zeige: function (name) { modul = name; melde(); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
   /* Zeitlich begrenzter Ablauf. schritt(p) bekommt p von 0 bis 1.
      Der Zeitgeber daneben schließt den Ablauf auch dann ab, wenn der Browser
      gerade keine Bilder zeichnet (Seite im Hintergrund). */
@@ -909,11 +1006,14 @@
       $('reiter-' + n).setAttribute('aria-selected', an ? 'true' : 'false');
     });
     if (beimZeigen[name]) beimZeigen[name]();
+    BRUECKE.zeige(name);
   }
 
   MODULE.forEach(function (n) {
     $('reiter-' + n).addEventListener('click', function () { zeigeModul(n); });
   });
+
+  BRUECKE.vorgabe('modul', function (w) { if (MODULE.indexOf(w) >= 0) zeigeModul(w); });
 
   /* =====================================================================
      MODUL 1 · MESSEN
@@ -1000,7 +1100,12 @@
       el.licht.classList.toggle('an', licht);
       schalterSetzen(el.lotTaste, lot);
       zeichneTabelle();
+      BRUECKE.melde();
     }
+
+    BRUECKE.quelle('messen', function () {
+      return { modul: 'messen', einfallswinkel: alpha, licht: licht };
+    });
 
     function lichtAus() {
       if (lauf) { lauf.stopp(); lauf = null; }
@@ -1093,13 +1198,34 @@
     baueSkala($('s2Striche'), $('s2Scheibe'), P, R);
     el.lot.setAttribute('y2', String(P.y - 160));
 
-    var markSzene = baueTasten('s2Szenen', ['Szene 1', 'Szene 2', 'Szene 3'], function (i) {
+    function waehleSzene(i) {
       if (i === k) return;
       lichtAus();
       k = i;
       zeichneSzene();
       zeichne();
+    }
+
+    var markSzene = baueTasten('s2Szenen', ['Szene 1', 'Szene 2', 'Szene 3'], waehleSzene);
+
+    BRUECKE.vorgabe('szene', function (w) { if (w === 1 || w === 2 || w === 3) waehleSzene(w - 1); });
+
+    BRUECKE.quelle('ziel', function () {
+      return { modul: 'ziel', szene: k + 1, spiegelwinkel: szenen[k].theta, licht: licht };
     });
+
+    function zeile(i) {
+      var t = szenen[i].treffer;
+      return { szene: i + 1, versuche: t.versuche, einfall: t.einfall, reflexion: t.reflexion };
+    }
+
+    // Erster Treffer einer Szene; sind danach alle Szenen getroffen, folgt alle_szenen.
+    function meldeTreffer(nr) {
+      BRUECKE.meilenstein('szene_getroffen', zeile(nr));
+      if (szenen.every(function (s) { return !!s.treffer; })) {
+        BRUECKE.meilenstein('alle_szenen', { szenen: szenen.map(function (s, i) { return zeile(i); }) });
+      }
+    }
 
     function zeichneSzene() {
       var s = GEO.SZENEN[k];
@@ -1166,6 +1292,7 @@
       schalterSetzen(el.lotTaste, lot);
       zeichneZahlen(th);
       zeichneTabelle();
+      BRUECKE.melde();
     }
 
     function lichtAus() {
@@ -1190,6 +1317,7 @@
             einfall: Math.round(g.winkel.einfall),
             reflexion: Math.round(g.winkel.reflexion)
           };
+          if (BRUECKE.aktiv) meldeTreffer(nr);
         }
         zeichne();
       });
@@ -1229,6 +1357,8 @@
     lichtAus();
     zeichne();
   })();
+
+  BRUECKE.start();
 
 })();
 </script>
