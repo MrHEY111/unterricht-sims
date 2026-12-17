@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Elektronen an den Polen – Physik 10</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap');
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -26,7 +25,7 @@
   }
 
   body {
-    font-family: 'DM Sans', sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     background: var(--bg);
     color: var(--text);
     min-height: 100vh;
@@ -42,7 +41,7 @@
 
   .label-tag {
     display: inline-block;
-    font-family: 'DM Mono', monospace;
+    font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     font-size: 11px;
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -80,7 +79,7 @@
   }
 
   .card-label {
-    font-family: 'DM Mono', monospace;
+    font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     font-size: 11px;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -176,7 +175,7 @@
     border: 1px solid var(--border);
     border-radius: 8px;
     color: var(--text);
-    font-family: 'DM Sans', sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     font-size: 13px;
     font-weight: 500;
     padding: 12px 26px;
@@ -239,7 +238,7 @@
   .table-header {
     padding: 14px 18px 10px;
     font-size: 12px;
-    font-family: 'DM Mono', monospace;
+    font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
@@ -252,7 +251,7 @@
     padding: 10px 12px;
     text-align: center;
     font-size: 11px;
-    font-family: 'DM Mono', monospace;
+    font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     font-weight: 500;
     letter-spacing: 0.04em;
     color: var(--muted);
@@ -277,12 +276,12 @@
 
   /* Noch nicht angefahrene Stufe: Zeile steht da, ihr Ergebnis nicht. */
   tbody tr.locked td { color: var(--muted); }
-  td.offen { color: #454b6b; font-family: 'DM Mono', monospace; font-size: 14px; }
+  td.offen { color: #454b6b; font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 14px; }
 
   td { padding: 12px; text-align: center; font-size: 13px; color: var(--text); }
   td:first-child { text-align: left; padding-left: 18px; }
 
-  .num { font-family: 'DM Mono', monospace; font-size: 14px; }
+  .num { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 14px; }
 
   .lamp-cell { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; }
   .lamp-bulb { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
@@ -366,14 +365,14 @@
     <g id="dotsR"></g>
 
     <!-- Pol-Beschriftungen -->
-    <text id="nameL" x="208" y="168" text-anchor="middle" font-family="DM Mono, monospace" font-size="9" letter-spacing="0.08em" fill="#7b82a0">POL LINKS</text>
-    <text id="tagL"  x="208" y="180" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="10" fill="#7b82a0">gleich viele</text>
-    <text id="nameR" x="372" y="168" text-anchor="middle" font-family="DM Mono, monospace" font-size="9" letter-spacing="0.08em" fill="#7b82a0">POL RECHTS</text>
-    <text id="tagR"  x="372" y="180" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="10" fill="#7b82a0">gleich viele</text>
+    <text id="nameL" x="208" y="168" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="9" letter-spacing="0.08em" fill="#7b82a0">POL LINKS</text>
+    <text id="tagL"  x="208" y="180" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="10" fill="#7b82a0">gleich viele</text>
+    <text id="nameR" x="372" y="168" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="9" letter-spacing="0.08em" fill="#7b82a0">POL RECHTS</text>
+    <text id="tagR"  x="372" y="180" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="10" fill="#7b82a0">gleich viele</text>
 
     <!-- Unterschied (Mitte) -->
-    <text x="290" y="200" text-anchor="middle" font-family="DM Mono, monospace" font-size="9" letter-spacing="0.08em" fill="#7b82a0">UNTERSCHIED</text>
-    <text id="diffWord" x="290" y="226" text-anchor="middle" font-family="DM Sans, sans-serif" font-size="16" font-weight="600" fill="#7b82a0">kein</text>
+    <text x="290" y="200" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="9" letter-spacing="0.08em" fill="#7b82a0">UNTERSCHIED</text>
+    <text id="diffWord" x="290" y="226" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="16" font-weight="600" fill="#7b82a0">kein</text>
 
     <!-- LAMPE (deckt die Leitung ab, Elektronen laufen darüber) -->
     <circle id="lampCircle" cx="290" cy="60" r="22" fill="#1a1d26" stroke="#3a4060" stroke-width="2.5"/>
@@ -382,16 +381,16 @@
 
     <!-- Zählstelle -->
     <line x1="452" y1="44" x2="452" y2="76" stroke="#7b82a0" stroke-width="1.5" stroke-dasharray="3 3"/>
-    <text x="452" y="26" text-anchor="middle" font-family="DM Mono, monospace" font-size="9" letter-spacing="0.06em" fill="#7b82a0">ZÄHLSTELLE</text>
-    <text x="452" y="37" text-anchor="middle" font-family="DM Mono, monospace" font-size="9" letter-spacing="0.06em" fill="#5b6180">(AMPEREMETER)</text>
+    <text x="452" y="26" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="9" letter-spacing="0.06em" fill="#7b82a0">ZÄHLSTELLE</text>
+    <text x="452" y="37" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="9" letter-spacing="0.06em" fill="#5b6180">(AMPEREMETER)</text>
 
     <!-- Elektronen in der Leitung -->
     <g id="flow"></g>
 
     <!-- Bauteil-Beschriftungen -->
-    <text x="150" y="44" text-anchor="middle" font-family="DM Mono, monospace" font-size="9" letter-spacing="0.08em" fill="#7b82a0">LEITUNG</text>
-    <text x="290" y="26" text-anchor="middle" font-family="DM Mono, monospace" font-size="9" letter-spacing="0.08em" fill="#7b82a0">LAMPE</text>
-    <text x="290" y="142" text-anchor="middle" font-family="DM Mono, monospace" font-size="9" letter-spacing="0.08em" fill="#7b82a0">QUELLE (BATTERIE)</text>
+    <text x="150" y="44" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="9" letter-spacing="0.08em" fill="#7b82a0">LEITUNG</text>
+    <text x="290" y="26" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="9" letter-spacing="0.08em" fill="#7b82a0">LAMPE</text>
+    <text x="290" y="142" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="9" letter-spacing="0.08em" fill="#7b82a0">QUELLE (BATTERIE)</text>
   </svg>
 </div>
 
