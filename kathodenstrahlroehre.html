@@ -1,4 +1,59 @@
 <!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: kathodenstrahlroehre
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "kathodenstrahlroehre", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "kathodenstrahlroehre", typ: "zustand",
+    daten: { hochspannung, platten, plattenspannung, kathode, restgas, vergleich,
+             ablenkung, teilstriche } }
+      bei Änderung, höchstens 4 je Sekunde.
+      hochspannung     true | false
+      platten          "aus" | "oben_plus" | "oben_minus" (Polung der oberen Platte)
+      plattenspannung  1 | 2 | 3 (klein, mittel, groß)
+      kathode          "Eisen" | "Kupfer" | "Aluminium" | "Zink"
+      restgas          "Wasserstoff" | "Luft" | "Neon"
+      vergleich        true | false (Vergleichsstrahl eingeblendet)
+      ablenkung        "oben" | "unten" | "keine" (Lage des Leuchtflecks zur Schirmmitte)
+      teilstriche      -6 bis 6 (Ablenkung in Teilstrichen; positiv nach oben, negativ nach unten)
+      Ohne Hochspannung gibt es keinen Leuchtfleck: ablenkung "keine", teilstriche 0.
+  { bruecke: 1, sim: "kathodenstrahlroehre", typ: "meilenstein", id: "polung_beide",
+    daten: { polungen: [ { platten, ablenkung, teilstriche }, { platten, ablenkung, teilstriche } ] } }
+      Leuchtfleck bei beiden Polungen der Ablenkplatten beobachtet. Feste Reihenfolge:
+      zuerst "oben_plus", dann "oben_minus"; je Polung die letzte Beobachtung.
+  { bruecke: 1, sim: "kathodenstrahlroehre", typ: "meilenstein", id: "metalle_verglichen",
+    daten: { metalle: [ { kathode, platten, plattenspannung, ablenkung, teilstriche }, ... ] } }
+      Strahl bei drei Kathodenmetallen mit eingeschalteten Ablenkplatten beobachtet (Eisen
+      zählt mit). Reihenfolge wie beobachtet; je Metall die letzte Beobachtung.
+  { bruecke: 1, sim: "kathodenstrahlroehre", typ: "meilenstein", id: "messung_voll",
+    daten: { polungen: [ ... ], metalle: [ ... ] } }
+      polung_beide und metalle_verglichen erreicht (Messung vollständig); folgt direkt auf
+      metalle_verglichen. Listen wie oben. Gemeldet mit und ohne Führung.
+  Die Sim meldet nur Beobachtungen (Richtung, Teilstriche, Material), keine Deutung.
+  Sie hat kein „Zurücksetzen“: Jeder Meilenstein tritt je Laden einmal ein.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false, vergleich: true | false } }
+      fuehrung schaltet die Führung ein oder aus. vergleich legt fest, ob der Vergleichsstrahl
+      angeboten wird (Standard true); false blendet die Zusatzkarte „Vergleichsstrahl“ aus und
+      schaltet einen eingeblendeten Vergleichsstrahl ab. Beide Schlüssel sind einzeln möglich.
+      Unbekannte Schlüssel und ungültige Werte werden übergangen.
+
+FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
+  Eingeschaltet durch die Vorgabe fuehrung: true oder, auch ohne Spiel, durch den
+  URL-Parameter fuehrung=1. Ein Kasten über der Sim nennt den nächsten Schritt, die passende
+  Taste blinkt (bei reduzierter Bewegung leuchtet sie). Der Schritt ergibt sich aus dem Zustand:
+  Schritt 1: Hochspannung einschalten. Schritt 2: Ablenkplatten einschalten, obere Platte +.
+  Schritt 3: Polung tauschen. Schritt 4: Kathodenmetall wechseln, bis drei Metalle beobachtet
+  sind. Danach, falls angeboten: Zusatz Vergleichsstrahl. Der Vergleichsstrahl bleibt mit
+  Führung gesperrt, bis die Messung vollständig ist (Mess-Sperre; das Restgas muss dafür nicht
+  gewechselt werden). Die Karte „nächster Schritt“ unter der Röhre ist mit Führung ausgeblendet.
+  Die Führung kommt ohne den Feldbegriff aus (nur Platten, Plus, Minus, Fleck, Strahl), nennt
+  die Gesetzmäßigkeit nicht und fragt keine Vermutung ab. Ohne Führung bleibt die Sim unverändert.
+-->
 <html lang="de">
 <head>
 <meta charset="UTF-8">
@@ -266,6 +321,40 @@
   .wissen p.klein-text { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
   .wissen ol { padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5; }
 
+  /* FÜHRUNG (nur mit fuehrung=1 oder der Vorgabe aus dem Spiel) */
+  .fuehrung-kasten {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 14px;
+    background: #2b2817;
+    border: 1.5px solid var(--yellow);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  .fuehrung-kasten[hidden] { display: none; }
+  .fuehrung-teil { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
+  .fuehrung-text { font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); }
+
+  .blinkt {
+    border-color: var(--yellow) !important;
+    animation: fuehrung-blink 1.1s ease-in-out infinite;
+  }
+  @keyframes fuehrung-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6); }
+  }
+
+  /* Mit Führung: Röhre und Karten rollen unter den Kasten, nicht dahinter. */
+  .fuehrung-an .szene, .fuehrung-an .stufe { scroll-margin: calc(var(--fuehrung-hoehe, 90px) + 20px) 0 16px; }
+
+  /* Vorgabe vergleich: false blendet die Zusatzkarte aus. */
+  .stufe[hidden] { display: none; }
+
   @media (max-width: 520px) {
     h1 { font-size: 19px; }
     td, th { padding-left: 7px !important; padding-right: 7px !important; }
@@ -274,6 +363,7 @@
   @media (prefers-reduced-motion: reduce) {
     .strahl-fluss, .vergleich-bahn { animation: none; }
     * { transition: none !important; }
+    .blinkt { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7); }
   }
 </style>
 </head>
@@ -293,7 +383,7 @@
       <svg id="roehre" viewBox="0 0 660 340" role="img"
            aria-label="Luftleere Glasröhre mit Kathode, Anode, Ablenkplatten und Leuchtschirm mit Skala">
         <defs>
-          <radialGradient id="fleckSchein" cx="50%" cy="50%" r="50%">
+          <radialGradient id="fleckVerlauf" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stop-color="#9dff9a" stop-opacity="0.75"/>
             <stop offset="100%" stop-color="#9dff9a" stop-opacity="0"/>
           </radialGradient>
@@ -338,7 +428,7 @@
           <path id="strahlGlut" class="strahl-glut" d="M60,150 L598,150"/>
           <path id="strahlKern" class="strahl-kern" d="M60,150 L598,150"/>
           <path id="strahlFluss" class="strahl-fluss" d="M60,150 L598,150"/>
-          <circle id="fleckSchein" cx="599" cy="150" r="15" fill="url(#fleckSchein)"/>
+          <circle id="fleckSchein" cx="599" cy="150" r="15" fill="url(#fleckVerlauf)"/>
           <circle id="fleck" cx="599" cy="150" r="4.5" fill="#d8ffd6"/>
         </g>
 
@@ -641,7 +731,7 @@
     if (!zustand.hv) return 'Schalte die Hochspannung wieder ein, um weiterzuprüfen.';
     if (!frei.s3) return 'Weiter mit Stufe 2: Prüfe beide Polungen der Ablenkplatten. Probiere auch die Plattenspannung aus.';
     if (!frei.s4) return 'Weiter mit Stufe 3: Tausche die Kathode und das Restgas. Lass dabei die Ablenkplatten eingeschaltet.';
-    if (!geprueft.vergleich) return 'Weiter mit der Zusatzkarte: Blende den Vergleichsstrahl ein.';
+    if (vergleichAngebot && !geprueft.vergleich) return 'Weiter mit der Zusatzkarte: Blende den Vergleichsstrahl ein.';
     return 'Du kannst weiter variieren – jede Prüfung landet in der Tabelle.';
   }
 
@@ -650,6 +740,7 @@
   function zeichnen() {
     const z = zustand;
     const ts = ablenkung(z);
+    beobachte();
 
     // Szene
     svg.classList.toggle('an', z.hv);
@@ -719,19 +810,25 @@
     });
 
     // Zusatzkarte
-    $('stufe4').classList.toggle('gesperrt', !frei.s4);
-    $('hinweis4').textContent = !frei.s4 ? '🔒 Wird frei, sobald du eine andere Kathode und ein anderes Restgas geprüft hast.'
+    const s4frei = vergleichFrei();   // ohne Führung: frei.s4
+    $('stufe4').classList.toggle('gesperrt', !s4frei);
+    $('hinweis4').textContent = !s4frei ? (FUEHRUNG.an()
+        ? '🔒 Wird frei, sobald du drei Metalle für die Kathode geprüft hast.'
+        : '🔒 Wird frei, sobald du eine andere Kathode und ein anderes Restgas geprüft hast.')
       : !z.hv ? 'Hochspannung ist aus.'
       : z.platten === 'aus' && !z.vergleich ? 'Schalte die Ablenkplatten ein, dann kannst du vergleichen.' : '';
     const vgl = $('schalterVgl');
     vgl.classList.toggle('aktiv', z.vergleich);
     vgl.setAttribute('aria-pressed', z.vergleich);
-    vgl.disabled = !frei.s4 || !z.hv || (z.platten === 'aus' && !z.vergleich);
+    vgl.disabled = !s4frei || !z.hv || (z.platten === 'aus' && !z.vergleich);
 
     // Nächster Schritt
     $('schrittText').textContent = naechsterSchritt();
 
     tabelleZeichnen();
+
+    BRUECKE.melde();
+    FUEHRUNG.zeichne();
   }
 
   function tabelleZeichnen() {
@@ -753,6 +850,270 @@
       el.scrollIntoView({ block, behavior: ruhig ? 'auto' : 'smooth' });
     }
   }
+
+  /* ---------- Beobachtungen für Brücke und Führung ---------- */
+
+  const PLATTEN_NAME = { aus: 'aus', obenPlus: 'oben_plus', obenMinus: 'oben_minus' };
+  const polBeob = {};            // je Polung die letzte Beobachtung
+  const metallBeob = [];         // je Kathodenmetall die letzte Beobachtung, Reihenfolge wie beobachtet
+  const gemeldet = { polung: false, metalle: false, voll: false };
+  let vergleichAngebot = true;   // Vorgabe vergleich: Zusatzkarte anbieten
+
+  function richtung(ts) { return ts > 0 ? 'oben' : ts < 0 ? 'unten' : 'keine'; }
+  function polungBeide() { return !!(polBeob.obenPlus && polBeob.obenMinus); }
+  function metalleVoll() { return metallBeob.length >= 3; }
+  function messungVoll() { return polungBeide() && metalleVoll(); }
+  function polungenDaten() {
+    return ['obenPlus', 'obenMinus'].filter(p => polBeob[p])
+      .map(p => ({ platten: PLATTEN_NAME[p], ablenkung: polBeob[p].ablenkung, teilstriche: polBeob[p].teilstriche }));
+  }
+  function metalleDaten() { return metallBeob.map(m => ({ ...m })); }
+
+  // Mit Führung gibt erst die vollständige Messung den Vergleichsstrahl frei (Mess-Sperre).
+  function vergleichFrei() { return FUEHRUNG.an() ? messungVoll() : frei.s4; }
+
+  // Hält fest, was auf dem Schirm zu sehen war, und meldet erreichte Meilensteine.
+  function beobachte() {
+    const z = zustand;
+    if (z.hv && z.platten !== 'aus') {
+      const ts = ablenkung(z);
+      polBeob[z.platten] = { ablenkung: richtung(ts), teilstriche: ts };
+      const eintrag = { kathode: z.kathode, platten: PLATTEN_NAME[z.platten], plattenspannung: z.stufe,
+                        ablenkung: richtung(ts), teilstriche: ts };
+      const i = metallBeob.findIndex(m => m.kathode === z.kathode);
+      if (i < 0) metallBeob.push(eintrag); else metallBeob[i] = eintrag;
+    }
+    if (FUEHRUNG.an() && messungVoll()) frei.s4 = true;   // einmal frei, bleibt frei
+    if (!gemeldet.polung && polungBeide()) {
+      gemeldet.polung = true;
+      BRUECKE.meilenstein('polung_beide', { polungen: polungenDaten() });
+    }
+    if (!gemeldet.metalle && metalleVoll()) {
+      gemeldet.metalle = true;
+      BRUECKE.meilenstein('metalle_verglichen', { metalle: metalleDaten() });
+    }
+    if (!gemeldet.voll && messungVoll()) {
+      gemeldet.voll = true;
+      BRUECKE.meilenstein('messung_voll', { polungen: polungenDaten(), metalle: metalleDaten() });
+    }
+  }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'kathodenstrahlroehre', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    const ts = ablenkung(zustand);
+    return { hochspannung: zustand.hv, platten: PLATTEN_NAME[zustand.platten], plattenspannung: zustand.stufe,
+             kathode: zustand.kathode, restgas: zustand.gas, vergleich: zustand.vergleich,
+             ablenkung: richtung(ts), teilstriche: ts };
+  });
+
+  /* =====================================================================
+     FUEHRUNG — Beschreibung im Dateikopf.
+     Der nächste Schritt folgt aus dem Zustand: { teil, text, blink: [Tasten] }.
+     Ohne fuehrung=1 und ohne Vorgabe aus dem Spiel entsteht kein Element und
+     nichts blinkt.
+     ===================================================================== */
+  var FUEHRUNG = (function () {
+    var ROLL_MS = 2200;   // Zeit zum Beobachten, bevor die Seite zur nächsten Taste rollt
+    var an = false, kasten = null, teilEl = null, textEl = null, blinkend = [];
+    var zeigerUnten = false, rollZiel = null, rollFaellig = false, rollZeit = null, ersterSchritt = true;
+    var parameter = false;
+    try { parameter = /[?&]fuehrung=1(&|$)/.test(window.location.search); } catch (f) { parameter = false; }
+
+    function baue() {
+      kasten = document.createElement('div');
+      kasten.className = 'fuehrung-kasten';
+      kasten.setAttribute('role', 'status');
+      kasten.setAttribute('aria-live', 'polite');
+      teilEl = document.createElement('span');
+      teilEl.className = 'fuehrung-teil';
+      textEl = document.createElement('span');
+      textEl.className = 'fuehrung-text';
+      kasten.appendChild(teilEl);
+      kasten.appendChild(textEl);
+      var sim = document.querySelector('main.sim');
+      sim.parentNode.insertBefore(kasten, sim);
+      // Die Seite rollt erst zur blinkenden Taste, wenn kein Finger mehr zieht.
+      window.addEventListener('pointerdown', function () { zeigerUnten = true; }, true);
+      function los() { zeigerUnten = false; rolle(); }
+      window.addEventListener('pointerup', los, true);
+      window.addEventListener('pointercancel', los, true);
+    }
+
+    function rolle() {
+      if (!rollZiel || !rollFaellig || zeigerUnten) return;
+      var ziel = rollZiel.closest('.stufe') || rollZiel;
+      rollZiel = null;
+      var r = ziel.getBoundingClientRect();
+      if (r.top >= kasten.getBoundingClientRect().bottom && r.bottom <= window.innerHeight) return;
+      try { ziel.scrollIntoView({ block: 'nearest', behavior: ruhig ? 'auto' : 'smooth' }); } catch (f) { /* ältere Browser */ }
+    }
+
+    function plane(ziel) {
+      rollZiel = ziel;
+      rollFaellig = false;
+      clearTimeout(rollZeit);
+      rollZeit = setTimeout(function () { rollFaellig = true; rolle(); }, ersterSchritt ? 400 : ROLL_MS);
+      ersterSchritt = false;
+    }
+
+    function schritt() {
+      const z = zustand;
+      const hv = $('schalterHv');
+      const pol = p => document.querySelector('[data-platten="' + p + '"]');
+      if (!frei.s2) {
+        return { teil: 'Schritt 1 von 4 · Strahl',
+                 text: 'Schalte die Hochspannung ein. Schau auf den Schirm.', blink: [hv] };
+      }
+      const polungen = (polBeob.obenPlus ? 1 : 0) + (polBeob.obenMinus ? 1 : 0);
+      let teil, text, blink;
+      if (polungen === 0) {
+        teil = 'Schritt 2 von 4 · Platten';
+        text = 'Schalte die Platten ein: obere Platte +. Wohin wandert der Fleck?';
+        blink = [pol('obenPlus')];
+      } else if (polungen === 1) {
+        const p = polBeob.obenPlus ? 'obenMinus' : 'obenPlus';
+        teil = 'Schritt 3 von 4 · Polung';
+        text = 'Tausche die Polung: obere Platte ' + (p === 'obenPlus' ? '+' : '−') + '. Und jetzt?';
+        blink = [pol(p)];
+      } else if (!metalleVoll()) {
+        teil = 'Schritt 4 von 4 · Kathode';
+        text = (metallBeob.length < 2 ? 'Wechsle das Metall der Kathode.' : 'Wechsle noch einmal das Metall.')
+             + ' Ändert sich etwas?';
+        blink = [...document.querySelectorAll('[data-kathode]')]
+          .filter(b => !metallBeob.some(m => m.kathode === b.dataset.kathode));
+        if (z.platten === 'aus') { text = 'Schalte die Platten wieder ein.'; blink = [pol('obenPlus'), pol('obenMinus')]; }
+      } else if (vergleichAngebot && !geprueft.vergleich) {
+        teil = 'Zusatz · Vergleich';
+        text = 'Blende den Vergleichsstrahl ein. Vergleiche die beiden Flecke.';
+        blink = [$('schalterVgl')];
+        if (z.platten === 'aus') { text = 'Schalte die Platten wieder ein.'; blink = [pol('obenPlus'), pol('obenMinus')]; }
+      } else {
+        return { teil: 'Fertig', text: 'Die Messung ist vollständig. Du kannst weiter ausprobieren.', blink: [] };
+      }
+      if (!z.hv) { text = 'Schalte die Hochspannung wieder ein.'; blink = [hv]; }
+      return { teil, text, blink };
+    }
+
+    function zeichne() {
+      if (!an) return;
+      var s = schritt();
+      if (teilEl.textContent !== s.teil) teilEl.textContent = s.teil;
+      if (textEl.textContent !== s.text) textEl.textContent = s.text;
+      document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px');
+      var neu = s.blink;
+      blinkend.forEach(function (t) { if (neu.indexOf(t) < 0) t.classList.remove('blinkt'); });
+      neu.forEach(function (t) { if (blinkend.indexOf(t) < 0) t.classList.add('blinkt'); });
+      blinkend = neu;
+      // Nach jeder Änderung: erst beobachten lassen, dann zur blinkenden Taste rollen (falls verdeckt).
+      if (neu.length) plane(neu[0]);
+      else { rollZiel = null; clearTimeout(rollZeit); }
+    }
+
+    function setze(wert) {
+      if (wert === an) return;
+      an = wert;
+      document.body.classList.toggle('fuehrung-an', an);
+      document.querySelector('.card.schritt').hidden = an;   // der Kasten ersetzt die Karte „nächster Schritt“
+      if (an) {
+        if (!kasten) baue();
+        kasten.hidden = false;
+        ersterSchritt = true;
+        if (!messungVoll()) zustand.vergleich = false;        // Mess-Sperre gilt ab jetzt
+      } else {
+        kasten.hidden = true;
+        blinkend.forEach(function (t) { t.classList.remove('blinkt'); });
+        blinkend = [];
+        rollZiel = null;
+        clearTimeout(rollZeit);
+      }
+      zeichnen();
+    }
+
+    return {
+      an: function () { return an; },
+      zeichne: zeichne,
+      setze: setze,
+      start: function () { if (parameter) setze(true); }
+    };
+  })();
+
+  BRUECKE.vorgabe('fuehrung', function (w) { if (w === true || w === false) FUEHRUNG.setze(w); });
+
+  BRUECKE.vorgabe('vergleich', function (w) {
+    if ((w !== true && w !== false) || w === vergleichAngebot) return;
+    vergleichAngebot = w;
+    if (!w) zustand.vergleich = false;
+    $('stufe4').hidden = !w;
+    document.querySelector('.kopf .hint').textContent = 'Antippen zum Schalten. Reihenfolge: Hochspannung → Ablenkplatten → Material'
+      + (w ? ' → Vergleich.' : '.');
+    zeichnen();
+  });
 
   /* ---------- Bedienung ---------- */
 
@@ -785,6 +1146,8 @@
   skalaZeichnen();
   strahlSetzen(0);
   zeichnen();
+  BRUECKE.start();
+  FUEHRUNG.start();
 </script>
 <!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
 <p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
