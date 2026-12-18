@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: streuversuch
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "streuversuch", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "streuversuch", typ: "zustand",
+    daten: { quelle, folie, mit_folie, winkel, zaehlt, zaehlzeit_min, blitze, rate, dauerleuchten } }
+      bei Änderung, höchstens 4 je Sekunde.
+      quelle         true | false (Bleiblock geöffnet)
+      folie          "gold" | "ohne"
+      mit_folie      1 | 0 (dasselbe als Zahl)
+      winkel         0 | 15 | 30 | 60 | 90 | 150 (Stellung des Schirms in Grad; 0 = gerade hinter der Folie)
+      zaehlt         true | false (eine Zählung läuft)
+      zaehlzeit_min  simulierte Minuten seit Start der Zählung, eine Nachkommastelle; nach dem Ende
+                     die ganze Zählzeit (1 | 10 | 60); 0, solange an dieser Einstellung nicht gezählt wurde
+      blitze         Zahl der gezählten Blitze (läuft während der Zählung mit)
+      rate           Blitze je Minute der abgeschlossenen Zählung, eine Nachkommastelle;
+                     0 während einer Zählung und ohne Zählung
+      dauerleuchten  true | false (Schirm bei 0° und offener Quelle: zu viele Treffer zum Zählen;
+                     blitze und rate sind dann 0)
+  Eine Messung M hat immer diese Form:
+      { folie, mit_folie, winkel, zaehlzeit_min, blitze, rate }
+  { bruecke: 1, sim: "streuversuch", typ: "meilenstein", id: "kleiner_winkel", daten: M }
+      Zählung mit Folie bei 15° abgeschlossen (jede Zählung dauert mindestens 1 Minute).
+  { bruecke: 1, sim: "streuversuch", typ: "meilenstein", id: "stark_abgelenkt", daten: M }
+      Zählung mit Folie bei 60° oder 90° abgeschlossen, mindestens ein Blitz.
+  { bruecke: 1, sim: "streuversuch", typ: "meilenstein", id: "zurueck", daten: M }
+      Zählung mit Folie bei 150° abgeschlossen, mindestens ein Blitz.
+  { bruecke: 1, sim: "streuversuch", typ: "meilenstein", id: "ohne_folie", daten: M }
+      Vergleichszählung ohne Folie bei einem Winkel ab 15° abgeschlossen.
+  { bruecke: 1, sim: "streuversuch", typ: "meilenstein", id: "messung_voll",
+    daten: { klein: M, stark: M, zurueck: M, ohne: M,
+             geradeaus: { mit_folie: 1 | 0, ohne_folie: 1 | 0 }, messungen: [ M, ... ] } }
+      Alle vier vorigen erreicht (Messung vollständig); folgt direkt auf den letzten der vier.
+      klein, stark, zurueck, ohne sind die Messungen, die den jeweiligen Meilenstein ausgelöst
+      haben (feste Punktpfade für das Spiel, z. B. zurueck.blitze, klein.rate). messungen ist die
+      ganze Beobachtungstabelle in der Reihenfolge der Zählungen, ohne die Zeilen für 0°.
+      geradeaus hält fest, ob das Dauerleuchten bei 0° mit und ohne Folie gesehen wurde.
+      Gemeldet mit und ohne Führung.
+  { bruecke: 1, sim: "streuversuch", typ: "meilenstein", id: "modell_geprueft", daten: wie messung_voll }
+      Teil B „Modelle prüfen“ zum ersten Mal geöffnet (erst nach messung_voll möglich).
+  Die Sim meldet nur Beobachtungen (Winkel, Zählzeit, Blitze), keine Deutung.
+  Sie hat kein „Zurücksetzen“: Jeder Meilenstein tritt je Laden einmal ein.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false, modellvergleich: true | false } }
+      fuehrung schaltet die Führung ein oder aus. modellvergleich legt fest, ob Teil B
+      „Modelle prüfen“ angeboten wird (Standard true); false blendet die Karte aus und schließt
+      einen geöffneten Vergleich. Beide Schlüssel sind einzeln möglich.
+      Unbekannte Schlüssel und ungültige Werte werden übergangen.
+
+FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
+  Eingeschaltet durch die Vorgabe fuehrung: true oder, auch ohne Spiel, durch den
+  URL-Parameter fuehrung=1. Ein Kasten über der Sim nennt den nächsten Schritt, die passende
+  Taste blinkt (bei reduzierter Bewegung leuchtet sie). Der Schritt ergibt sich aus dem Zustand:
+  Schritt 1: Quelle öffnen, Schirm auf 15°, zählen (bis kleiner_winkel).
+  Schritt 2: Schirm auf 60°, zählen, bei null Blitzen länger zählen (bis stark_abgelenkt; 90° gilt auch).
+  Schritt 3: Schirm auf 150°, eine Stunde zählen (bis zurueck).
+  Schritt 4: Folie heraus, noch einmal zählen (bis ohne_folie; steht der Schirm auf 0°, zuerst auf 60°).
+  Danach, falls angeboten: Zusatz „Modelle prüfen“. Dann: „Die Messung ist vollständig.“
+  Teil B bleibt mit und ohne Führung gesperrt, bis die Messung vollständig ist (Mess-Sperre).
+  Die Karte „nächster Schritt“ unter dem Aufbau ist mit Führung ausgeblendet. Die Führung nennt
+  die Gesetzmäßigkeit nicht und fragt keine Vermutung ab. Ohne Führung bleibt die Sim unverändert.
+
+ZAHLENMODELL (nur hier, nie in der Oberfläche)
+  Versuch von Geiger und Marsden, 1909. Mittlere Zahl der Blitze je Minute mit Goldfolie nach
+  Rutherfords Streuformel: proportional zu 1 / sin^4(Winkel / 2). Skala: 600 je Minute bei 15°;
+  daraus etwa 39 (30°), 2,8 (60°), 0,7 (90°) und 0,2 (150°) je Minute. Die Zahl je Zählung
+  ist zufällig (Poisson-Verteilung um den Mittelwert). Bei 0° trifft der Strahl den Schirm
+  direkt: Dauerleuchten, nicht zählbar, mit und ohne Folie. Ohne Folie fällt bei allen anderen
+  Winkeln kein Blitz. Mit Führung ist bei 150° und einer Stunde Zählzeit mindestens ein Blitz
+  sicher (die Zählung wird sonst neu gezogen). Zeitraffer: Jede Zählung dauert wenige Sekunden.
+  Ohne laufende Zählung blitzt der Schirm in Echtzeit mit derselben mittleren Rate.
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Streuversuch – Chemie</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --muted: #7b82a0;
+    --blue: #4a9eff;
+    --blue-dim: #1e3a5f;
+    --yellow: #f5c842;
+    --red: #e74c3c;
+    --green: #2ecc71;
+    --gold: #f5c842;
+    --strahl: #ffb86b;
+    --fleck: #9dff9a;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 12px 16px 40px;
+  }
+
+  button, input { font: inherit; color: inherit; touch-action: manipulation; }
+
+  .seite {
+    width: 100%;
+    max-width: 990px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* KOPF */
+  .kopf { text-align: center; }
+
+  .label-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--blue);
+    background: var(--blue-dim);
+    border: 1px solid var(--blue);
+    padding: 3px 10px;
+    border-radius: 4px;
+    margin-bottom: 4px;
+  }
+
+  h1 { font-size: 21px; font-weight: 600; line-height: 1.25; }
+  .subtitle { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+
+  .hint {
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.5;
+    margin-top: 4px;
+  }
+
+  /* SIM-FLÄCHE: auf dem iPad quer zweispaltig */
+  .sim {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  @media (min-width: 860px) {
+    .sim { grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); align-items: start; }
+  }
+
+  .spalte { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+  /* iPad hochkant: Bedienkarten zweispaltig, damit weniger gerollt werden muss */
+  @media (min-width: 600px) and (max-width: 859px) {
+    .bedienung { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+    .bedienung #stufeModell { grid-column: 1 / -1; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  /* SZENE: dunkler Raum, Blick von oben */
+  .szene { padding: 10px 8px 6px; background: #0b0d13; }
+
+  svg#aufbau { width: 100%; height: auto; display: block; }
+  svg#aufbau text { font-family: var(--font); }
+
+  .beschriftung { fill: var(--text); font-size: 13px; font-weight: 600; }
+  .klein { fill: var(--muted); font-size: 11px; }
+
+  .blei { fill: #454d61; stroke: #5d667e; stroke-width: 1.5; }
+  .kanal { fill: #0b0d13; }
+  .radium { fill: #b9f27c; }
+  .verschluss { fill: #5d667e; transition: transform 0.3s; }
+  svg.offen .verschluss { transform: translateY(-14px); }
+
+  .strahl-schein { stroke: var(--strahl); stroke-width: 7; stroke-linecap: round; opacity: 0; transition: opacity 0.3s; }
+  .strahl {
+    stroke: var(--strahl); stroke-width: 2.4; stroke-linecap: round;
+    stroke-dasharray: 0.1 11; opacity: 0; transition: opacity 0.3s;
+    animation: fluss 1.1s linear infinite;
+  }
+  svg.offen .strahl-schein { opacity: 0.13; }
+  svg.offen .strahl { opacity: 0.9; }
+  @keyframes fluss { to { stroke-dashoffset: -22; } }
+
+  .folie { fill: var(--gold); transition: opacity 0.3s; }
+  .halter { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+  svg.ohne-folie .folie { opacity: 0; }
+
+  .bahn { fill: none; stroke: #343a52; stroke-width: 1.5; stroke-dasharray: 4 5; }
+  .marke { stroke: #59607a; stroke-width: 1.5; }
+  .winkel-zahl { fill: var(--muted); font-size: 12px; font-family: var(--mono) !important; }
+  .winkel-zahl.aktiv { fill: var(--yellow); font-weight: 700; }
+
+  #arm { transform-origin: 300px 175px; transition: transform 0.6s ease; }
+  .arm-stab { stroke: #6b7391; stroke-width: 2.5; stroke-linecap: round; }
+  .zns { fill: #23452f; stroke: #3d6b4c; stroke-width: 1; transition: fill 0.15s; }
+  .zns.trifft { fill: #7fe08a; }
+  svg.dauer .zns { fill: #9dff9a; }
+  .tubus { fill: #2a3042; stroke: #59607a; stroke-width: 1; }
+
+  .lupe-glas { fill: #0f1a13; stroke: #59607a; stroke-width: 2.5; transition: fill 0.3s; }
+  svg.dauer .lupe-glas { fill: #7fe08a; }
+  .blitz { fill: #eaffe8; animation: blitz 0.42s ease-out forwards; }
+  @keyframes blitz { from { opacity: 1; } to { opacity: 0; } }
+
+  /* ZÄHLER */
+  .zaehler { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 10px 6px; }
+  .zahl { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; padding: 2px 6px; min-width: 0; }
+  .zahl + .zahl { border-left: 1px solid var(--border); }
+  .zahl-wert { font-family: var(--mono); font-size: 24px; font-weight: 600; line-height: 1.2; color: var(--fleck); }
+  .zahl-wert.wort { font-family: var(--font); font-size: 15px; line-height: 1.9; }
+  .zahl-name { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+
+  /* ANZEIGE */
+  .anzeige {
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .anzeige.an { color: var(--text); }
+  .punkt { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; background: var(--border); }
+  .anzeige.an .punkt { background: var(--fleck); box-shadow: 0 0 8px rgba(157,255,154,0.6); }
+
+  /* NÄCHSTER SCHRITT */
+  .schritt { padding: 12px 16px 14px; }
+  .schritt[hidden] { display: none; }
+  .schritt-text { font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+  /* TASTEN */
+  .taste {
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.2s, background 0.2s, transform 0.1s;
+  }
+  .taste:active:not(:disabled) { transform: scale(0.97); }
+  .taste.aktiv { border-color: var(--blue); background: rgba(74,158,255,0.16); color: #cfe4ff; }
+  .taste:disabled { opacity: 0.38; cursor: default; }
+  .taste.start { min-height: 50px; font-size: 15px; font-weight: 600; border-color: var(--green); background: rgba(46,204,113,0.14); color: #d6ffe6; }
+  .taste.start:disabled { border-color: var(--border); background: var(--surface2); color: var(--text); }
+
+  /* KARTEN */
+  .stufe { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 7px; transition: opacity 0.25s; }
+  .stufe[hidden] { display: none; }
+  .stufe-zeile { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .stufe-zeile .schalter { width: auto; min-width: 140px; }
+  .stufe.gesperrt .stufe-inhalt { opacity: 0.35; pointer-events: none; }
+  .stufe-kopf { display: flex; align-items: baseline; gap: 8px; }
+  .stufe-nr {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--blue);
+  }
+  .stufe-name { font-size: 15px; font-weight: 600; }
+  .stufe-hinweis { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .stufe-hinweis:empty { display: none; }
+  .stufe-zeile .stufe-hinweis { flex-basis: 100%; }
+  .stufe-inhalt { display: flex; flex-direction: column; gap: 6px; }
+  .reihe { display: flex; flex-wrap: wrap; gap: 6px; }
+  .reihe .taste { flex: 1 1 auto; }
+  .reihe.drei { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .unterzeile { font-size: 11.5px; color: var(--muted); font-family: var(--mono); letter-spacing: 0.05em; text-transform: uppercase; }
+
+  /* Kippschalter (wie die Schalterkarten im Gold-Beispiel) */
+  .schalter {
+    display: flex; align-items: center; gap: 12px;
+    min-height: 48px; padding: 6px 12px; width: 100%;
+    border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface2);
+    cursor: pointer; text-align: left;
+  }
+  .schalter:disabled { opacity: 0.38; cursor: default; }
+  .kipp {
+    width: 56px; height: 30px; border-radius: 15px; position: relative; flex-shrink: 0;
+    background: rgba(123,130,160,0.2); border: 2px solid var(--muted); transition: background 0.25s, border-color 0.25s;
+  }
+  .knopf {
+    position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--muted); transition: transform 0.25s, background 0.25s;
+  }
+  .schalter.aktiv .kipp { background: rgba(245,200,66,0.2); border-color: var(--yellow); }
+  .schalter.aktiv .knopf { transform: translateX(26px); background: var(--yellow); }
+  .schalter-text { font-size: 14px; font-weight: 500; line-height: 1.3; }
+  .schalter-zustand { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-left: auto; }
+
+  /* TABELLEN */
+  .table-wrap { overflow-x: auto; }
+  .table-header {
+    padding: 12px 16px 9px;
+    font-size: 12px; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    padding: 9px 10px; text-align: left; font-size: 11.5px; font-family: var(--mono); font-weight: 500;
+    letter-spacing: 0.04em; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface2);
+  }
+  tbody tr.current-row { background: rgba(245,200,66,0.07); }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td { padding: 9px 10px; font-size: 13.5px; line-height: 1.4; vertical-align: top; }
+  td.zahl-zelle, th.zahl-zelle { text-align: right; font-variant-numeric: tabular-nums; }
+  td.noch-nichts { color: var(--muted); }
+  .row-indicator {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--yellow);
+    margin-right: 6px; vertical-align: middle; opacity: 0;
+  }
+  tbody tr.current-row .row-indicator { opacity: 1; }
+  .passt-nicht { color: #ff9f8f; font-weight: 600; }
+  .passt { color: var(--muted); }
+
+  /* TEIL B: MODELLE PRÜFEN */
+  .modell[hidden] { display: none; }
+  .modell-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .modell-kopf svg { width: 260px; max-width: 100%; height: auto; flex-shrink: 0; }
+  .modell-kopf p { flex: 1 1 260px; font-size: 13.5px; line-height: 1.5; }
+  .modell-kopf p strong { font-weight: 600; }
+
+  /* WAS ICH JETZT WEISS */
+  .wissen { padding: 14px 16px 16px; }
+  .wissen h2 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .wissen p.klein-text { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+  .wissen ol { padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5; }
+
+  /* FÜHRUNG (nur mit fuehrung=1 oder der Vorgabe aus dem Spiel) */
+  .fuehrung-kasten {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 14px;
+    background: #2b2817;
+    border: 1.5px solid var(--yellow);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  .fuehrung-kasten[hidden] { display: none; }
+  .fuehrung-teil { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
+  .fuehrung-text { font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); }
+
+  .blinkt {
+    border-color: var(--yellow) !important;
+    animation: fuehrung-blink 1.1s ease-in-out infinite;
+  }
+  @keyframes fuehrung-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6); }
+  }
+
+  /* Mit Führung: Aufbau und Karten rollen unter den Kasten, nicht dahinter. */
+  .fuehrung-an .szene, .fuehrung-an .stufe, .fuehrung-an .modell { scroll-margin: calc(var(--fuehrung-hoehe, 90px) + 20px) 0 16px; }
+
+  @media (max-width: 520px) {
+    h1 { font-size: 19px; }
+    td, th { padding-left: 7px !important; padding-right: 7px !important; }
+    .zahl-wert { font-size: 21px; }
+    .zahl-wert.wort { font-size: 13.5px; line-height: 1.9; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .strahl, .blitz { animation: none; }
+    * { transition: none !important; }
+    .blinkt { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7); }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="kopf">
+  <div class="label-tag">Chemie · Atombau</div>
+  <h1>Streuversuch</h1>
+  <p class="subtitle">Was passiert mit den Alphateilchen an der Goldfolie?</p>
+  <p class="hint">Antippen zum Schalten. Reihenfolge: Quelle öffnen → Schirm drehen → Blitze zählen.</p>
+</header>
+
+<main class="sim">
+  <div class="spalte">
+    <div class="card szene">
+      <svg id="aufbau" viewBox="0 0 660 330" role="img"
+           aria-label="Blick von oben: Radium im Bleiblock, Strahl aus Alphateilchen, Goldfolie und drehbarer Leuchtschirm mit Lupe">
+        <defs>
+          <clipPath id="lupeRand"><circle cx="565" cy="235" r="76"/></clipPath>
+        </defs>
+
+        <!-- Drehkreis des Schirms mit den Stellungen -->
+        <path class="bahn" d="M425,175 A125,125 0 0 0 179.3,142.6"/>
+        <g id="marken"></g>
+
+        <!-- Quelle: Radium im Bleiblock -->
+        <rect class="blei" x="30" y="150" width="78" height="50" rx="4"/>
+        <rect class="kanal" x="60" y="171" width="49" height="8"/>
+        <circle class="radium" cx="60" cy="175" r="6"/>
+        <rect class="verschluss" x="104" y="168" width="6" height="14" rx="1.5"/>
+        <text x="69" y="218" text-anchor="middle" class="beschriftung">Radium</text>
+        <text x="69" y="233" text-anchor="middle" class="klein">im Bleiblock</text>
+
+        <!-- Strahl aus Alphateilchen bis zur Folie; was dahinter geschieht, zeigt nur der Schirm -->
+        <line class="strahl-schein" x1="112" y1="175" x2="298" y2="175"/>
+        <line class="strahl" x1="112" y1="175" x2="298" y2="175"/>
+        <text x="205" y="195" text-anchor="middle" class="klein">Strahl aus Alphateilchen</text>
+
+        <!-- Folie im Halter -->
+        <rect class="halter" x="296" y="148" width="8" height="54"/>
+        <rect class="folie" x="298.5" y="150" width="3" height="50"/>
+        <text id="folieText" x="300" y="218" text-anchor="middle" class="beschriftung">Goldfolie</text>
+
+        <!-- Schwenkarm mit Leuchtschirm und Lupe (gezeichnet bei 0°, wird gedreht) -->
+        <g id="arm">
+          <line class="arm-stab" x1="318" y1="175" x2="414" y2="175"/>
+          <rect id="zns" class="zns" x="414" y="160" width="5" height="30" rx="1"/>
+          <rect class="tubus" x="421" y="168" width="18" height="14" rx="3"/>
+          <rect class="tubus" x="439" y="171" width="5" height="8" rx="1.5"/>
+        </g>
+
+        <!-- Blick durch die Lupe auf den Leuchtschirm -->
+        <text x="565" y="148" text-anchor="middle" class="beschriftung">Blick durch die Lupe</text>
+        <circle class="lupe-glas" cx="565" cy="235" r="77"/>
+        <g id="blitze" clip-path="url(#lupeRand)"></g>
+        <text id="lupeStatus" x="565" y="326" text-anchor="middle" class="klein">dunkel</text>
+
+        <text x="30" y="296" class="klein">Blick von oben · dunkler Raum</text>
+        <text x="30" y="312" class="klein">Versuch von Geiger und Marsden, 1909</text>
+      </svg>
+    </div>
+
+    <div class="card zaehler">
+      <div class="zahl"><span class="zahl-wert" id="zBlitze">0</span><span class="zahl-name">Blitze</span></div>
+      <div class="zahl"><span class="zahl-wert" id="zZeit">00:00</span><span class="zahl-name">Zählzeit (Minuten:Sekunden)</span></div>
+      <div class="zahl"><span class="zahl-wert" id="zRate">–</span><span class="zahl-name">Blitze je Minute</span></div>
+    </div>
+
+    <div class="card anzeige" id="anzeige" aria-live="polite">
+      <span class="punkt"></span><span id="anzeigeText">Quelle geschlossen – der Schirm bleibt dunkel</span>
+    </div>
+
+    <div class="card schritt" aria-live="polite">
+      <p class="schritt-text" id="schrittText"></p>
+    </div>
+  </div>
+
+  <div class="spalte bedienung">
+    <!-- Quelle -->
+    <section class="card stufe stufe-zeile" id="stufeQuelle">
+      <div class="stufe-kopf"><span class="stufe-nr">1</span><span class="stufe-name">Quelle</span></div>
+      <button type="button" class="schalter" id="schalterQuelle" aria-pressed="false" aria-label="Quelle öffnen">
+        <span class="kipp"><span class="knopf"></span></span>
+        <span class="schalter-zustand" id="quelleZustand">zu</span>
+      </button>
+      <p class="stufe-hinweis">Alphateilchen sind positiv geladen, sehr schnell und viel schwerer als Elektronen.</p>
+    </section>
+
+    <!-- Folie -->
+    <section class="card stufe" id="stufeFolie">
+      <div class="stufe-kopf"><span class="stufe-nr">2</span><span class="stufe-name">Folie</span></div>
+      <div class="stufe-inhalt">
+        <div class="reihe">
+          <button type="button" class="taste" data-folie="gold">Goldfolie eingesetzt</button>
+          <button type="button" class="taste" data-folie="ohne">ohne Folie</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Schirm -->
+    <section class="card stufe" id="stufeSchirm">
+      <div class="stufe-kopf"><span class="stufe-nr">3</span><span class="stufe-name">Schirm mit Lupe</span></div>
+      <p class="stufe-hinweis">0° ist gerade hinter der Folie. 150° ist schräg zurück zur Quelle.</p>
+      <div class="stufe-inhalt">
+        <div class="reihe drei">
+          <button type="button" class="taste" data-winkel="0">0°</button>
+          <button type="button" class="taste" data-winkel="15">15°</button>
+          <button type="button" class="taste" data-winkel="30">30°</button>
+          <button type="button" class="taste" data-winkel="60">60°</button>
+          <button type="button" class="taste" data-winkel="90">90°</button>
+          <button type="button" class="taste" data-winkel="150">150°</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Zählen -->
+    <section class="card stufe" id="stufeZaehlen">
+      <div class="stufe-kopf"><span class="stufe-nr">4</span><span class="stufe-name">Blitze zählen</span></div>
+      <p class="stufe-hinweis" id="hinweisZaehlen"></p>
+      <div class="stufe-inhalt">
+        <span class="unterzeile">Zählzeit (im Zeitraffer)</span>
+        <div class="reihe drei">
+          <button type="button" class="taste" data-zeit="1">1 Minute</button>
+          <button type="button" class="taste" data-zeit="10">10 Minuten</button>
+          <button type="button" class="taste" data-zeit="60">1 Stunde</button>
+        </div>
+        <button type="button" class="taste start" id="tasteStart">Zählung starten</button>
+      </div>
+    </section>
+
+    <!-- Teil B -->
+    <section class="card stufe" id="stufeModell">
+      <div class="stufe-kopf"><span class="stufe-nr">Teil B</span><span class="stufe-name">Modelle prüfen</span></div>
+      <p class="stufe-hinweis" id="hinweisModell"></p>
+      <div class="stufe-inhalt">
+        <button type="button" class="schalter" id="schalterModell" aria-pressed="false">
+          <span class="kipp"><span class="knopf"></span></span>
+          <span class="schalter-text">Thomsons Kugeln neben meiner Messung zeigen</span>
+        </button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- BEOBACHTUNGSTABELLE -->
+<section class="card table-wrap">
+  <div class="table-header">Beobachtungstabelle – jede Zählung wird eingetragen</div>
+  <table>
+    <thead>
+      <tr><th>Folie</th><th>Winkel</th><th>Zählzeit</th><th class="zahl-zelle">Blitze</th><th class="zahl-zelle">Blitze je Minute</th></tr>
+    </thead>
+    <tbody id="tabelle"></tbody>
+  </table>
+</section>
+
+<!-- TEIL B -->
+<section class="card table-wrap modell" id="modellKarte" hidden>
+  <div class="table-header">Modelle prüfen – Thomsons Kugeln und deine Messung</div>
+  <div class="modell-kopf">
+    <svg viewBox="0 0 300 96" role="img" aria-label="Skizze: Alphateilchen fliegen fast gerade durch drei Kugeln mit gleichmäßig verteilter positiver Ladung">
+      <g fill="rgba(231,76,60,0.2)" stroke="rgba(231,76,60,0.65)" stroke-width="1.5">
+        <circle cx="74" cy="48" r="34"/><circle cx="150" cy="48" r="34"/><circle cx="226" cy="48" r="34"/>
+      </g>
+      <g fill="#4a9eff">
+        <circle cx="60" cy="33" r="3"/><circle cx="90" cy="49" r="3"/><circle cx="68" cy="64" r="3"/><circle cx="92" cy="66" r="3"/>
+        <circle cx="136" cy="32" r="3"/><circle cx="164" cy="34" r="3"/><circle cx="140" cy="64" r="3"/><circle cx="168" cy="66" r="3"/>
+        <circle cx="212" cy="36" r="3"/><circle cx="240" cy="30" r="3"/><circle cx="220" cy="60" r="3"/><circle cx="244" cy="62" r="3"/>
+      </g>
+      <g fill="none" stroke="#ffb86b" stroke-width="1.8" stroke-linecap="round">
+        <path d="M8,24 C110,24 190,23 292,21"/>
+        <path d="M8,42 C110,42 190,43 292,44"/>
+        <path d="M8,56 C110,56 190,55 292,54"/>
+        <path d="M8,74 C110,74 190,75 292,77"/>
+      </g>
+    </svg>
+    <p><strong>So müsste es aussehen, wenn die Goldatome Thomsons Kugeln wären:</strong> Die positive Ladung ist gleichmäßig verteilt, die Elektronen stecken darin. Die Alphateilchen würden nur ganz wenig abgelenkt.</p>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Winkel</th><th>Thomsons Kugeln: Blitze</th><th>Deine Messung: Blitze je Minute</th><th>Vergleich</th></tr>
+    </thead>
+    <tbody id="modellTabelle"></tbody>
+  </table>
+</section>
+
+<section class="card wissen">
+  <h2>Was ich jetzt weiß</h2>
+  <p class="klein-text">Schreibe die Sätze vollständig in dein Heft.</p>
+  <ol>
+    <li>Fast alle Teilchen fliegen … durch die Folie.</li>
+    <li>Nur sehr wenige werden … abgelenkt.</li>
+    <li>Ohne Folie …</li>
+    <li>Zu Thomsons Modell passt das nicht, weil …</li>
+  </ol>
+</section>
+
+</div>
+
+<script>
+  const WINKEL = [0, 15, 30, 60, 90, 150];
+  const ZEIT_TEXT = { 1: '1 Minute', 10: '10 Minuten', 60: '1 Stunde' };
+  const ECHT_MS = { 1: 4000, 10: 5000, 60: 6000 };   // Dauer einer Zählung im Zeitraffer
+  const RUHE_MS = 120;                               // Takt der Blitze in Echtzeit (ohne Zählung)
+  const ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Zahlenmodell (Beschreibung im Dateikopf): Blitze je Minute mit Goldfolie.
+  const sin4 = grad => Math.pow(Math.sin(grad * Math.PI / 360), 4);
+  const SKALA = 600 * sin4(15);
+  function mittel(folie, winkel) {
+    if (folie !== 'gold' || winkel === 0) return 0;
+    return SKALA / sin4(winkel);
+  }
+
+  function normal() {
+    let u = 0;
+    while (!u) u = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
+  }
+
+  // Zufallszahl nach Poisson um den Mittelwert l.
+  function poisson(l) {
+    if (l <= 0) return 0;
+    if (l < 60) {
+      const grenze = Math.exp(-l);
+      let k = 0, p = 1;
+      do { k++; p *= Math.random(); } while (p > grenze);
+      return k - 1;
+    }
+    return Math.max(0, Math.round(l + Math.sqrt(l) * normal()));
+  }
+
+  // Zieht die Zahl der Blitze einer Zählung. Mit Führung bei 150° und einer Stunde: mindestens einer.
+  function ziehe(folie, winkel, minuten, gefuehrt) {
+    const l = mittel(folie, winkel) * minuten;
+    let n = poisson(l);
+    if (gefuehrt && folie === 'gold' && winkel === 150 && minuten >= 60) {
+      while (n === 0) n = poisson(l);
+    }
+    return n;
+  }
+
+  const zustand = { quelle: false, folie: 'gold', winkel: 0, zeit: 1 };
+  const zeilen = [];             // Beobachtungstabelle
+  const geradeaus = {};          // Dauerleuchten bei 0° gesehen, je Folie
+  const erreicht = { klein: null, stark: null, zurueck: null, ohne: null };
+  const gemeldet = { voll: false };
+  let lauf = null;               // laufende Zählung
+  let letzte = null;             // abgeschlossene Zählung an der aktuellen Einstellung
+  let modellAngebot = true;      // Vorgabe modellvergleich: Teil B anbieten
+  let modellOffen = false, modellGesehen = false;
+
+  const $ = id => document.getElementById(id);
+  const svg = $('aufbau');
+  const SVGNS = 'http://www.w3.org/2000/svg';
+
+  const rund1 = x => Math.round(x * 10) / 10;
+  function zahlText(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f'); }
+  function rateText(blitze, minuten) {
+    const r = blitze / minuten;
+    if (r >= 100 || Number.isInteger(r)) return zahlText(Math.round(r));
+    return rund1(r).toFixed(1).replace('.', ',');
+  }
+  function zeitText(minuten) {
+    const sek = Math.floor(minuten * 60 + 1e-6);
+    return String(Math.floor(sek / 60)).padStart(2, '0') + ':' + String(sek % 60).padStart(2, '0');
+  }
+
+  function dauerleuchten() { return zustand.quelle && zustand.winkel === 0; }
+  function messungVoll() { return !!(erreicht.klein && erreicht.stark && erreicht.zurueck && erreicht.ohne); }
+
+  function messung(m) {
+    return { folie: m.folie, mit_folie: m.folie === 'gold' ? 1 : 0, winkel: m.winkel,
+             zaehlzeit_min: m.minuten, blitze: m.blitze, rate: rund1(m.blitze / m.minuten) };
+  }
+  function gesamtDaten() {
+    return { klein: erreicht.klein, stark: erreicht.stark, zurueck: erreicht.zurueck, ohne: erreicht.ohne,
+             geradeaus: { mit_folie: geradeaus.gold ? 1 : 0, ohne_folie: geradeaus.ohne ? 1 : 0 },
+             messungen: zeilen.filter(r => !r.dauer).map(messung) };
+  }
+
+  /* ---------- Szene ---------- */
+
+  function markenZeichnen() {
+    let s = '';
+    WINKEL.forEach(w => {
+      const c = Math.cos(w * Math.PI / 180), si = Math.sin(w * Math.PI / 180);
+      const p = r => `${(300 + r * c).toFixed(1)},${(175 - r * si).toFixed(1)}`;
+      const [x1, y1] = p(119).split(','), [x2, y2] = p(131).split(',');
+      s += `<line class="marke" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+      s += `<text class="winkel-zahl" data-marke="${w}" x="${(300 + 163 * c).toFixed(1)}" y="${(179 - 161 * si).toFixed(1)}" text-anchor="middle">${w}°</text>`;
+    });
+    $('marken').innerHTML = s;
+  }
+
+  let trifftZeit = null;
+  function blitzeMalen(anzahl) {
+    if (anzahl <= 0) return;
+    const gruppe = $('blitze');
+    for (let i = Math.min(anzahl, 14); i > 0; i--) {
+      const a = Math.random() * 2 * Math.PI, r = 68 * Math.sqrt(Math.random());
+      const punkt = document.createElementNS(SVGNS, 'circle');
+      punkt.setAttribute('class', 'blitz');
+      punkt.setAttribute('cx', (565 + r * Math.cos(a)).toFixed(1));
+      punkt.setAttribute('cy', (235 + r * Math.sin(a)).toFixed(1));
+      punkt.setAttribute('r', (1.8 + Math.random() * 2.2).toFixed(1));
+      gruppe.appendChild(punkt);
+      setTimeout(() => punkt.remove(), 420);
+    }
+    $('zns').classList.add('trifft');
+    clearTimeout(trifftZeit);
+    trifftZeit = setTimeout(() => $('zns').classList.remove('trifft'), 160);
+  }
+
+  // Ohne Zählung blitzt der Schirm in Echtzeit.
+  function ruheTakt() {
+    if (!zustand.quelle || lauf || zustand.winkel === 0) return;
+    blitzeMalen(poisson(mittel(zustand.folie, zustand.winkel) * RUHE_MS / 60000));
+  }
+
+  /* ---------- Zählen ---------- */
+
+  function starte() {
+    const z = zustand;
+    if (lauf || !z.quelle || z.winkel === 0) return;
+    const n = ziehe(z.folie, z.winkel, z.zeit, FUEHRUNG.an());
+    const zeiten = new Float32Array(n);
+    for (let i = 0; i < n; i++) zeiten[i] = Math.random();
+    zeiten.sort();
+    lauf = { t0: performance.now(), dauer: ruhig ? 700 : ECHT_MS[z.zeit], minuten: z.zeit,
+             n: n, zeiten: zeiten, i: 0, p: 0, zeitgeber: null };
+    letzte = null;
+    zeichnen();
+    insBild(document.querySelector('.szene'), 'start');
+    takt();
+  }
+
+  function takt() {
+    const l = lauf;
+    l.p = Math.min(1, (performance.now() - l.t0) / l.dauer);
+    let neu = 0;
+    while (l.i < l.n && l.zeiten[l.i] <= l.p) { l.i++; neu++; }
+    blitzeMalen(neu);
+    zaehlerZeichnen();
+    BRUECKE.melde();
+    if (l.p < 1) l.zeitgeber = setTimeout(takt, 33);
+    else fertig();
+  }
+
+  function fertig() {
+    const m = { folie: zustand.folie, winkel: zustand.winkel, minuten: lauf.minuten, blitze: lauf.n };
+    lauf = null;
+    letzte = m;
+    zeilen.push(m);
+    meilensteine(m);
+    zeichnen();
+  }
+
+  // Meldet erreichte Meilensteine (je Laden einmal).
+  function meilensteine(m) {
+    const e = messung(m);
+    if (m.folie === 'gold') {
+      if (m.winkel === 15 && !erreicht.klein) { erreicht.klein = e; BRUECKE.meilenstein('kleiner_winkel', e); }
+      if ((m.winkel === 60 || m.winkel === 90) && m.blitze >= 1 && !erreicht.stark) {
+        erreicht.stark = e; BRUECKE.meilenstein('stark_abgelenkt', e);
+      }
+      if (m.winkel === 150 && m.blitze >= 1 && !erreicht.zurueck) { erreicht.zurueck = e; BRUECKE.meilenstein('zurueck', e); }
+    } else if (m.winkel >= 15 && !erreicht.ohne) {
+      erreicht.ohne = e; BRUECKE.meilenstein('ohne_folie', e);
+    }
+    if (!gemeldet.voll && messungVoll()) {
+      gemeldet.voll = true;
+      BRUECKE.meilenstein('messung_voll', gesamtDaten());
+    }
+  }
+
+  // Nach jeder neuen Einstellung beginnt die Anzeige von vorn; bei 0° wird das Dauerleuchten notiert.
+  function neueEinstellung() {
+    letzte = null;
+    if (dauerleuchten() && !geradeaus[zustand.folie]) {
+      geradeaus[zustand.folie] = true;
+      zeilen.push({ folie: zustand.folie, winkel: 0, dauer: true });
+    }
+    zeichnen();
+  }
+
+  function naechsterSchritt() {
+    const z = zustand;
+    if (!z.quelle && !zeilen.length) return 'Öffne zuerst die Quelle.';
+    if (!z.quelle) return 'Öffne die Quelle wieder, um weiterzuzählen.';
+    if (!zeilen.some(r => !r.dauer)) return 'Drehe den Schirm auf einen Winkel ab 15° und starte eine Zählung.';
+    if (!(erreicht.klein && erreicht.stark && erreicht.zurueck)) {
+      return 'Zähle mit Folie bei kleinen und bei großen Winkeln. Kommt wenig an, hilft eine längere Zählzeit.';
+    }
+    if (!erreicht.ohne) return 'Vergleiche: Nimm die Folie heraus und zähle noch einmal.';
+    if (modellAngebot && !modellGesehen) return 'Weiter mit Teil B „Modelle prüfen“.';
+    return 'Du kannst weiter zählen – jede Zählung landet in der Tabelle.';
+  }
+
+  /* ---------- Darstellung ---------- */
+
+  function zaehlerZeichnen() {
+    const bl = $('zBlitze'), zt = $('zZeit'), rt = $('zRate');
+    if (dauerleuchten()) {
+      bl.textContent = 'sehr viele'; bl.classList.add('wort');
+      zt.textContent = '–'; rt.textContent = '–';
+      return;
+    }
+    bl.classList.remove('wort');
+    if (lauf) {
+      bl.textContent = zahlText(lauf.i);
+      zt.textContent = zeitText(lauf.p * lauf.minuten);
+      rt.textContent = '–';
+    } else if (letzte) {
+      bl.textContent = zahlText(letzte.blitze);
+      zt.textContent = zeitText(letzte.minuten);
+      rt.textContent = rateText(letzte.blitze, letzte.minuten);
+    } else {
+      bl.textContent = '0'; zt.textContent = '00:00'; rt.textContent = '–';
+    }
+  }
+
+  function zeichnen() {
+    const z = zustand, laeuft = !!lauf, dauer = dauerleuchten();
+
+    // Szene
+    svg.classList.toggle('offen', z.quelle);
+    svg.classList.toggle('ohne-folie', z.folie === 'ohne');
+    svg.classList.toggle('dauer', dauer);
+    $('arm').style.transform = 'rotate(' + (-z.winkel) + 'deg)';
+    $('folieText').textContent = z.folie === 'gold' ? 'Goldfolie' : 'ohne Folie';
+    $('lupeStatus').textContent = !z.quelle ? 'dunkel' : dauer ? 'leuchtet dauernd' : laeuft ? 'Zeitraffer' : 'Echtzeit';
+    document.querySelectorAll('[data-marke]').forEach(t =>
+      t.setAttribute('class', 'winkel-zahl' + (Number(t.dataset.marke) === z.winkel ? ' aktiv' : '')));
+
+    // Anzeige
+    const folieText = z.folie === 'gold' ? 'mit Goldfolie' : 'ohne Folie';
+    $('anzeige').classList.toggle('an', z.quelle);
+    $('anzeigeText').textContent = !z.quelle ? 'Quelle geschlossen – der Schirm bleibt dunkel'
+      : dauer ? `Schirm bei 0°, ${folieText}: leuchtet dauernd – zu viele Treffer zum Zählen`
+      : laeuft ? `Schirm bei ${z.winkel}°, ${folieText}: Zählung läuft im Zeitraffer`
+      : letzte ? `Schirm bei ${z.winkel}°, ${folieText}: ${zahlText(letzte.blitze)} ${letzte.blitze === 1 ? 'Blitz' : 'Blitze'} in ${ZEIT_TEXT[letzte.minuten]}`
+      : `Schirm bei ${z.winkel}°, ${folieText}: bereit zum Zählen`;
+
+    // Quelle
+    const q = $('schalterQuelle');
+    q.classList.toggle('aktiv', z.quelle);
+    q.setAttribute('aria-pressed', z.quelle);
+    q.disabled = laeuft;
+    $('quelleZustand').textContent = z.quelle ? 'offen' : 'zu';
+
+    // Folie, Schirm, Zählzeit
+    [['folie', z.folie], ['winkel', String(z.winkel)], ['zeit', String(z.zeit)]].forEach(([art, aktuell]) => {
+      document.querySelectorAll(`[data-${art}]`).forEach(b => {
+        const an = b.dataset[art] === aktuell;
+        b.classList.toggle('aktiv', an);
+        b.setAttribute('aria-pressed', an);
+        b.disabled = laeuft;
+      });
+    });
+
+    // Zählen
+    const start = $('tasteStart');
+    start.disabled = laeuft || !z.quelle || z.winkel === 0;
+    start.textContent = laeuft ? 'Zählung läuft …' : 'Zählung starten';
+    $('hinweisZaehlen').textContent = !z.quelle ? 'Die Quelle ist geschlossen.'
+      : z.winkel === 0 ? 'Bei 0° leuchtet der Schirm dauernd. Zählen geht ab 15°.'
+      : 'Im Zeitraffer dauert auch eine Stunde nur wenige Sekunden.';
+
+    // Teil B
+    const voll = messungVoll();
+    $('stufeModell').classList.toggle('gesperrt', !voll);
+    let hinweis = '';
+    if (!voll) {
+      const fehlt = [];
+      if (!erreicht.klein) fehlt.push('mit Folie bei 15°');
+      if (!erreicht.stark) fehlt.push('mit Folie bei 60° oder 90° (mit Blitz)');
+      if (!erreicht.zurueck) fehlt.push('mit Folie bei 150° (mit Blitz)');
+      if (!erreicht.ohne) fehlt.push('ohne Folie ab 15°');
+      hinweis = '🔒 Wird frei, wenn diese Zählungen in der Tabelle stehen: ' + fehlt.join(' · ') + '.';
+    }
+    $('hinweisModell').textContent = hinweis;
+    const mo = $('schalterModell');
+    mo.classList.toggle('aktiv', modellOffen);
+    mo.setAttribute('aria-pressed', modellOffen);
+    mo.disabled = !voll;
+    $('modellKarte').hidden = !(modellAngebot && modellOffen);
+
+    // Nächster Schritt
+    $('schrittText').textContent = naechsterSchritt();
+
+    zaehlerZeichnen();
+    tabelleZeichnen();
+    modellZeichnen();
+
+    BRUECKE.melde();
+    FUEHRUNG.zeichne();
+  }
+
+  function tabelleZeichnen() {
+    const tb = $('tabelle');
+    if (!zeilen.length) {
+      tb.innerHTML = '<tr><td colspan="5" class="noch-nichts">Noch keine Einträge – öffne die Quelle.</td></tr>';
+      return;
+    }
+    tb.innerHTML = zeilen.map((r, i) => `
+      <tr class="${i === zeilen.length - 1 ? 'current-row' : ''}">
+        <td><span class="row-indicator"></span>${r.folie === 'gold' ? 'Goldfolie' : 'ohne Folie'}</td>
+        <td>${r.winkel}°</td>
+        <td>${r.dauer ? '–' : ZEIT_TEXT[r.minuten]}</td>
+        <td class="zahl-zelle">${r.dauer ? 'sehr viele (leuchtet dauernd)' : zahlText(r.blitze)}</td>
+        <td class="zahl-zelle">${r.dauer ? 'nicht zählbar' : rateText(r.blitze, r.minuten)}</td>
+      </tr>`).join('');
+  }
+
+  // Teil B: Thomsons Kugeln neben der eigenen Messung (alle Zählungen mit Folie je Winkel zusammengefasst).
+  function modellZeichnen() {
+    if ($('modellKarte').hidden) return;
+    $('modellTabelle').innerHTML = WINKEL.map(w => {
+      const thomson = w === 0 ? 'sehr viele (leuchtet dauernd)' : w === 15 ? 'kaum noch' : 'praktisch nie';
+      let eigen = 'nicht gezählt', urteil = '–', klasse = 'passt';
+      if (w === 0) {
+        if (geradeaus.gold) { eigen = 'sehr viele (leuchtet dauernd)'; urteil = 'passt'; }
+        else eigen = 'nicht angesehen';
+      } else {
+        const z = zeilen.filter(r => !r.dauer && r.folie === 'gold' && r.winkel === w);
+        if (z.length) {
+          const blitze = z.reduce((s, r) => s + r.blitze, 0), minuten = z.reduce((s, r) => s + r.minuten, 0);
+          eigen = rateText(blitze, minuten);
+          urteil = blitze > 0 ? 'passt nicht' : 'passt';
+          if (blitze > 0) klasse = 'passt-nicht';
+        }
+      }
+      return `<tr><td>${w}°</td><td>${thomson}</td><td>${eigen}</td><td class="${klasse}">${urteil}</td></tr>`;
+    }).join('');
+  }
+
+  function insBild(el, block) {
+    const r = el.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) {
+      el.scrollIntoView({ block, behavior: ruhig ? 'auto' : 'smooth' });
+    }
+  }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'streuversuch', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    const z = zustand;
+    let blitze = 0, minuten = 0, rate = 0;
+    if (lauf) { blitze = lauf.i; minuten = rund1(lauf.p * lauf.minuten); }
+    else if (letzte) { blitze = letzte.blitze; minuten = letzte.minuten; rate = rund1(letzte.blitze / letzte.minuten); }
+    return { quelle: z.quelle, folie: z.folie, mit_folie: z.folie === 'gold' ? 1 : 0, winkel: z.winkel,
+             zaehlt: !!lauf, zaehlzeit_min: minuten, blitze: blitze, rate: rate, dauerleuchten: dauerleuchten() };
+  });
+
+  /* =====================================================================
+     FUEHRUNG — Beschreibung im Dateikopf.
+     Der nächste Schritt folgt aus dem Zustand: { teil, text, blink: [Tasten] }.
+     Ohne fuehrung=1 und ohne Vorgabe aus dem Spiel entsteht kein Element und
+     nichts blinkt.
+     ===================================================================== */
+  var FUEHRUNG = (function () {
+    var ROLL_MS = 2200;   // Zeit zum Beobachten, bevor die Seite zur nächsten Taste rollt
+    var an = false, kasten = null, teilEl = null, textEl = null, blinkend = [];
+    var zeigerUnten = false, rollZiel = null, rollFaellig = false, rollZeit = null, ersterSchritt = true;
+    var parameter = false;
+    try { parameter = /[?&]fuehrung=1(&|$)/.test(window.location.search); } catch (f) { parameter = false; }
+
+    function baue() {
+      kasten = document.createElement('div');
+      kasten.className = 'fuehrung-kasten';
+      kasten.setAttribute('role', 'status');
+      kasten.setAttribute('aria-live', 'polite');
+      teilEl = document.createElement('span');
+      teilEl.className = 'fuehrung-teil';
+      textEl = document.createElement('span');
+      textEl.className = 'fuehrung-text';
+      kasten.appendChild(teilEl);
+      kasten.appendChild(textEl);
+      var sim = document.querySelector('main.sim');
+      sim.parentNode.insertBefore(kasten, sim);
+      // Die Seite rollt erst zur blinkenden Taste, wenn kein Finger mehr zieht.
+      window.addEventListener('pointerdown', function () { zeigerUnten = true; }, true);
+      function los() { zeigerUnten = false; rolle(); }
+      window.addEventListener('pointerup', los, true);
+      window.addEventListener('pointercancel', los, true);
+    }
+
+    function rolle() {
+      if (!rollZiel || !rollFaellig || zeigerUnten) return;
+      var ziel = rollZiel.closest('.stufe') || rollZiel;
+      rollZiel = null;
+      var r = ziel.getBoundingClientRect();
+      if (r.top >= kasten.getBoundingClientRect().bottom && r.bottom <= window.innerHeight) return;
+      try { ziel.scrollIntoView({ block: 'nearest', behavior: ruhig ? 'auto' : 'smooth' }); } catch (f) { /* ältere Browser */ }
+    }
+
+    function plane(ziel) {
+      rollZiel = ziel;
+      rollFaellig = false;
+      clearTimeout(rollZeit);
+      rollZeit = setTimeout(function () { rollFaellig = true; rolle(); }, ersterSchritt ? 400 : ROLL_MS);
+      ersterSchritt = false;
+    }
+
+    function schritt() {
+      const z = zustand;
+      const q = $('schalterQuelle'), start = $('tasteStart');
+      const wk = w => document.querySelector('[data-winkel="' + w + '"]');
+      const fo = f => document.querySelector('[data-folie="' + f + '"]');
+      const zt = t => document.querySelector('[data-zeit="' + t + '"]');
+      const mitFolie = nr => nr < 4;
+
+      let nr, teil;
+      if (!erreicht.klein) { nr = 1; teil = 'Schritt 1 von 4 · Kleiner Winkel'; }
+      else if (!erreicht.stark) { nr = 2; teil = 'Schritt 2 von 4 · Großer Winkel'; }
+      else if (!erreicht.zurueck) { nr = 3; teil = 'Schritt 3 von 4 · Schräg zurück'; }
+      else if (!erreicht.ohne) { nr = 4; teil = 'Schritt 4 von 4 · Ohne Folie'; }
+      else if (modellAngebot && !modellGesehen) {
+        return { teil: 'Zusatz · Modelle prüfen',
+                 text: 'Öffne Teil B „Modelle prüfen“. Vergleiche mit deiner Messung.', blink: [$('schalterModell')] };
+      } else {
+        return { teil: 'Fertig', text: 'Die Messung ist vollständig. Du kannst weiter zählen.', blink: [] };
+      }
+
+      if (lauf) return { teil, text: 'Die Zählung läuft. Schau durch die Lupe.', blink: [] };
+      if (!z.quelle) {
+        return { teil, text: zeilen.length ? 'Öffne die Quelle wieder.' : 'Öffne die Quelle. Schau durch die Lupe.', blink: [q] };
+      }
+      if (mitFolie(nr) && z.folie !== 'gold') return { teil, text: 'Setze die Goldfolie wieder ein.', blink: [fo('gold')] };
+
+      if (nr === 1) {
+        if (z.winkel !== 15) return { teil, text: 'Stelle den Schirm auf 15°.', blink: [wk(15)] };
+        return { teil, text: 'Zähle die Blitze. Wie viele in einer Minute?', blink: [z.zeit === 1 ? start : zt(1)] };
+      }
+      if (nr === 2) {
+        if (z.winkel !== 60 && z.winkel !== 90) return { teil, text: 'Stelle den Schirm auf 60°.', blink: [wk(60)] };
+        if (letzte && letzte.blitze === 0) {
+          const laenger = letzte.minuten < 10 ? 10 : 60;
+          return { teil, text: 'Noch kein Blitz. Zähle länger.', blink: [z.zeit >= laenger ? start : zt(laenger)] };
+        }
+        return { teil, text: 'Zähle wieder. Wähle eine längere Zählzeit, wenn wenig kommt.', blink: [start] };
+      }
+      if (nr === 3) {
+        if (z.winkel !== 150) return { teil, text: 'Stelle den Schirm auf 150°.', blink: [wk(150)] };
+        return { teil, text: 'Kommt hier überhaupt etwas an? Zähle eine Stunde.', blink: [z.zeit === 60 ? start : zt(60)] };
+      }
+      if (z.folie === 'gold') return { teil, text: 'Nimm die Folie heraus.', blink: [fo('ohne')] };
+      if (z.winkel === 0) return { teil, text: 'Stelle den Schirm auf 60°.', blink: [wk(60)] };
+      return { teil, text: 'Und ohne Folie? Zähle noch einmal.', blink: [start] };
+    }
+
+    function zeichne() {
+      if (!an) return;
+      var s = schritt();
+      if (teilEl.textContent !== s.teil) teilEl.textContent = s.teil;
+      if (textEl.textContent !== s.text) textEl.textContent = s.text;
+      document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px');
+      var neu = s.blink;
+      blinkend.forEach(function (t) { if (neu.indexOf(t) < 0) t.classList.remove('blinkt'); });
+      neu.forEach(function (t) { if (blinkend.indexOf(t) < 0) t.classList.add('blinkt'); });
+      blinkend = neu;
+      // Nach jeder Änderung: erst beobachten lassen, dann zur blinkenden Taste rollen (falls verdeckt).
+      if (neu.length) plane(neu[0]);
+      else { rollZiel = null; clearTimeout(rollZeit); }
+    }
+
+    function setze(wert) {
+      if (wert === an) return;
+      an = wert;
+      document.body.classList.toggle('fuehrung-an', an);
+      document.querySelector('.card.schritt').hidden = an;   // der Kasten ersetzt die Karte „nächster Schritt“
+      if (an) {
+        if (!kasten) baue();
+        kasten.hidden = false;
+        ersterSchritt = true;
+      } else {
+        kasten.hidden = true;
+        blinkend.forEach(function (t) { t.classList.remove('blinkt'); });
+        blinkend = [];
+        rollZiel = null;
+        clearTimeout(rollZeit);
+      }
+      zeichnen();
+    }
+
+    return {
+      an: function () { return an; },
+      zeichne: zeichne,
+      setze: setze,
+      start: function () { if (parameter) setze(true); }
+    };
+  })();
+
+  BRUECKE.vorgabe('fuehrung', function (w) { if (w === true || w === false) FUEHRUNG.setze(w); });
+
+  BRUECKE.vorgabe('modellvergleich', function (w) {
+    if ((w !== true && w !== false) || w === modellAngebot) return;
+    modellAngebot = w;
+    if (!w) modellOffen = false;
+    $('stufeModell').hidden = !w;
+    zeichnen();
+  });
+
+  /* ---------- Bedienung ---------- */
+
+  $('schalterQuelle').addEventListener('click', () => {
+    if (lauf) return;
+    zustand.quelle = !zustand.quelle;
+    neueEinstellung();
+  });
+
+  document.querySelectorAll('[data-folie]').forEach(b => b.addEventListener('click', () => {
+    if (lauf || zustand.folie === b.dataset.folie) return;
+    zustand.folie = b.dataset.folie;
+    neueEinstellung();
+    insBild(document.querySelector('.szene'), 'start');
+  }));
+
+  document.querySelectorAll('[data-winkel]').forEach(b => b.addEventListener('click', () => {
+    const w = Number(b.dataset.winkel);
+    if (lauf || zustand.winkel === w) return;
+    zustand.winkel = w;
+    neueEinstellung();
+    insBild(document.querySelector('.szene'), 'start');
+  }));
+
+  document.querySelectorAll('[data-zeit]').forEach(b => b.addEventListener('click', () => {
+    if (lauf) return;
+    zustand.zeit = Number(b.dataset.zeit);
+    zeichnen();
+  }));
+
+  $('tasteStart').addEventListener('click', starte);
+
+  $('schalterModell').addEventListener('click', () => {
+    if (!messungVoll()) return;
+    modellOffen = !modellOffen;
+    if (modellOffen && !modellGesehen) {
+      modellGesehen = true;
+      BRUECKE.meilenstein('modell_geprueft', gesamtDaten());
+    }
+    zeichnen();
+    if (modellOffen) insBild($('modellKarte'), 'start');
+  });
+
+  markenZeichnen();
+  zeichnen();
+  setInterval(ruheTakt, RUHE_MS);
+  BRUECKE.start();
+  FUEHRUNG.start();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
