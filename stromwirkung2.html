@@ -568,8 +568,9 @@
     };
   }
 
-  function zelleOffen(aktuell) {
-    return aktuell ? '<td class="wartet">…</td>' : '<td class="offen">–</td>';
+  /* Noch leere Zelle: „…“ nur, solange die Anzeige zur gewählten Einstellung läuft. */
+  function zelleOffen(wartet) {
+    return wartet ? '<td class="wartet">…</td>' : '<td class="offen">–</td>';
   }
 
   /* ---------- Reiter ---------- */
@@ -644,17 +645,17 @@
       el.batterie.setAttribute('transform', 'rotate(' + batterie.toFixed(1) + ' 50 145)');
     }
 
-    function zeichneTabellen() {
+    function zeichneTabellen(laeuft) {
       var kA = schluesselA(), kB = schluesselB();
       var html = '';
       ZEILEN_A.forEach(function (z) {
         var k = z.s === 0 ? 'aus' : (z.s + '-' + z.r);
-        var aktuell = (k === kA), offen = !gesehenA[k];
+        var aktuell = (k === kA), offen = !gesehenA[k], wartet = aktuell && laeuft === true;
         html += '<tr class="' + (aktuell ? 'current-row ' : '') + (offen ? 'locked' : '') + '">' +
           '<td><span class="row-indicator"></span>' + STROM[z.s] + '</td>' +
           '<td class="pfeil-zelle">' + (z.s === 0 ? '' : RICHTUNG[z.r]) + '</td>';
         if (offen) {
-          html += zelleOffen(aktuell) + zelleOffen(aktuell) + zelleOffen(aktuell);
+          html += zelleOffen(wartet) + zelleOffen(wartet) + zelleOffen(wartet);
         } else {
           html += '<td>' + (z.s === 0 ? 'nein' : 'ja') + '</td>' +
             '<td>' + (z.s === 0 ? 'bleibt bei N' : (z.r === 0 ? 'links' : 'rechts')) + '</td>' +
@@ -666,10 +667,10 @@
 
       html = '';
       for (var a = 0; a < 2; a++) {
-        var aktuell = (String(a) === kB), offen = !gesehenB[a];
+        var aktuell = (String(a) === kB), offen = !gesehenB[a], wartet = aktuell && laeuft === true;
         html += '<tr class="' + (aktuell ? 'current-row ' : '') + (offen ? 'locked' : '') + '">' +
           '<td><span class="row-indicator"></span>' + ABSTAND[a] + '</td>' +
-          (offen ? zelleOffen(aktuell) : '<td>' + (a === 0 ? 'stark' : 'wenig') + '</td>') +
+          (offen ? zelleOffen(wartet) : '<td>' + (a === 0 ? 'stark' : 'wenig') + '</td>') +
           '</tr>';
       }
       el.tabB.innerHTML = html;
@@ -698,6 +699,8 @@
       if (kB !== null) gesehenB[kB] = true;
     }
 
+    // sofort = Startstellung (Laden, Zurücksetzen): Sie ist nicht durch die
+    // Bedienung gewählt, ihre Zeile bleibt leer, bis man zu ihr zurückschaltet.
     function stelleEin(sofort) {
       zeichneAufbau();
       if (lauf) { lauf.stopp(); lauf = null; }
@@ -713,12 +716,12 @@
       if (sofort || ruhig) {
         winkel = zielW; kompassX = zielX; batterie = zielB;
         zeichneBewegt();
-        merke(kA, kB);
+        if (!sofort) merke(kA, kB);
         zeichneTabellen();
         return;
       }
 
-      zeichneTabellen();
+      zeichneTabellen(true);
       lauf = bewege(DREH_MS, function (p) {
         var m = p - 1;
         var schwung = 1 + 2.4 * m * m * m + 1.4 * m * m;       // leichtes Überschwingen der Nadel
@@ -845,13 +848,13 @@
       el.spuleText.textContent = n + (n === 1 ? ' WINDUNG' : ' WINDUNGEN');
     }
 
-    function zeichneTabelle() {
+    function zeichneTabelle(laeuft) {
       var k = schluessel();
       function zeile(schl, s, w, e, wert) {
-        var aktuell = (schl === k), offen = !gesehen[schl];
+        var aktuell = (schl === k), offen = !gesehen[schl], wartet = aktuell && laeuft === true;
         return '<tr class="' + (aktuell ? 'current-row ' : '') + (offen ? 'locked' : '') + '">' +
           '<td><span class="row-indicator"></span>' + s + '</td><td>' + w + '</td><td>' + e + '</td>' +
-          (offen ? zelleOffen(aktuell) : '<td>' + wert + '</td>') + '</tr>';
+          (offen ? zelleOffen(wartet) : '<td>' + wert + '</td>') + '</tr>';
       }
       var html = zeile('aus', 'aus', '', '', 0);
       for (var e = 0; e < 2; e++) {
@@ -874,6 +877,8 @@
       zeichneSpule();
     }
 
+    // sofort = Startstellung (Laden, Zurücksetzen): ihre Zeile bleibt leer,
+    // bis man zu ihr zurückschaltet.
     function stelleEin(sofort) {
       zeichneAufbau();
       if (lauf) { lauf.stopp(); lauf = null; }
@@ -889,12 +894,12 @@
       if (sofort || bewegte === 0) {
         lage = ziel;
         zeichneKlammern();
-        gesehen[k] = true;
+        if (!sofort) gesehen[k] = true;
         zeichneTabelle();
         return;
       }
 
-      zeichneTabelle();
+      zeichneTabelle(true);
       var dauer = SPRUNG_MS + (bewegte - 1) * VERSATZ_MS;
       lauf = bewege(dauer, function (p) {
         var jetzt = p * dauer;

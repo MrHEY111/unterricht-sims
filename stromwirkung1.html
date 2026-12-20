@@ -458,8 +458,9 @@
     };
   }
 
-  function zelleOffen(aktuell) {
-    return aktuell ? '<td class="wartet">…</td>' : '<td class="offen">–</td>';
+  /* Noch leere Zelle: „…“ nur, solange die Anzeige zur gewählten Einstellung läuft. */
+  function zelleOffen(wartet) {
+    return wartet ? '<td class="wartet">…</td>' : '<td class="offen">–</td>';
   }
 
   /* =====================================================================
@@ -514,18 +515,19 @@
       }
     }
 
-    function zeichneTabelle() {
+    function zeichneTabelle(laeuft) {
       var html = '';
       for (var s = 0; s < 4; s++) {
         for (var d = 0; d < 3; d++) {
           var aktuell = (s === strom && d === dicke);
+          var wartet = aktuell && laeuft === true;
           var offen = !gesehen[s + '-' + d];
           var stufe = MATRIX[s][d];
           html += '<tr class="' + (aktuell ? 'current-row ' : '') + (offen ? 'locked' : '') + '">' +
             '<td><span class="row-indicator"></span>' + STROM[s] + '</td>' +
             '<td>' + DICKE[d] + '</td>';
           if (offen) {
-            html += zelleOffen(aktuell) + zelleOffen(aktuell);
+            html += zelleOffen(wartet) + zelleOffen(wartet);
           } else {
             html += '<td><span class="temp-zelle"><span class="temp-punkt" style="background:' +
               tempFarbe(stufe) + (stufe === 3 ? ';box-shadow:0 0 8px rgba(255,180,41,0.7)' : '') +
@@ -555,6 +557,8 @@
 
     // Die Zeile füllt sich erst, wenn die Temperatur angekommen ist –
     // vorher gäbe es noch nichts zu beobachten.
+    // sofort = Startstellung (Laden, Zurücksetzen): Sie ist nicht durch die
+    // Bedienung gewählt, ihre Zeile bleibt leer, bis man zu ihr zurückschaltet.
     function stelleEin(sofort) {
       zeichneAufbau();
       if (lauf) { lauf.stopp(); lauf = null; }
@@ -564,12 +568,12 @@
       if (sofort || Math.abs(ziel - von) < 0.01) {
         T = ziel;
         zeichneTemperatur();
-        gesehen[schluessel] = true;
+        if (!sofort) gesehen[schluessel] = true;
         zeichneTabelle();
         return;
       }
 
-      zeichneTabelle();
+      zeichneTabelle(true);
       lauf = bewege(ANSTIEG_MS, function (p) {
         var q = 1 - (1 - p) * (1 - p);        // anfangs schnell, dann langsamer
         T = von + (ziel - von) * q;
