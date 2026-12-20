@@ -290,6 +290,7 @@
   .lamp-cell { font-size: 16px; }
   .lamp-cell.filled { color: var(--yellow); }
   .lamp-cell.empty { color: var(--border); }
+  .lamp-cell.open { color: #454b6b; font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
 
   .row-indicator {
     display: inline-block;
@@ -462,11 +463,15 @@
   </table>
 </div>
 
-<p class="hint">Klicke auf die Schalter-Karten, um die Stellung zu ändern.<br>Die aktuelle Kombination wird in der Tabelle markiert.</p>
+<p class="hint">Klicke auf die Schalter-Karten, um die Stellung zu ändern.<br>Die aktuelle Kombination wird in der Tabelle markiert.<br>Eine Zeile füllt sich erst, wenn du diese Kombination eingestellt hast.</p>
 
 <script>
   // State: false = unten (output B), true = oben (output A)
   const state = { A: false, B: false };
+
+  // Die Tabelle beginnt leer: Eine Kombination gilt erst als beobachtet, wenn sie durch
+  // Umlegen eines Schalters eingestellt wurde (auch die Startstellung).
+  const seen = {};
 
   // Wire colors
   const OFF = '#3a4060';
@@ -490,6 +495,7 @@
 
   function toggle(sw) {
     state[sw] = !state[sw];
+    seen[state.A + '-' + state.B] = true;
     document.getElementById('btn' + sw).classList.toggle('active', state[sw]);
     render();
   }
@@ -562,13 +568,14 @@
     combos.forEach((c, i) => {
       const on = isLampOn(c.a, c.b);
       const isCurrent = (c.a === curA && c.b === curB);
+      const open = !seen[c.a + '-' + c.b];
       const tr = document.createElement('tr');
       if (isCurrent) tr.className = 'current-row';
       tr.innerHTML = `
         <td><span class="row-indicator"></span>Kombination ${i + 1}</td>
         <td><span class="state-badge ${c.a ? 'badge-up' : 'badge-down'}">${c.a ? 'OBEN' : 'UNTEN'}</span></td>
         <td><span class="state-badge ${c.b ? 'badge-pink-up' : 'badge-pink-down'}">${c.b ? 'OBEN' : 'UNTEN'}</span></td>
-        <td class="lamp-cell ${on ? 'filled' : 'empty'}">${on ? '💡' : '○'}</td>
+        <td class="lamp-cell ${open ? 'open' : (on ? 'filled' : 'empty')}">${open ? '–' : (on ? '💡' : '○')}</td>
       `;
       tbody.appendChild(tr);
     });
