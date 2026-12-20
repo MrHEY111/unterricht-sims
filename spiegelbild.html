@@ -1,4 +1,13 @@
 <!DOCTYPE html>
+<!--
+VERTIEFUNG „Pfeil“ (Skill html-simulation, Regel „Zugespitzt auf das Kompetenzziel“, 20.12.2026)
+Kompetenzziel der Sim (PH-08.GRF-B3): das Spiegelbild eines Punkts mit dem Reflexionsgesetz konstruieren.
+Vertiefung mit eigenem Ziel: „Das Spiegelbild eines Gegenstands Punkt für Punkt konstruieren:
+aufrecht, gleich groß, vorn und hinten vertauscht.“
+Die Vertiefung ist standardmäßig ausgeblendet. Der Anker #pfeil öffnet den Reiter „Strahlen“ und
+blendet dort die Gegenstandswahl Punkt/Pfeil ein (Start: Punkt). Ohne diesen Anker ist der
+Gegenstand immer der Punkt, und die Sim zeigt nichts von der Vertiefung.
+-->
 <html lang="de">
 <head>
 <meta charset="UTF-8">
@@ -577,6 +586,15 @@
 
   <div class="spalte">
     <div class="card">
+      <!-- Vertiefung „Pfeil“: nur mit dem Anker #pfeil sichtbar (Kommentar im Dateikopf) -->
+      <div id="s2Vertiefung" hidden style="margin-bottom:16px">
+        <span class="card-label" id="s2FormLabel">Gegenstand</span>
+        <div class="tasten" id="s2FormTasten" role="group" aria-labelledby="s2FormLabel">
+          <button type="button" class="taste aktiv" id="s2Punkt" aria-pressed="true">Punkt</button>
+          <button type="button" class="taste" id="s2Pfeil" aria-pressed="false">Pfeil</button>
+        </div>
+      </div>
+
       <div class="wert" id="s2Wert" aria-live="polite">Abstand Gegenstand–Scheibe: 15 cm</div>
       <div class="stell-reihe">
         <button type="button" class="taste pfeil" id="s2Minus" aria-label="Gegenstand näher an die Scheibe">−</button>
@@ -805,6 +823,8 @@
   /* ---------- Reiter ---------- */
   var MODULE = ['kerze', 'strahlen'];
   var beimZeigen = {};
+  var vertiefung = false;       // Vertiefung „Pfeil“: schaltet nur der Anker #pfeil ein, bis zum Neuladen
+  var beiVertiefung = null;     // setzt das Modul Strahlen
 
   function zeigeModul(name, adresse) {
     MODULE.forEach(function (n) {
@@ -814,7 +834,7 @@
       $('reiter-' + n).setAttribute('aria-selected', an ? 'true' : 'false');
     });
     if (adresse) {
-      try { history.replaceState(null, '', '#' + name); } catch (f) { /* lokal geöffnet */ }
+      try { history.replaceState(null, '', '#' + (vertiefung && name === 'strahlen' ? 'pfeil' : name)); } catch (f) { /* lokal geöffnet */ }
     }
     if (beimZeigen[name]) beimZeigen[name]();
   }
@@ -825,6 +845,10 @@
 
   function ausAdresse() {
     var h = (location.hash || '').replace('#', '');
+    if (h === 'pfeil') {
+      if (!vertiefung) { vertiefung = true; if (beiVertiefung) beiVertiefung(); }
+      return 'strahlen';
+    }
     return MODULE.indexOf(h) >= 0 ? h : null;
   }
   window.addEventListener('hashchange', function () { var h = ausAdresse(); if (h) zeigeModul(h, false); });
@@ -964,9 +988,10 @@
      ===================================================================== */
   (function () {
     var START = { d: 15, b: 0, augen: [{ a: 32, b: 17 }, { a: 34, b: -19 }], papier: { a: 30, b: 0 } };
-    var GELB = '#f5c842';
+    var PFEIL = { a: 6, b: -8 };            // Pfeilspitze relativ zum Fußpunkt: 6 cm weiter von der Scheibe weg, 8 cm nach oben
+    var GELB = '#f5c842', ORANGE = '#ff9f43';
 
-    var d, b, augen, zweites, lot, winkelAn, verl, papierAn, papier, messung;
+    var form, d, b, augen, zweites, lot, winkelAn, verl, papierAn, papier, messung;
     var svg = $('s2Bild');
     var el = {
       gegenstand: $('s2Gegenstand'), gegenstandForm: $('s2GegenstandForm'),
@@ -974,6 +999,7 @@
       papier: $('s2Papier'), strahlen: $('s2Strahlen'), lote: $('s2Lote'), winkelZahlen: $('s2WinkelZahlen'),
       verl: $('s2Verlaengerung'), bildOrt: $('s2BildOrt'), lotG: $('s2LotGegenstand'), lotB: $('s2LotBild'),
       zahlen: $('s2Zahlen'), wert: $('s2Wert'), regler: $('s2Regler'), tabelle: $('s2Tabelle'),
+      punkt: $('s2Punkt'), pfeil: $('s2Pfeil'),
       zweites: $('s2ZweitesAuge'), lotTaste: $('s2LotTaste'), winkelTaste: $('s2WinkelTaste'),
       verlTaste: $('s2VerlTaste'), papierTaste: $('s2PapierTaste')
     };
@@ -981,7 +1007,8 @@
     baueSkala($('s2Skala'));
 
     function fuss() { return GEO.vorne(d, b); }
-    function punkte() { return [fuss()]; }
+    function spitze() { return GEO.vorne(d + PFEIL.a, b + PFEIL.b); }
+    function punkte() { return form === 'pfeil' ? [fuss(), spitze()] : [fuss()]; }
     function augePos(i) { return GEO.vorne(augen[i].a, augen[i].b); }
     function sichtbareAugen() { return zweites ? [0, 1] : [0]; }
     function papierPos() { return GEO.hinten(papier.a, papier.b); }
@@ -1037,10 +1064,24 @@
         ' A ' + r + ' ' + r + ' 0 0 ' + uhr + ' ' + z(e.x) + ' ' + z(e.y) + ' Z';
     }
 
+    // Pfeil-Gegenstand (oder Bild) als Linie mit Spitze
+    function pfeilForm(f, s, farbe, deckkraft) {
+      var r = GEO.einheit(GEO.minus(s, f));
+      var ende = GEO.minus(s, GEO.mal(r, 9));
+      return '<g opacity="' + deckkraft + '">' + strecke(f, ende, farbe, 3.5) + pfeilSpitze(GEO.minus(s, GEO.mal(r, 6)), r, farbe, 1.05) + '</g>';
+    }
+
     function zeichneGegenstand() {
       var F = fuss();
       setzePos(el.gegenstand, F);
-      el.gegenstandForm.innerHTML = '<circle r="6.5" fill="' + GELB + '" stroke="#0f1117" stroke-width="1.5"/>';
+      var html = '';
+      if (form === 'pfeil') {
+        var lokS = GEO.minus(spitze(), F);
+        html += pfeilForm(v(0, 0), lokS, '#e8eaf0', 1);
+        html += '<circle cx="' + z(lokS.x) + '" cy="' + z(lokS.y) + '" r="4.5" fill="' + ORANGE + '" stroke="#0f1117" stroke-width="1.2"/>';
+      }
+      html += '<circle r="6.5" fill="' + GELB + '" stroke="#0f1117" stroke-width="1.5"/>';
+      el.gegenstandForm.innerHTML = html;
     }
 
     function zeichne() {
@@ -1059,8 +1100,8 @@
       var strahlen = '', lote = '', zahlen = '', verlaengerung = '';
       idx.forEach(function (i) {
         var E = augePos(i), ziele = [];
-        P.forEach(function (Q) {
-          var farbe = GELB;
+        P.forEach(function (Q, j) {
+          var farbe = j === 0 ? GELB : ORANGE;
           var R = GEO.auftreff(Q, E);
           ziele.push(R);
           var r1 = GEO.einheit(GEO.minus(R, Q)), r2 = GEO.einheit(GEO.minus(E, R));
@@ -1116,7 +1157,9 @@
           var X = GEO.schnitt(R1, GEO.minus(R1, E1), R2, GEO.minus(R2, E2)) || GEO.spiegelPunkt(Q);
           bilder.push(X);
         });
+        if (form === 'pfeil') bildHtml += pfeilForm(bilder[0], bilder[1], '#e8eaf0', 0.35);
         bildHtml += '<circle cx="' + z(bilder[0].x) + '" cy="' + z(bilder[0].y) + '" r="6.5" fill="' + GELB + '" opacity="0.4"/>';
+        if (form === 'pfeil') bildHtml += '<circle cx="' + z(bilder[1].x) + '" cy="' + z(bilder[1].y) + '" r="4.5" fill="' + ORANGE + '" opacity="0.4"/>';
       }
       el.bildOrt.innerHTML = bildHtml;
 
@@ -1132,6 +1175,8 @@
 
       el.wert.textContent = 'Abstand Gegenstand–Scheibe: ' + d + ' cm';
       el.regler.value = String(d);
+      el.punkt.classList.toggle('aktiv', form === 'punkt'); el.punkt.setAttribute('aria-pressed', form === 'punkt' ? 'true' : 'false');
+      el.pfeil.classList.toggle('aktiv', form === 'pfeil'); el.pfeil.setAttribute('aria-pressed', form === 'pfeil' ? 'true' : 'false');
       schalterSetzen(el.zweites, zweites);
       schalterSetzen(el.lotTaste, lot);
       schalterSetzen(el.winkelTaste, winkelAn);
@@ -1168,6 +1213,8 @@
     el.regler.addEventListener('input', function () { setzeGegenstand(Number(el.regler.value), b); });
     $('s2Minus').addEventListener('click', function () { setzeGegenstand(d - 1, b); });
     $('s2Plus').addEventListener('click', function () { setzeGegenstand(d + 1, b); });
+    el.punkt.addEventListener('click', function () { form = 'punkt'; zeichne(); });
+    el.pfeil.addEventListener('click', function () { form = 'pfeil'; zeichne(); });
     el.zweites.addEventListener('click', function () { zweites = !zweites; zeichne(); });
     el.lotTaste.addEventListener('click', function () { lot = !lot; zeichne(); });
     el.winkelTaste.addEventListener('click', function () { winkelAn = !winkelAn; if (winkelAn) lot = true; zeichne(); });
@@ -1175,13 +1222,14 @@
     el.papierTaste.addEventListener('click', function () { papierAn = !papierAn; zeichne(); });
 
     function startlage() {
-      d = START.d; b = START.b;
+      form = 'punkt'; d = START.d; b = START.b;
       augen = START.augen.map(function (a) { return { a: a.a, b: a.b }; });
       papier = { a: START.papier.a, b: START.papier.b };
       zweites = false; lot = false; winkelAn = false; verl = false; papierAn = false;
       messung = {};
     }
     $('s2Reset').addEventListener('click', function () { startlage(); zeichne(); });
+    beiVertiefung = function () { $('s2Vertiefung').hidden = false; };
 
     beimZeigen.strahlen = function () { zeichneSkalaZahlen(svg, el.zahlen); papierTextSetzen(); };
     window.addEventListener('resize', function () { if (!$('modul-strahlen').hidden) { zeichneSkalaZahlen(svg, el.zahlen); papierTextSetzen(); } });
