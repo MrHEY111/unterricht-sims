@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
 AUSWAHLSEITE (Skill html-simulation, Regel „Zugespitzt auf das Kompetenzziel“, 20.12.2026)
-stromwirkungen.html ist geteilt: Reiter „Draht“ → waermewirkung.html (PH-08.STK-B10),
-Reiter „Kompass“ und „Spule“ → magnetwirkung.html (PH-08.STK-B11).
+stromwirkungen.html ist geteilt: Reiter „Draht“ → stromwirkung1.html (PH-08.STK-B10),
+Reiter „Kompass“ und „Spule“ → stromwirkung2.html (PH-08.STK-B11).
+(Die Teil-Sims hießen bis 20.12.2026 waermewirkung.html und magnetwirkung.html; beide Adressen leiten weiter.)
 Die alte Adresse bleibt gültig: Diese Seite verlinkt die neuen Sims. Ein alter Anker
 (z. B. #draht) führt ohne Zwischenhalt direkt zur passenden Sim; Suchparameter werden mitgegeben.
 -->
@@ -47,15 +48,15 @@ Die alte Adresse bleibt gültig: Diese Seite verlinkt die neuen Sims. Ein alter 
   </header>
   <p class="hint">Tippe an, was du brauchst.</p>
   <nav class="liste" aria-label="Auswahl">
-    <a class="wahl" id="wahl-draht" href="waermewirkung.html">Draht</a>
-    <a class="wahl" id="wahl-kompass" href="magnetwirkung.html#kompass">Kompass</a>
-    <a class="wahl" id="wahl-spule" href="magnetwirkung.html#spule">Spule</a>
+    <a class="wahl" id="wahl-draht" href="stromwirkung1.html">Draht</a>
+    <a class="wahl" id="wahl-kompass" href="stromwirkung2.html#kompass">Kompass</a>
+    <a class="wahl" id="wahl-spule" href="stromwirkung2.html#spule">Spule</a>
   </nav>
 </div>
 <script>
 (function () {
   'use strict';
-  var ZIELE = { draht: 'waermewirkung.html', kompass: 'magnetwirkung.html#kompass', spule: 'magnetwirkung.html#spule' };
+  var ZIELE = { draht: 'stromwirkung1.html', kompass: 'stromwirkung2.html#kompass', spule: 'stromwirkung2.html#spule' };
   // Suchparameter (z. B. bruecke, fuehrung) an alle Ziele weitergeben
   var suche = location.search || '';
   if (suche) {
