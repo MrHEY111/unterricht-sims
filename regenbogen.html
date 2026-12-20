@@ -273,15 +273,9 @@
         <button type="button" class="schalter" role="switch" aria-checked="false" id="bRot"><span class="bahn" aria-hidden="true"></span><i class="punkt" style="background:#ff5a4d"></i>Lichtweg Rot</button>
         <button type="button" class="schalter" role="switch" aria-checked="false" id="bViolett"><span class="bahn" aria-hidden="true"></span><i class="punkt" style="background:#b07cff"></i>Lichtweg Violett</button>
       </div>
-      <div class="wert" id="bWert" aria-live="polite"></div>
-      <div class="stell-reihe">
-        <button type="button" class="taste pfeil" id="bMinus" aria-label="Sonne tiefer">−</button>
-        <input type="range" class="regler-schiene" id="bRegler" min="0" max="40" step="5" value="10" aria-label="Höhe der Sonne über dem Horizont in Grad">
-        <button type="button" class="taste pfeil" id="bPlus" aria-label="Sonne höher">+</button>
-      </div>
       <div class="reset-row"><button type="button" class="reset" id="bReset">Zurücksetzen</button></div>
     </div>
-    <p class="hint">Schalte die Lichtwege ein. Verändere dann die Höhe der Sonne.</p>
+    <p class="hint">Schalte die Lichtwege ein.</p>
   </div>
 </section>
 
@@ -428,14 +422,14 @@
 
   /* =====================================================================
      MODUL 2 · BEOBACHTER
-     Sonnenlicht parallel, um die Sonnenhöhe geneigt. Aus einem Tropfen
+     Sonnenlicht parallel, um die feste Sonnenhöhe (10°) geneigt. Aus einem Tropfen
      kommt die Farbe ins Auge, wenn der Winkel zwischen einfallendem und
      zurückkommendem Licht 42° (Rot) bzw. 40° (Violett) beträgt.
      ===================================================================== */
   (function () {
     var BODEN = 400, AUGE = [150, 342], WAND = 480;
     var WINKEL = { rot: 42, violett: 40 };
-    var sonne, an;
+    var sonne = 10, an;
 
     var regen = [];                                // feste, unregelmäßig verteilte Tropfen
     for (var sp = 0; sp < 7; sp++) for (var ze = 0; ze < 15; ze++) {
@@ -490,17 +484,11 @@
       });
       $('bBild').innerHTML = s + texte;
 
-      $('bWert').textContent = 'Höhe der Sonne: ' + sonne + '°';
-      $('bRegler').value = sonne;
       schalter($('bRot'), an.rot);
       schalter($('bViolett'), an.violett);
     }
-    function stelle(neu) { sonne = Math.max(0, Math.min(40, neu)); zeichne(); }
-    function anfang() { an = { rot: false, violett: false }; stelle(10); }
+    function anfang() { an = { rot: false, violett: false }; zeichne(); }
 
-    $('bRegler').addEventListener('input', function () { stelle(Number(this.value)); });
-    $('bMinus').addEventListener('click', function () { stelle(sonne - 5); });
-    $('bPlus').addEventListener('click', function () { stelle(sonne + 5); });
     $('bRot').addEventListener('click', function () { an.rot = !an.rot; zeichne(); });
     $('bViolett').addEventListener('click', function () { an.violett = !an.violett; zeichne(); });
     $('bReset').addEventListener('click', anfang);
