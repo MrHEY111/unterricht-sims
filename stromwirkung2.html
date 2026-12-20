@@ -125,50 +125,6 @@
   .schau-bild svg { width: 100%; height: auto; display: block; }
   .schau-bild svg text { font-family: var(--mono); }
 
-  /* TEMPERATURBALKEN */
-  .thermo { width: 84px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; }
-
-  .thermo-titel {
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-
-  .thermo-koerper { flex: 1; display: flex; gap: 8px; min-height: 160px; }
-
-  .thermo-balken {
-    position: relative;
-    width: 20px;
-    flex-shrink: 0;
-    border-radius: 10px;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    background: var(--surface2);
-  }
-
-  .thermo-farbe {
-    position: absolute; top: 0; right: 0; bottom: 0; left: 0;
-    background: linear-gradient(to top, #8a90a2 0%, #8a90a2 18%, #ab807e 38%, #a82015 63%, #ffb429 90%, #ffd36b 100%);
-  }
-
-  .thermo-decke { position: absolute; top: 0; left: 0; right: 0; height: 75%; background: var(--surface2); }
-  .thermo-balken i { position: absolute; left: 0; right: 0; height: 1px; background: var(--bg); opacity: 0.8; }
-
-  .thermo-woerter { flex: 1; display: flex; flex-direction: column; }
-
-  .thermo-woerter span {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    font-size: 12.5px;
-    color: var(--muted);
-    transition: color 0.2s;
-  }
-
-  .thermo-woerter span.aktiv { color: var(--text); font-weight: 600; }
-
   /* STEUERKARTE */
   .regler { display: flex; flex-wrap: wrap; gap: 14px; }
   .regler-gruppe { flex: 1 1 230px; min-width: 0; }
@@ -296,8 +252,6 @@
 
   tbody tr.current-row .row-indicator { opacity: 1; }
 
-  .temp-zelle { display: inline-flex; align-items: center; gap: 7px; }
-  .temp-punkt { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
   .ja { color: var(--yellow); font-weight: 600; }
 
   .tab-notiz { font-size: 12px; color: var(--muted); padding: 9px 16px; border-top: 1px solid var(--border); }
@@ -309,7 +263,6 @@
   @media (max-width: 460px) {
     h1 { font-size: 19px; }
     .card { padding: 14px 12px; }
-    .thermo { width: 78px; }
     td, thead th { padding-left: 6px; padding-right: 6px; }
     td:first-child, thead th:first-child { padding-left: 12px; }
     td { font-size: 12.5px; }

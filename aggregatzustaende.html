@@ -46,18 +46,18 @@
   }
   h1 { font-size: 19px; font-weight: 600; line-height: 1.2; }
 
-  .reiter, .wahl { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  .wahl { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
   .wahl { background: var(--bg); border-radius: 10px; }
 
-  .reiter-taste, .wahl button {
+  .wahl button {
     flex: 1; min-height: 44px; padding: 0 12px; border-radius: 9px; border: 1.5px solid transparent;
     background: transparent; color: var(--muted); font-family: var(--font); font-size: 15px; font-weight: 600; white-space: nowrap;
     cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
     -webkit-user-select: none; user-select: none; transition: background 0.15s, border-color 0.15s, color 0.15s;
   }
   .wahl button { border-radius: 7px; min-height: 42px; }
-  .reiter-taste.aktiv, .wahl button.aktiv { background: var(--blue-dim); border-color: var(--blue); color: #fff; }
-  @media (hover: hover) { .reiter-taste:not(.aktiv):hover, .wahl button:not(.aktiv):not(:disabled):hover { color: var(--text); background: var(--surface2); } }
+  .wahl button.aktiv { background: var(--blue-dim); border-color: var(--blue); color: #fff; }
+  @media (hover: hover) { .wahl button:not(.aktiv):not(:disabled):hover { color: var(--text); background: var(--surface2); } }
 
   .modul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; }
 
@@ -123,7 +123,6 @@
   }
   @media (hover: hover) { .taste:not(:disabled):hover { border-color: var(--blue); } }
   .taste:active { background: var(--blue-dim); }
-  .taste.haupt { background: var(--blue-dim); border-color: var(--blue); }
   #halt { min-width: 138px; }
   #halt[aria-pressed="true"] { background: var(--yellow); border-color: var(--yellow); color: #10131b; }
   .schalter { display: inline-flex; align-items: center; gap: 10px; padding-left: 10px; }
@@ -133,19 +132,9 @@
   .schalter[aria-checked="true"] .bahn::after { transform: translateX(18px); background: #fff; }
   button:disabled, input:disabled { opacity: 0.4; cursor: default; }
 
-  .messung { width: 100%; border-collapse: collapse; font-size: 14px; }
-  .messung th, .messung td { padding: 7px 8px; text-align: center; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
-  .messung th { color: var(--muted); font-weight: 500; font-size: 13px; }
-  .messung td:first-child, .messung th:first-child { text-align: left; }
-  .messung tr:last-child td { border-bottom: none; }
-  .messung tr.jetzt td { background: rgba(245,200,66,0.09); }
-
-  .hint { font-size: 13px; color: var(--muted); line-height: 1.45; }
-
   @media (max-width: 480px) {
     .stoff { grid-template-columns: minmax(0, 1fr) 118px; gap: 8px; }
     .anzeige-wert { font-size: 15px; }
-    .reiter-taste { padding: 0 6px; font-size: 14.5px; }
     .taste, .schalter { padding-right: 11px; font-size: 14px; }
     .taste { padding-left: 11px; }
   }
@@ -153,7 +142,6 @@
   @media (min-width: 860px) {
     .seite { max-width: 1160px; }
     .kopf { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; text-align: left; gap: 20px; }
-    .reiter { width: 360px; justify-self: center; }
     .werkzeug { justify-content: flex-end; flex-wrap: nowrap; }
     .modul { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   }
@@ -161,8 +149,6 @@
     .label-tag { display: none; }
     h1 { font-size: 16px; max-width: 110px; }
     .kopf { gap: 10px; }
-    .reiter { width: 300px; }
-    .reiter-taste { padding: 0 8px; font-size: 14.5px; }
     .taste, .schalter { font-size: 14px; padding-right: 10px; }
     .taste { padding-left: 10px; }
     #halt { min-width: 116px; }

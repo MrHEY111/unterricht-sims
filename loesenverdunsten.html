@@ -46,18 +46,18 @@
   }
   h1 { font-size: 19px; font-weight: 600; line-height: 1.2; }
 
-  .reiter, .wahl { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  .wahl { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
   .wahl { background: var(--bg); border-radius: 10px; }
 
-  .reiter-taste, .wahl button {
+  .wahl button {
     flex: 1; min-height: 44px; padding: 0 12px; border-radius: 9px; border: 1.5px solid transparent;
     background: transparent; color: var(--muted); font-family: var(--font); font-size: 15px; font-weight: 600; white-space: nowrap;
     cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
     -webkit-user-select: none; user-select: none; transition: background 0.15s, border-color 0.15s, color 0.15s;
   }
   .wahl button { border-radius: 7px; min-height: 42px; }
-  .reiter-taste.aktiv, .wahl button.aktiv { background: var(--blue-dim); border-color: var(--blue); color: #fff; }
-  @media (hover: hover) { .reiter-taste:not(.aktiv):hover, .wahl button:not(.aktiv):not(:disabled):hover { color: var(--text); background: var(--surface2); } }
+  .wahl button.aktiv { background: var(--blue-dim); border-color: var(--blue); color: #fff; }
+  @media (hover: hover) { .wahl button:not(.aktiv):not(:disabled):hover { color: var(--text); background: var(--surface2); } }
 
   .modul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; }
 
@@ -96,23 +96,8 @@
   .steuer { display: flex; flex-direction: column; gap: 8px; justify-content: space-between; }
   .zeile { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
   .zeile > .name { font-size: 14px; color: var(--muted); }
-  .wert { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-  .regler-schiene {
-    width: 100%; height: 40px; -webkit-appearance: none; appearance: none; background: transparent; display: block;
-    cursor: pointer; -webkit-tap-highlight-color: transparent;
-  }
-  .regler-schiene:focus { outline: none; }
-  .regler-schiene:focus-visible, button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
-  .regler-schiene::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #4a7dff, #6f7896 45%, #e8633c); }
-  .regler-schiene::-webkit-slider-thumb {
-    -webkit-appearance: none; width: 32px; height: 32px; margin-top: -12px; border-radius: 50%;
-    background: var(--blue); border: 3px solid #cfe3ff;
-  }
-  .regler-schiene::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #4a7dff, #6f7896 45%, #e8633c); }
-  .regler-schiene::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: var(--blue); border: 3px solid #cfe3ff; }
-  .skala { position: relative; height: 16px; margin: -4px 16px 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .skala span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
 
   .werkzeug { display: flex; flex-wrap: wrap; gap: 8px; }
   .taste, .schalter {
@@ -145,7 +130,6 @@
   @media (max-width: 480px) {
     .stoff { grid-template-columns: minmax(0, 1fr) 118px; gap: 8px; }
     .anzeige-wert { font-size: 15px; }
-    .reiter-taste { padding: 0 6px; font-size: 14.5px; }
     .taste, .schalter { padding-right: 11px; font-size: 14px; }
     .taste { padding-left: 11px; }
   }
@@ -153,7 +137,6 @@
   @media (min-width: 860px) {
     .seite { max-width: 1160px; }
     .kopf { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; text-align: left; gap: 20px; }
-    .reiter { width: 360px; justify-self: center; }
     .werkzeug { justify-content: flex-end; flex-wrap: nowrap; }
     .modul { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   }
@@ -161,8 +144,6 @@
     .label-tag { display: none; }
     h1 { font-size: 16px; max-width: 110px; }
     .kopf { gap: 10px; }
-    .reiter { width: 300px; }
-    .reiter-taste { padding: 0 8px; font-size: 14.5px; }
     .taste, .schalter { font-size: 14px; padding-right: 10px; }
     .taste { padding-left: 10px; }
     #halt { min-width: 116px; }
