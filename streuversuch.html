@@ -44,7 +44,11 @@ Sim an Spiel (postMessage an das einbettende Fenster)
   { bruecke: 1, sim: "streuversuch", typ: "meilenstein", id: "modell_geprueft", daten: wie messung_voll }
       Teil B „Modelle prüfen“ zum ersten Mal geöffnet (erst nach messung_voll möglich).
   Die Sim meldet nur Beobachtungen (Winkel, Zählzeit, Blitze), keine Deutung.
-  Sie hat kein „Zurücksetzen“: Jeder Meilenstein tritt je Laden einmal ein.
+  Die Taste „Zurücksetzen“ stellt den Anfang wieder her (Quelle zu, Goldfolie, Schirm bei 0°,
+  Zählzeit 1 Minute, Tabelle leer, Teil B gesperrt); eine laufende Zählung bricht ab. Bis dahin
+  tritt jeder Meilenstein einmal ein. Nach „Zurücksetzen“ können die Meilensteine erneut
+  eintreten; sie werden dann erneut gemeldet. Die Vorgaben des Spiels (fuehrung,
+  modellvergleich) bleiben erhalten; die Taste blinkt nie.
 
 Spiel an Sim
   { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false, modellvergleich: true | false } }
@@ -270,6 +274,8 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   .taste:disabled { opacity: 0.38; cursor: default; }
   .taste.start { min-height: 50px; font-size: 15px; font-weight: 600; border-color: var(--green); background: rgba(46,204,113,0.14); color: #d6ffe6; }
   .taste.start:disabled { border-color: var(--border); background: var(--surface2); color: var(--text); }
+  .ruecksetz-zeile { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+  .taste.zurueck { padding: 8px 18px; }
 
   /* KARTEN */
   .stufe { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 7px; transition: opacity 0.25s; }
@@ -534,6 +540,11 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
         </button>
       </div>
     </section>
+
+    <!-- Von vorn -->
+    <div class="ruecksetz-zeile">
+      <button type="button" class="taste zurueck" id="tasteZurueck">Zurücksetzen</button>
+    </div>
   </div>
 </main>
 
@@ -750,7 +761,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
     zeichnen();
   }
 
-  // Meldet erreichte Meilensteine (je Laden einmal).
+  // Meldet erreichte Meilensteine (je Durchgang einmal).
   function meilensteine(m) {
     const e = messung(m);
     if (m.folie === 'gold') {
@@ -776,6 +787,28 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
       zeilen.push({ folie: zustand.folie, winkel: 0, dauer: true });
     }
     zeichnen();
+  }
+
+  /* ---------- Zurücksetzen ---------- */
+
+  function amAnfang() {
+    const z = zustand;
+    return !z.quelle && z.folie === 'gold' && z.winkel === 0 && z.zeit === 1 && !zeilen.length && !lauf;
+  }
+
+  // Stellt den Zustand nach dem Laden wieder her; die Meilensteine können danach erneut eintreten.
+  function zuruecksetzen() {
+    if (lauf) clearTimeout(lauf.zeitgeber);
+    lauf = null; letzte = null;
+    Object.assign(zustand, { quelle: false, folie: 'gold', winkel: 0, zeit: 1 });
+    zeilen.length = 0;
+    Object.keys(geradeaus).forEach(k => { delete geradeaus[k]; });
+    Object.keys(erreicht).forEach(k => { erreicht[k] = null; });
+    gemeldet.voll = false;
+    modellOffen = false; modellGesehen = false;
+    $('blitze').textContent = '';
+    zeichnen();
+    insBild(document.querySelector('.szene'), 'start');
   }
 
   function naechsterSchritt() {
@@ -882,6 +915,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
 
     // Nächster Schritt
     $('schrittText').textContent = naechsterSchritt();
+    $('tasteZurueck').disabled = amAnfang();
 
     zaehlerZeichnen();
     tabelleZeichnen();
@@ -1191,6 +1225,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   }));
 
   $('tasteStart').addEventListener('click', starte);
+  $('tasteZurueck').addEventListener('click', zuruecksetzen);
 
   $('schalterModell').addEventListener('click', () => {
     if (!messungVoll()) return;

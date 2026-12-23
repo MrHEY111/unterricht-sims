@@ -33,7 +33,10 @@ Sim an Spiel (postMessage an das einbettende Fenster)
       polung_beide und metalle_verglichen erreicht (Messung vollständig); folgt direkt auf
       metalle_verglichen. Listen wie oben. Gemeldet mit und ohne Führung.
   Die Sim meldet nur Beobachtungen (Richtung, Teilstriche, Material), keine Deutung.
-  Sie hat kein „Zurücksetzen“: Jeder Meilenstein tritt je Laden einmal ein.
+  Die Taste „Zurücksetzen“ stellt den Anfang wieder her (Hochspannung aus, Platten aus, Eisen,
+  Luft, Tabelle leer, Stufen 2 bis 4 gesperrt). Bis dahin tritt jeder Meilenstein einmal ein.
+  Nach „Zurücksetzen“ können die Meilensteine erneut eintreten; sie werden dann erneut gemeldet.
+  Die Vorgaben des Spiels (fuehrung, vergleich) bleiben erhalten; die Taste blinkt nie.
 
 Spiel an Sim
   { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false, vergleich: true | false } }
@@ -239,6 +242,8 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   .taste:active:not(:disabled) { transform: scale(0.97); }
   .taste.aktiv { border-color: var(--blue); background: rgba(74,158,255,0.16); color: #cfe4ff; }
   .taste:disabled { opacity: 0.38; cursor: default; }
+  .ruecksetz-zeile { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+  .taste.zurueck { padding: 8px 18px; }
 
   /* STUFENKARTEN */
   .stufe { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 7px; transition: opacity 0.25s; }
@@ -531,6 +536,11 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
         </div>
       </div>
     </section>
+
+    <!-- Von vorn -->
+    <div class="ruecksetz-zeile">
+      <button type="button" class="taste zurueck" id="tasteZurueck">Zurücksetzen</button>
+    </div>
   </div>
 </main>
 
@@ -726,6 +736,26 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     insBild(document.querySelector('.szene'), 'start');
   }
 
+  /* ---------- Zurücksetzen ---------- */
+
+  function amAnfang() { return !zustand.hv && !frei.s2 && !zeilen.length; }
+
+  // Stellt den Zustand nach dem Laden wieder her; die Meilensteine können danach erneut eintreten.
+  function zuruecksetzen() {
+    cancelAnimationFrame(animId);
+    Object.assign(zustand, { hv: false, platten: 'aus', stufe: 2, kathode: 'Eisen', gas: 'Luft', vergleich: false });
+    Object.keys(frei).forEach(k => { frei[k] = false; });
+    Object.keys(geprueft).forEach(k => { geprueft[k] = false; });
+    zeilen.length = 0;
+    Object.keys(polBeob).forEach(k => { delete polBeob[k]; });
+    metallBeob.length = 0;
+    Object.keys(gemeldet).forEach(k => { gemeldet[k] = false; });
+    anzeige = 0;
+    strahlSetzen(0);
+    zeichnen();
+    insBild(document.querySelector('.szene'), 'start');
+  }
+
   function naechsterSchritt() {
     if (!zustand.hv && !frei.s2) return 'Schalte zuerst die Hochspannung ein (Stufe 1).';
     if (!zustand.hv) return 'Schalte die Hochspannung wieder ein, um weiterzuprüfen.';
@@ -824,6 +854,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
 
     // Nächster Schritt
     $('schrittText').textContent = naechsterSchritt();
+    $('tasteZurueck').disabled = amAnfang();
 
     tabelleZeichnen();
 
@@ -1142,6 +1173,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   document.querySelectorAll('[data-gas]').forEach(b =>
     b.addEventListener('click', () => aendern('gas', b.dataset.gas)));
   $('regler').addEventListener('change', e => aendern('spannung', Number(e.target.value)));
+  $('tasteZurueck').addEventListener('click', zuruecksetzen);
 
   skalaZeichnen();
   strahlSetzen(0);
