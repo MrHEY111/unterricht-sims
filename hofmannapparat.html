@@ -37,7 +37,10 @@ Sim an Spiel (postMessage an das einbettende Fenster)
       die Notlösung der Spielseite; feste Punktpfade z. B. links.flamme, rechts.flammt_auf.
       Gemeldet mit und ohne Führung.
   Die Sim meldet nur Beobachtungen (Volumen, Verhalten von Span und Flamme), keine Deutung
-  und keine Gasnamen. Sie hat kein „Zurücksetzen“: Jeder Meilenstein tritt je Laden einmal ein.
+  und keine Gasnamen. Die Taste „Zurücksetzen“ stellt den Anfang wieder her (beide Rohre voll
+  Wasser, Spannung aus, Tabelle leer, keine Probe gewählt). Bis dahin tritt jeder Meilenstein
+  einmal ein. Nach „Zurücksetzen“ können die Meilensteine erneut eintreten; sie werden dann
+  erneut gemeldet.
 
 Spiel an Sim
   { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false } }
@@ -53,6 +56,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   Schritt 2: Auf beide Rohre tippen, die Füllstände kommen in die Tabelle (bis volumen_abgelesen).
   Schritt 3: Rohr und Probe wählen, beide Rohre mit beiden Proben prüfen (bis proben_alle).
   Danach: „Die Messung ist vollständig.“
+  „Zurücksetzen“ führt auch die Führung zu Schritt 1 zurück; die Taste blinkt nie.
   Die Proben bleiben mit und ohne Führung gesperrt, bis beide Füllstände in der Tabelle stehen
   (Mess-Sperre: erst ablesen, dann Gas entnehmen). Die Führung nennt weder die Gase noch das
   Verhältnis und fragt keine Vermutung ab. Ohne Führung bleibt die Sim unverändert.
@@ -331,6 +335,8 @@ FACHLICHE FESTLEGUNGEN (nur hier, nie in der Oberfläche)
   .taste:disabled { opacity: 0.38; cursor: default; }
   .taste.start { min-height: 50px; font-size: 15px; font-weight: 600; border-color: var(--green); background: rgba(46,204,113,0.14); color: #d6ffe6; }
   .taste.start:disabled { border-color: var(--border); background: var(--surface2); color: var(--text); }
+  .ruecksetz-zeile { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+  .taste.zurueck { padding: 8px 18px; }
 
   /* KARTEN */
   .stufe { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 7px; }
@@ -605,6 +611,11 @@ FACHLICHE FESTLEGUNGEN (nur hier, nie in der Oberfläche)
         <p class="stufe-hinweis">Glimmspan: ein Holzspan, der nur noch glimmt. Flamme: ein brennender Holzspan.</p>
       </div>
     </section>
+
+    <!-- Von vorn -->
+    <div class="ruecksetz-zeile">
+      <button type="button" class="taste zurueck" id="tasteZurueck">Zurücksetzen</button>
+    </div>
   </div>
 </main>
 
@@ -881,7 +892,37 @@ FACHLICHE FESTLEGUNGEN (nur hier, nie in der Oberfläche)
     else bild.setAttribute('data-ergebnis', befund(probe.rohr, probe.art).wort);
   }
 
-  /* ---------- Meilensteine (je Laden einmal) ---------- */
+  /* ---------- Zurücksetzen ---------- */
+
+  function amAnfang() {
+    return !zustand.spannung && anteil() === 0 && !probe && zahlAbgelesen() === 0 && zahlProben() === 0
+      && !wahl.rohr && !wahl.art;
+  }
+
+  // Stellt den Zustand nach dem Laden wieder her; die Meilensteine können danach erneut eintreten.
+  function zuruecksetzen() {
+    clearTimeout(taktZeit);
+    clearTimeout(probeZeit);
+    zustand.spannung = false; zustand.vergangen = 0; zustand.t0 = 0; zustand.ende = false;
+    SEITEN.forEach(r => {
+      abgelesen[r] = null;
+      ARTEN.forEach(a => { beobachtet[r][a] = null; });
+      blasenSoll[r] = 0;
+      $('blasen' + ROHR[r].kurz).textContent = '';
+    });
+    wahl.rohr = null; wahl.art = null;
+    gemeldet.volumen = false; gemeldet.proben = false; gemeldet.voll = false;
+    probe = null; letzteZeile = null; meldung = null; meldungBefund = false;
+    blasenZeit = 0;
+    $('lupe').classList.remove('blitzt');
+    ['data-rohr', 'data-art', 'data-ergebnis'].forEach(n => $('probeBild').removeAttribute(n));
+    $('probeBild').classList.remove('aktiv');
+    $('probeBild').removeAttribute('aria-pressed');
+    zeichnen();
+    insBild(document.querySelector('.szene'), 'start');
+  }
+
+  /* ---------- Meilensteine (je Durchgang einmal) ---------- */
 
   function meilensteine() {
     const ml = { links_ml: abgelesen.links, rechts_ml: abgelesen.rechts };
@@ -949,7 +990,7 @@ FACHLICHE FESTLEGUNGEN (nur hier, nie in der Oberfläche)
     $('hinweisProbe').textContent = frei ? 'Wähle ein Rohr und eine Probe. Jede Probe lässt sich wiederholen.'
       : '🔒 Wird frei, wenn beide Füllstände in der Tabelle stehen.';
     [['rohr', wahl.rohr], ['art', wahl.art]].forEach(([feld, aktuell]) => {
-      document.querySelectorAll('[data-' + feld + ']').forEach(b => {
+      document.querySelectorAll('button[data-' + feld + ']').forEach(b => {
         const an = b.dataset[feld] === aktuell;
         b.classList.toggle('aktiv', an);
         b.setAttribute('aria-pressed', an);
@@ -959,6 +1000,7 @@ FACHLICHE FESTLEGUNGEN (nur hier, nie in der Oberfläche)
     const start = $('tasteProbe');
     start.disabled = !frei || laeuft || !wahl.rohr || !wahl.art;
     start.textContent = laeuft ? 'Probe läuft …' : 'Probe durchführen';
+    $('tasteZurueck').disabled = amAnfang();
 
     probeZeichnen();
     tabelleZeichnen();
@@ -1120,9 +1162,9 @@ FACHLICHE FESTLEGUNGEN (nur hier, nie in der Oberfläche)
       const rohrOffen = r => ARTEN.some(a => offen(r, a));
       if (wahl.rohr && wahl.art && offen(wahl.rohr, wahl.art)) return [$('tasteProbe')];
       if (!wahl.rohr || !rohrOffen(wahl.rohr)) {
-        return SEITEN.filter(rohrOffen).map(r => document.querySelector('[data-rohr="' + r + '"]'));
+        return SEITEN.filter(rohrOffen).map(r => document.querySelector('button[data-rohr="' + r + '"]'));
       }
-      return ARTEN.filter(a => offen(wahl.rohr, a)).map(a => document.querySelector('[data-art="' + a + '"]'));
+      return ARTEN.filter(a => offen(wahl.rohr, a)).map(a => document.querySelector('button[data-art="' + a + '"]'));
     }
 
     function schritt() {
@@ -1199,19 +1241,20 @@ FACHLICHE FESTLEGUNGEN (nur hier, nie in der Oberfläche)
     });
   });
 
-  document.querySelectorAll('[data-rohr]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('button[data-rohr]').forEach(b => b.addEventListener('click', () => {
     if (probeLaeuft() || !probenFrei()) return;
     wahl.rohr = b.dataset.rohr;
     zeichnen();
   }));
 
-  document.querySelectorAll('[data-art]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('button[data-art]').forEach(b => b.addEventListener('click', () => {
     if (probeLaeuft() || !probenFrei()) return;
     wahl.art = b.dataset.art;
     zeichnen();
   }));
 
   $('tasteProbe').addEventListener('click', starteProbe);
+  $('tasteZurueck').addEventListener('click', zuruecksetzen);
 
   // Stern für den Knall an der Öffnung des Reagenzglases
   (function () {
