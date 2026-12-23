@@ -37,7 +37,7 @@ Sim an Spiel (postMessage an das einbettende Fenster)
       die Notlösung der Spielseite; feste Punktpfade z. B. links.flamme, rechts.flammt_auf.
       Gemeldet mit und ohne Führung.
   Die Sim meldet nur Beobachtungen (Volumen, Verhalten von Span und Flamme), keine Deutung
-  und keine Gasnamen. Die Taste „Zurücksetzen“ stellt den Anfang wieder her (beide Rohre voll
+  und keine Gasnamen; „Knallgas“ steht nur als Name der Probe da (intern: flamme). Die Taste „Zurücksetzen“ stellt den Anfang wieder her (beide Rohre voll
   Wasser, Spannung aus, Tabelle leer, keine Probe gewählt). Bis dahin tritt jeder Meilenstein
   einmal ein. Nach „Zurücksetzen“ können die Meilensteine erneut eintreten; sie werden dann
   erneut gemeldet.
@@ -605,10 +605,10 @@ FACHLICHE FESTLEGUNGEN (nur hier, nie in der Oberfläche)
         <span class="unterzeile">Probe</span>
         <div class="reihe">
           <button type="button" class="taste" data-art="glimmspan">Glimmspan</button>
-          <button type="button" class="taste" data-art="flamme">Flamme</button>
+          <button type="button" class="taste" data-art="flamme">Knallgas</button>
         </div>
         <button type="button" class="taste start" id="tasteProbe">Probe durchführen</button>
-        <p class="stufe-hinweis">Glimmspan: ein Holzspan, der nur noch glimmt. Flamme: ein brennender Holzspan.</p>
+        <p class="stufe-hinweis">Glimmspan: ein Holzspan, der nur noch glimmt. Knallgas: ein brennender Holzspan an der Öffnung.</p>
       </div>
     </section>
 
@@ -624,7 +624,7 @@ FACHLICHE FESTLEGUNGEN (nur hier, nie in der Oberfläche)
   <div class="table-header">Beobachtungstabelle – füllt sich durch Ablesen und Prüfen</div>
   <table>
     <thead>
-      <tr><th class="spalte-rohr">Rohr</th><th class="spalte-volumen">Volumen in mL</th><th>Glimmspan</th><th>Flamme</th></tr>
+      <tr><th class="spalte-rohr">Rohr</th><th class="spalte-volumen">Volumen in mL</th><th>Glimmspan</th><th>Knallgasprobe</th></tr>
     </thead>
     <tbody id="tabelle"></tbody>
   </table>
@@ -643,7 +643,7 @@ FACHLICHE FESTLEGUNGEN (nur hier, nie in der Oberfläche)
     links:  { x: 92,  kurz: 'L', name: 'linkes Rohr',  gross: 'Linkes Rohr',  aus: 'Gas aus dem linken Rohr' },
     rechts: { x: 232, kurz: 'R', name: 'rechtes Rohr', gross: 'Rechtes Rohr', aus: 'Gas aus dem rechten Rohr' }
   };
-  const ART_NAME = { glimmspan: 'Glimmspan', flamme: 'Flamme' };
+  const ART_NAME = { glimmspan: 'Glimmspan', flamme: 'Knallgasprobe' };
   const ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Beobachtungen je Rohr und Probe (Festlegungen im Dateikopf).
