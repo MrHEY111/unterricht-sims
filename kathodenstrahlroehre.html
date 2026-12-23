@@ -36,14 +36,22 @@ Sim an Spiel (postMessage an das einbettende Fenster)
   Die Taste „Zurücksetzen“ stellt den Anfang wieder her (Hochspannung aus, Platten aus, Eisen,
   Luft, Tabelle leer, Stufen 2 bis 4 gesperrt). Bis dahin tritt jeder Meilenstein einmal ein.
   Nach „Zurücksetzen“ können die Meilensteine erneut eintreten; sie werden dann erneut gemeldet.
-  Die Vorgaben des Spiels (fuehrung, vergleich) bleiben erhalten; die Taste blinkt nie.
+  Die Vorgaben des Spiels (fuehrung, vergleich, restgaswahl, merksaetze) bleiben erhalten; die
+  Taste blinkt nie.
 
 Spiel an Sim
-  { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false, vergleich: true | false } }
+  { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false, vergleich: true | false,
+                                         restgaswahl: true | false, merksaetze: true | false } }
       fuehrung schaltet die Führung ein oder aus. vergleich legt fest, ob der Vergleichsstrahl
       angeboten wird (Standard true); false blendet die Zusatzkarte „Vergleichsstrahl“ aus und
-      schaltet einen eingeblendeten Vergleichsstrahl ab. Beide Schlüssel sind einzeln möglich.
-      Unbekannte Schlüssel und ungültige Werte werden übergangen.
+      schaltet einen eingeblendeten Vergleichsstrahl ab.
+      restgaswahl legt fest, ob das Restgas gewählt werden kann (Standard true); false blendet
+      alles zum Restgas aus (Tasten, Zeile in der Szene, Angaben in der Tabelle) und nennt
+      Stufe 3 „Metall der Kathode“. Das Restgas ist dann fest "Luft"; das Feld restgas in
+      zustand bleibt erhalten. Der Vergleichsstrahl verlangt dann kein anderes Restgas.
+      merksaetze legt fest, ob die Karte „Was ich jetzt weiß“ gezeigt wird (Standard true).
+      Alle Schlüssel sind einzeln möglich. Unbekannte Schlüssel und ungültige Werte werden
+      übergangen.
 
 FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   Eingeschaltet durch die Vorgabe fuehrung: true oder, auch ohne Spiel, durch den
@@ -56,6 +64,9 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   gewechselt werden). Die Karte „nächster Schritt“ unter der Röhre ist mit Führung ausgeblendet.
   Die Führung kommt ohne den Feldbegriff aus (nur Platten, Plus, Minus, Fleck, Strahl), nennt
   die Gesetzmäßigkeit nicht und fragt keine Vermutung ab. Ohne Führung bleibt die Sim unverändert.
+  In niedrigen Fenstern (ab 700 px Breite, bis 700 px Höhe) stehen Röhre und Karten nebeneinander;
+  mit Führung bleibt die Röhre beim Rollen unter dem Kasten stehen, so dass Leuchtfleck, Skala und
+  blinkende Taste zusammen zu sehen sind.
 -->
 <html lang="de">
 <head>
@@ -137,14 +148,14 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     margin-top: 4px;
   }
 
-  /* SIM-FLÄCHE: auf dem iPad quer zweispaltig */
+  /* SIM-FLÄCHE: auf dem iPad quer und in niedrigen Fenstern (Einblendung im Spiel) zweispaltig */
   .sim {
     display: grid;
     grid-template-columns: 1fr;
     gap: 14px;
   }
 
-  @media (min-width: 860px) {
+  @media (min-width: 860px), (min-width: 700px) and (max-height: 700px) {
     .sim { grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); align-items: start; }
   }
 
@@ -183,6 +194,8 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
 
   .beschriftung { fill: var(--text); font-size: 13px; font-weight: 600; }
   .klein { fill: var(--muted); font-size: 11px; }
+  .quelle-text { fill: var(--text); font-size: 11.5px; }
+  .skala-titel { font-size: 9.5px; }
   .skala-zahl { fill: var(--muted); font-size: 10px; font-family: var(--mono) !important; }
   .fuehrung { stroke: var(--muted); stroke-width: 1; opacity: 0.6; }
   .strich { stroke: #8fa59a; stroke-width: 1; }
@@ -357,8 +370,38 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   /* Mit Führung: Röhre und Karten rollen unter den Kasten, nicht dahinter. */
   .fuehrung-an .szene, .fuehrung-an .stufe { scroll-margin: calc(var(--fuehrung-hoehe, 90px) + 20px) 0 16px; }
 
-  /* Vorgabe vergleich: false blendet die Zusatzkarte aus. */
+  /* Vorgabe vergleich: false blendet die Zusatzkarte aus, restgaswahl: false alles zum Restgas. */
   .stufe[hidden] { display: none; }
+  .ohne-restgas .restgas-teil { display: none; }
+
+  /* Niedriges Fenster mit Führung: Röhre und Anzeige bleiben beim Rollen unter dem Kasten stehen. */
+  @media (min-width: 700px) and (max-height: 700px) {
+    .fuehrung-an .sim > .spalte:first-child {
+      position: -webkit-sticky;
+      position: sticky;
+      top: calc(var(--fuehrung-hoehe, 62px) + 16px);
+    }
+  }
+
+  /* Niedriges und schmales Fenster: mehr Platz für die Röhre, größere Schrift im Bild, knappere Karten. */
+  @media (min-width: 700px) and (max-width: 999px) and (max-height: 700px) {
+    body { padding-left: 10px; padding-right: 10px; }
+    .sim { grid-template-columns: minmax(0, 1.7fr) minmax(296px, 1fr); gap: 10px; }
+    .szene { padding: 8px 4px 6px; }
+    .beschriftung { font-size: 16.5px; }
+    .klein { font-size: 14.5px; }
+    .quelle-text { font-size: 14px; }
+    .skala-zahl { font-size: 13.5px; }
+    .skala-titel { font-size: 13px; }
+    .text-anode { transform: translate(22px, 3px); }
+    .text-gas { transform: translate(-26px, 0); }
+    .text-schirm { transform: translate(0, -5px); }
+    .stufe { padding: 8px 12px 10px; }
+    .stufe-nr { white-space: nowrap; }
+    .stufe-zeile .schalter { min-width: 112px; }
+    .stufe .taste { font-size: 13px; padding: 8px 5px; }
+    .reihe.polung { grid-template-columns: 0.42fr 1fr 1fr; }
+  }
 
   @media (max-width: 520px) {
     h1 { font-size: 19px; }
@@ -399,10 +442,10 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
         <polyline class="leitung" points="55,122 55,70 130,70"/>
         <polyline class="leitung" points="113,122 113,100 250,100 250,70 230,70"/>
         <rect x="130" y="56" width="100" height="28" rx="5" fill="#1a1d26" stroke="#2e3347" stroke-width="1.5"/>
-        <text x="180" y="74" text-anchor="middle" class="klein" style="fill:#e8eaf0;font-size:11.5px">Hochspannung</text>
+        <text x="180" y="74" text-anchor="middle" class="klein quelle-text">Hochspannung</text>
         <text x="122" y="64" text-anchor="middle" class="beschriftung" style="fill:#4a9eff">−</text>
         <text x="240" y="64" text-anchor="middle" class="beschriftung" style="fill:#e74c3c">+</text>
-        <text x="420" y="28" text-anchor="middle" class="klein">Restgas in der Röhre: <tspan id="gasText" style="fill:#e8eaf0">Luft</tspan></text>
+        <text x="420" y="28" text-anchor="middle" class="klein text-gas restgas-teil">Restgas in der Röhre: <tspan id="gasText" style="fill:#e8eaf0">Luft</tspan></text>
 
         <!-- Glasröhre (luftleer gepumpt, nur wenig Restgas) -->
         <path class="glas" d="M60,115 L330,115 L560,40 Q610,40 610,85 L610,215 Q610,260 560,260 L330,185 L60,185 Q30,185 30,150 Q30,115 60,115 Z"/>
@@ -456,11 +499,11 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
         <text x="50" y="208" text-anchor="middle" class="beschriftung">Kathode (−)</text>
         <text id="kathodeStoff" x="50" y="223" text-anchor="middle" class="klein">aus Eisen</text>
         <line x1="113" y1="180" x2="113" y2="215" class="fuehrung"/>
-        <text x="122" y="230" text-anchor="middle" class="beschriftung">Anode (+)</text>
+        <text x="122" y="230" text-anchor="middle" class="beschriftung text-anode">Anode (+)</text>
         <line x1="245" y1="178" x2="245" y2="194" class="fuehrung"/>
         <text x="245" y="208" text-anchor="middle" class="beschriftung">Ablenkplatten</text>
-        <text x="585" y="26" text-anchor="middle" class="beschriftung">Leuchtschirm</text>
-        <text x="618" y="40" text-anchor="start" class="klein" style="font-size:9.5px">Teilstriche</text>
+        <text x="585" y="26" text-anchor="middle" class="beschriftung text-schirm">Leuchtschirm</text>
+        <text x="657" y="40" text-anchor="end" class="klein skala-titel">Teilstriche</text>
       </svg>
     </div>
 
@@ -502,7 +545,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
 
     <!-- Stufe 3 -->
     <section class="card stufe" id="stufe3">
-      <div class="stufe-kopf"><span class="stufe-nr">Stufe 3</span><span class="stufe-name">Kathodenmaterial</span></div>
+      <div class="stufe-kopf"><span class="stufe-nr">Stufe 3</span><span class="stufe-name" id="name3">Kathodenmaterial</span></div>
       <p class="stufe-hinweis" id="hinweis3"></p>
       <div class="stufe-inhalt">
         <span class="unterzeile">Kathode aus</span>
@@ -512,8 +555,8 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
           <button type="button" class="taste" data-kathode="Aluminium">Aluminium</button>
           <button type="button" class="taste" data-kathode="Zink">Zink</button>
         </div>
-        <span class="unterzeile">Restgas</span>
-        <div class="reihe">
+        <span class="unterzeile restgas-teil">Restgas</span>
+        <div class="reihe restgas-teil">
           <button type="button" class="taste" data-gas="Wasserstoff">Wasserstoff</button>
           <button type="button" class="taste" data-gas="Luft">Luft</button>
           <button type="button" class="taste" data-gas="Neon">Neon</button>
@@ -555,7 +598,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   </table>
 </section>
 
-<section class="card wissen">
+<section class="card wissen" id="merksaetze">
   <h2>Was ich jetzt weiß</h2>
   <p class="klein-text">Schreibe die Sätze vollständig in dein Heft.</p>
   <ol>
@@ -604,12 +647,13 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     return `Leuchtfleck ${Math.abs(ts)} Teilstriche nach ${ts > 0 ? 'oben' : 'unten'}`;
   }
 
-  function zustandText() {
-    if (!zustand.hv) return `Hochspannung aus · Kathode: ${zustand.kathode} · Restgas: ${zustand.gas}`;
-    let t = `Platten: ${POLUNG[zustand.platten]}`;
-    if (zustand.platten !== 'aus') t += ` · Spannung: ${STUFEN[zustand.stufe]}`;
-    t += ` · Kathode: ${zustand.kathode} · Restgas: ${zustand.gas}`;
-    if (zustand.vergleich) t += ' · Vergleichsstrahl ein';
+  function zustandText(z) {
+    const stoffe = `Kathode: ${z.kathode}` + (restgasWahl ? ` · Restgas: ${z.gas}` : '');
+    if (!z.hv) return `Hochspannung aus · ${stoffe}`;
+    let t = `Platten: ${POLUNG[z.platten]}`;
+    if (z.platten !== 'aus') t += ` · Spannung: ${STUFEN[z.stufe]}`;
+    t += ` · ${stoffe}`;
+    if (z.vergleich) t += ' · Vergleichsstrahl ein';
     return t;
   }
 
@@ -711,6 +755,11 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     return optionen.find(o => o[0] === schluessel)[1];
   }
 
+  // Ohne Führung wird der Vergleichsstrahl nach anderer Kathode und, falls wählbar, anderem Restgas frei.
+  function s4Pruefen() {
+    if (frei.s3 && geprueft.kathode && (geprueft.gas || !restgasWahl)) frei.s4 = true;
+  }
+
   function ausfuehren(o) {
     const beobachtet = textZu(o.optionen, beobachtungSchluessel(o));
 
@@ -718,7 +767,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     if (o.art === 'platten' && o.wert !== 'aus') geprueft[o.wert] = true;
     if (o.art === 'kathode' || o.art === 'gas' || o.art === 'vergleich') geprueft[o.art] = true;
     if (geprueft.obenPlus && geprueft.obenMinus) frei.s3 = true;
-    if (frei.s3 && geprueft.kathode && geprueft.gas) frei.s4 = true;
+    s4Pruefen();
 
     const ts = ablenkung(zustand);
     let detail = fleckText(ts);
@@ -729,7 +778,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
       detail = 'wieder ' + detail;
     }
 
-    zeilen.push({ einstellung: o.aenderung, voll: zustandText(),
+    zeilen.push({ art: o.art, einstellung: o.aenderung, stand: { ...zustand },
                   beobachtung: `${beobachtet} – ${detail}` });
     zeichnen();
     animieren();
@@ -760,7 +809,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     if (!zustand.hv && !frei.s2) return 'Schalte zuerst die Hochspannung ein (Stufe 1).';
     if (!zustand.hv) return 'Schalte die Hochspannung wieder ein, um weiterzuprüfen.';
     if (!frei.s3) return 'Weiter mit Stufe 2: Prüfe beide Polungen der Ablenkplatten. Probiere auch die Plattenspannung aus.';
-    if (!frei.s4) return 'Weiter mit Stufe 3: Tausche die Kathode und das Restgas. Lass dabei die Ablenkplatten eingeschaltet.';
+    if (!frei.s4) return `Weiter mit Stufe 3: Tausche die Kathode${restgasWahl ? ' und das Restgas' : ''}. Lass dabei die Ablenkplatten eingeschaltet.`;
     if (vergleichAngebot && !geprueft.vergleich) return 'Weiter mit der Zusatzkarte: Blende den Vergleichsstrahl ein.';
     return 'Du kannst weiter variieren – jede Prüfung landet in der Tabelle.';
   }
@@ -844,7 +893,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     $('stufe4').classList.toggle('gesperrt', !s4frei);
     $('hinweis4').textContent = !s4frei ? (FUEHRUNG.an()
         ? '🔒 Wird frei, sobald du drei Metalle für die Kathode geprüft hast.'
-        : '🔒 Wird frei, sobald du eine andere Kathode und ein anderes Restgas geprüft hast.')
+        : `🔒 Wird frei, sobald du eine andere Kathode${restgasWahl ? ' und ein anderes Restgas' : ''} geprüft hast.`)
       : !z.hv ? 'Hochspannung ist aus.'
       : z.platten === 'aus' && !z.vergleich ? 'Schalte die Ablenkplatten ein, dann kannst du vergleichen.' : '';
     const vgl = $('schalterVgl');
@@ -864,13 +913,14 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
 
   function tabelleZeichnen() {
     const tb = $('tabelle');
-    if (!zeilen.length) {
+    const sichtbar = restgasWahl ? zeilen : zeilen.filter(r => r.art !== 'gas');
+    if (!sichtbar.length) {
       tb.innerHTML = '<tr><td colspan="2" class="leer">Noch keine Einträge – schalte die Hochspannung ein.</td></tr>';
       return;
     }
-    tb.innerHTML = zeilen.map((r, i) => `
-      <tr class="${i === zeilen.length - 1 ? 'current-row' : ''}">
-        <td><span class="row-indicator"></span>${r.einstellung}<span class="voll">${r.voll}</span></td>
+    tb.innerHTML = sichtbar.map((r, i) => `
+      <tr class="${i === sichtbar.length - 1 ? 'current-row' : ''}">
+        <td><span class="row-indicator"></span>${r.einstellung}<span class="voll">${zustandText(r.stand)}</span></td>
         <td>${r.beobachtung}</td>
       </tr>`).join('');
   }
@@ -889,6 +939,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   const metallBeob = [];         // je Kathodenmetall die letzte Beobachtung, Reihenfolge wie beobachtet
   const gemeldet = { polung: false, metalle: false, voll: false };
   let vergleichAngebot = true;   // Vorgabe vergleich: Zusatzkarte anbieten
+  let restgasWahl = true;        // Vorgabe restgaswahl: Restgas anbieten und nennen
 
   function richtung(ts) { return ts > 0 ? 'oben' : ts < 0 ? 'unten' : 'keine'; }
   function polungBeide() { return !!(polBeob.obenPlus && polBeob.obenMinus); }
@@ -1011,6 +1062,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
      ===================================================================== */
   var FUEHRUNG = (function () {
     var ROLL_MS = 2200;   // Zeit zum Beobachten, bevor die Seite zur nächsten Taste rollt
+    var ROLL_KURZ_MS = 900;   // niedriges Fenster: Die Röhre bleibt stehen, nur der Fleck wandert zu Ende
     var an = false, kasten = null, teilEl = null, textEl = null, blinkend = [];
     var zeigerUnten = false, rollZiel = null, rollFaellig = false, rollZeit = null, ersterSchritt = true;
     var parameter = false;
@@ -1034,7 +1086,10 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
       function los() { zeigerUnten = false; rolle(); }
       window.addEventListener('pointerup', los, true);
       window.addEventListener('pointercancel', los, true);
+      window.addEventListener('resize', hoehe);
     }
+
+    function hoehe() { if (an) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
 
     function rolle() {
       if (!rollZiel || !rollFaellig || zeigerUnten) return;
@@ -1045,11 +1100,15 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
       try { ziel.scrollIntoView({ block: 'nearest', behavior: ruhig ? 'auto' : 'smooth' }); } catch (f) { /* ältere Browser */ }
     }
 
+    function roehreSteht() {
+      return /sticky/.test(getComputedStyle(document.querySelector('.sim > .spalte')).position);
+    }
+
     function plane(ziel) {
       rollZiel = ziel;
       rollFaellig = false;
       clearTimeout(rollZeit);
-      rollZeit = setTimeout(function () { rollFaellig = true; rolle(); }, ersterSchritt ? 400 : ROLL_MS);
+      rollZeit = setTimeout(function () { rollFaellig = true; rolle(); }, ersterSchritt ? 400 : roehreSteht() ? ROLL_KURZ_MS : ROLL_MS);
       ersterSchritt = false;
     }
 
@@ -1096,7 +1155,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
       var s = schritt();
       if (teilEl.textContent !== s.teil) teilEl.textContent = s.teil;
       if (textEl.textContent !== s.text) textEl.textContent = s.text;
-      document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px');
+      hoehe();
       var neu = s.blink;
       blinkend.forEach(function (t) { if (neu.indexOf(t) < 0) t.classList.remove('blinkt'); });
       neu.forEach(function (t) { if (blinkend.indexOf(t) < 0) t.classList.add('blinkt'); });
@@ -1146,6 +1205,20 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     zeichnen();
   });
 
+  BRUECKE.vorgabe('restgaswahl', function (w) {
+    if ((w !== true && w !== false) || w === restgasWahl) return;
+    restgasWahl = w;
+    if (!w) zustand.gas = 'Luft';
+    s4Pruefen();
+    document.body.classList.toggle('ohne-restgas', !w);
+    $('name3').textContent = w ? 'Kathodenmaterial' : 'Metall der Kathode';
+    zeichnen();
+  });
+
+  BRUECKE.vorgabe('merksaetze', function (w) {
+    if (w === true || w === false) $('merksaetze').hidden = !w;
+  });
+
   /* ---------- Bedienung ---------- */
 
   $('schalterHv').addEventListener('click', () => {
@@ -1155,7 +1228,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     strahlSetzen(anzeige);
     zeilen.push({
       einstellung: zustand.hv ? 'Hochspannung ein' : 'Hochspannung aus',
-      voll: zustandText(),
+      stand: { ...zustand },
       beobachtung: zustand.hv ? 'Strahl sichtbar – ' + fleckText(ablenkung(zustand)) : 'kein Strahl, Schirm dunkel'
     });
     zeichnen();
