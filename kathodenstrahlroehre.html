@@ -47,7 +47,8 @@ Spiel an Sim
       schaltet einen eingeblendeten Vergleichsstrahl ab.
       restgaswahl legt fest, ob das Restgas gewählt werden kann (Standard true); false blendet
       alles zum Restgas aus (Tasten, Zeile in der Szene, Angaben in der Tabelle) und nennt
-      Stufe 3 „Metall der Kathode“. Das Restgas ist dann fest "Luft"; das Feld restgas in
+      Stufe 3 und den Schritt in der Kopfzeile „Metall der Kathode“. Das Restgas ist dann fest
+      "Luft"; das Feld restgas in
       zustand bleibt erhalten. Der Vergleichsstrahl verlangt dann kein anderes Restgas.
       merksaetze legt fest, ob die Karte „Was ich jetzt weiß“ gezeigt wird (Standard true).
       Alle Schlüssel sind einzeln möglich. Unbekannte Schlüssel und ungültige Werte werden
@@ -57,13 +58,16 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   Eingeschaltet durch die Vorgabe fuehrung: true oder, auch ohne Spiel, durch den
   URL-Parameter fuehrung=1. Ein Kasten über der Sim nennt den nächsten Schritt, die passende
   Taste blinkt (bei reduzierter Bewegung leuchtet sie). Der Schritt ergibt sich aus dem Zustand:
-  Schritt 1: Hochspannung einschalten. Schritt 2: Ablenkplatten einschalten, obere Platte +.
+  Schritt 1: Hochspannung einschalten. Schritt 2: Platten einschalten, obere Platte +.
   Schritt 3: Polung tauschen. Schritt 4: Kathodenmetall wechseln, bis drei Metalle beobachtet
   sind. Danach, falls angeboten: Zusatz Vergleichsstrahl. Der Vergleichsstrahl bleibt mit
   Führung gesperrt, bis die Messung vollständig ist (Mess-Sperre; das Restgas muss dafür nicht
   gewechselt werden). Die Karte „nächster Schritt“ unter der Röhre ist mit Führung ausgeblendet.
   Die Führung kommt ohne den Feldbegriff aus (nur Platten, Plus, Minus, Fleck, Strahl), nennt
   die Gesetzmäßigkeit nicht und fragt keine Vermutung ab. Ohne Führung bleibt die Sim unverändert.
+  Gleiche Wörter: Mit Führung heißt es in der ganzen Sim „Platten“ (Bild, Stufe 2, Hinweise,
+  Kopfzeile, aria-label), ohne Führung „Ablenkplatten“ (Fachwort im Unterricht). Die Wörter
+  wechseln mit, wenn die Führung zur Laufzeit ein- oder ausgeschaltet wird (Funktion woerter()).
   In niedrigen Fenstern (ab 700 px Breite, bis 700 px Höhe) stehen Röhre und Karten nebeneinander;
   mit Führung bleibt die Röhre beim Rollen unter dem Kasten stehen, so dass Leuchtfleck, Skala und
   blinkende Taste zusammen zu sehen sind.
@@ -403,6 +407,11 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     .reihe.polung { grid-template-columns: 0.42fr 1fr 1fr; }
   }
 
+  /* Handy quer mit Führung: knapper Kopf, damit die Skala schon in Schritt 1 ganz zu sehen ist. */
+  @media (min-width: 700px) and (max-height: 450px) {
+    .fuehrung-an .label-tag { display: none; }
+  }
+
   @media (max-width: 520px) {
     h1 { font-size: 19px; }
     td, th { padding-left: 7px !important; padding-right: 7px !important; }
@@ -501,7 +510,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
         <line x1="113" y1="180" x2="113" y2="215" class="fuehrung"/>
         <text x="122" y="230" text-anchor="middle" class="beschriftung text-anode">Anode (+)</text>
         <line x1="245" y1="178" x2="245" y2="194" class="fuehrung"/>
-        <text x="245" y="208" text-anchor="middle" class="beschriftung">Ablenkplatten</text>
+        <text x="245" y="208" text-anchor="middle" class="beschriftung" id="plattenText">Ablenkplatten</text>
         <text x="585" y="26" text-anchor="middle" class="beschriftung text-schirm">Leuchtschirm</text>
         <text x="657" y="40" text-anchor="end" class="klein skala-titel">Teilstriche</text>
       </svg>
@@ -529,7 +538,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
 
     <!-- Stufe 2 -->
     <section class="card stufe" id="stufe2">
-      <div class="stufe-kopf"><span class="stufe-nr">Stufe 2</span><span class="stufe-name">Ablenkplatten</span></div>
+      <div class="stufe-kopf"><span class="stufe-nr">Stufe 2</span><span class="stufe-name" id="name2">Ablenkplatten</span></div>
       <p class="stufe-hinweis" id="hinweis2"></p>
       <div class="stufe-inhalt">
         <div class="reihe polung">
@@ -805,11 +814,24 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     insBild(document.querySelector('.szene'), 'start');
   }
 
+  // Mit Führung sagt die ganze Sim „Platten“ wie der Kasten und das Spiel, sonst „Ablenkplatten“.
+  function plattenWort() { return FUEHRUNG.an() ? 'Platten' : 'Ablenkplatten'; }
+
+  function woerter() {
+    const p = plattenWort();
+    $('plattenText').textContent = p;
+    $('name2').textContent = p;
+    $('name3').textContent = restgasWahl ? 'Kathodenmaterial' : 'Metall der Kathode';
+    svg.setAttribute('aria-label', `Luftleere Glasröhre mit Kathode, Anode, ${p} und Leuchtschirm mit Skala`);
+    document.querySelector('.kopf .hint').textContent = `Antippen zum Schalten. Reihenfolge: Hochspannung → ${p} → `
+      + (restgasWahl ? 'Material' : 'Metall der Kathode') + (vergleichAngebot ? ' → Vergleich.' : '.');
+  }
+
   function naechsterSchritt() {
     if (!zustand.hv && !frei.s2) return 'Schalte zuerst die Hochspannung ein (Stufe 1).';
     if (!zustand.hv) return 'Schalte die Hochspannung wieder ein, um weiterzuprüfen.';
-    if (!frei.s3) return 'Weiter mit Stufe 2: Prüfe beide Polungen der Ablenkplatten. Probiere auch die Plattenspannung aus.';
-    if (!frei.s4) return `Weiter mit Stufe 3: Tausche die Kathode${restgasWahl ? ' und das Restgas' : ''}. Lass dabei die Ablenkplatten eingeschaltet.`;
+    if (!frei.s3) return `Weiter mit Stufe 2: Prüfe beide Polungen der ${plattenWort()}. Probiere auch die Plattenspannung aus.`;
+    if (!frei.s4) return `Weiter mit Stufe 3: Tausche die Kathode${restgasWahl ? ' und das Restgas' : ''}. Lass dabei die ${plattenWort()} eingeschaltet.`;
     if (vergleichAngebot && !geprueft.vergleich) return 'Weiter mit der Zusatzkarte: Blende den Vergleichsstrahl ein.';
     return 'Du kannst weiter variieren – jede Prüfung landet in der Tabelle.';
   }
@@ -820,6 +842,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     const z = zustand;
     const ts = ablenkung(z);
     beobachte();
+    woerter();
 
     // Szene
     svg.classList.toggle('an', z.hv);
@@ -875,9 +898,9 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
 
     // Stufe 3
     $('stufe3').classList.toggle('gesperrt', !frei.s3);
-    $('hinweis3').textContent = !frei.s3 ? '🔒 Wird frei, sobald du beide Polungen der Ablenkplatten geprüft hast.'
+    $('hinweis3').textContent = !frei.s3 ? `🔒 Wird frei, sobald du beide Polungen der ${plattenWort()} geprüft hast.`
       : !z.hv ? 'Hochspannung ist aus.'
-      : z.platten === 'aus' ? 'Schalte die Ablenkplatten ein, dann kannst du vergleichen.' : '';
+      : z.platten === 'aus' ? `Schalte die ${plattenWort()} ein, dann kannst du vergleichen.` : '';
     const s3aus = !frei.s3 || !z.hv || z.platten === 'aus';
     [['kathode', z.kathode], ['gas', z.gas]].forEach(([art, aktuell]) => {
       document.querySelectorAll(`[data-${art}]`).forEach(b => {
@@ -895,7 +918,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
         ? '🔒 Wird frei, sobald du drei Metalle für die Kathode geprüft hast.'
         : `🔒 Wird frei, sobald du eine andere Kathode${restgasWahl ? ' und ein anderes Restgas' : ''} geprüft hast.`)
       : !z.hv ? 'Hochspannung ist aus.'
-      : z.platten === 'aus' && !z.vergleich ? 'Schalte die Ablenkplatten ein, dann kannst du vergleichen.' : '';
+      : z.platten === 'aus' && !z.vergleich ? `Schalte die ${plattenWort()} ein, dann kannst du vergleichen.` : '';
     const vgl = $('schalterVgl');
     vgl.classList.toggle('aktiv', z.vergleich);
     vgl.setAttribute('aria-pressed', z.vergleich);
@@ -1200,8 +1223,6 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     vergleichAngebot = w;
     if (!w) zustand.vergleich = false;
     $('stufe4').hidden = !w;
-    document.querySelector('.kopf .hint').textContent = 'Antippen zum Schalten. Reihenfolge: Hochspannung → Ablenkplatten → Material'
-      + (w ? ' → Vergleich.' : '.');
     zeichnen();
   });
 
@@ -1211,7 +1232,6 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     if (!w) zustand.gas = 'Luft';
     s4Pruefen();
     document.body.classList.toggle('ohne-restgas', !w);
-    $('name3').textContent = w ? 'Kathodenmaterial' : 'Metall der Kathode';
     zeichnen();
   });
 

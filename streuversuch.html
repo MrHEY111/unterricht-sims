@@ -48,13 +48,15 @@ Sim an Spiel (postMessage an das einbettende Fenster)
   Zählzeit 1 Minute, Tabelle leer, Teil B gesperrt); eine laufende Zählung bricht ab. Bis dahin
   tritt jeder Meilenstein einmal ein. Nach „Zurücksetzen“ können die Meilensteine erneut
   eintreten; sie werden dann erneut gemeldet. Die Vorgaben des Spiels (fuehrung,
-  modellvergleich) bleiben erhalten; die Taste blinkt nie.
+  modellvergleich, merksaetze) bleiben erhalten; die Taste blinkt nie.
 
 Spiel an Sim
-  { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false, modellvergleich: true | false } }
+  { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false, modellvergleich: true | false,
+                                         merksaetze: true | false } }
       fuehrung schaltet die Führung ein oder aus. modellvergleich legt fest, ob Teil B
       „Modelle prüfen“ angeboten wird (Standard true); false blendet die Karte aus und schließt
-      einen geöffneten Vergleich. Beide Schlüssel sind einzeln möglich.
+      einen geöffneten Vergleich. merksaetze legt fest, ob die Karte „Was ich jetzt weiß“
+      gezeigt wird (Standard true). Alle Schlüssel sind einzeln möglich.
       Unbekannte Schlüssel und ungültige Werte werden übergangen.
 
 FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
@@ -69,6 +71,9 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   Teil B bleibt mit und ohne Führung gesperrt, bis die Messung vollständig ist (Mess-Sperre).
   Die Karte „nächster Schritt“ unter dem Aufbau ist mit Führung ausgeblendet. Die Führung nennt
   die Gesetzmäßigkeit nicht und fragt keine Vermutung ab. Ohne Führung bleibt die Sim unverändert.
+  In niedrigen Fenstern (ab 700 px Breite, bis 700 px Höhe) stehen Aufbau und Karten nebeneinander;
+  mit Führung bleiben Aufbau, Lupe und Zähler beim Rollen unter dem Kasten stehen, so dass sie
+  zusammen mit der blinkenden Taste zu sehen sind.
 
 ZAHLENMODELL (nur hier, nie in der Oberfläche)
   Versuch von Geiger und Marsden, 1909. Mittlere Zahl der Blitze je Minute mit Goldfolie nach
@@ -156,21 +161,21 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
     margin-top: 4px;
   }
 
-  /* SIM-FLÄCHE: auf dem iPad quer zweispaltig */
+  /* SIM-FLÄCHE: auf dem iPad quer und in niedrigen Fenstern (Einblendung im Spiel) zweispaltig */
   .sim {
     display: grid;
     grid-template-columns: 1fr;
     gap: 14px;
   }
 
-  @media (min-width: 860px) {
+  @media (min-width: 860px), (min-width: 700px) and (max-height: 700px) {
     .sim { grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); align-items: start; }
   }
 
   .spalte { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
   /* iPad hochkant: Bedienkarten zweispaltig, damit weniger gerollt werden muss */
-  @media (min-width: 600px) and (max-width: 859px) {
+  @media (min-width: 600px) and (max-width: 859px) and (min-height: 701px), (min-width: 600px) and (max-width: 699px) {
     .bedienung { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
     .bedienung #stufeModell { grid-column: 1 / -1; }
   }
@@ -387,6 +392,31 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   /* Mit Führung: Aufbau und Karten rollen unter den Kasten, nicht dahinter. */
   .fuehrung-an .szene, .fuehrung-an .stufe, .fuehrung-an .modell { scroll-margin: calc(var(--fuehrung-hoehe, 90px) + 20px) 0 16px; }
 
+  /* Niedriges Fenster mit Führung: Aufbau, Lupe und Zähler bleiben beim Rollen unter dem Kasten stehen. */
+  @media (min-width: 700px) and (max-height: 700px) {
+    .fuehrung-an .sim > .spalte:first-child {
+      position: -webkit-sticky;
+      position: sticky;
+      top: calc(var(--fuehrung-hoehe, 62px) + 16px);
+    }
+  }
+
+  /* Niedriges und schmales Fenster: mehr Platz für den Aufbau, größere Schrift im Bild, knappere Karten. */
+  @media (min-width: 700px) and (max-width: 999px) and (max-height: 700px) {
+    body { padding-left: 10px; padding-right: 10px; }
+    .sim { grid-template-columns: minmax(0, 1.7fr) minmax(296px, 1fr); gap: 10px; }
+    .spalte { gap: 8px; }
+    .szene { padding: 6px 4px 4px; }
+    .beschriftung { font-size: 16.5px; }
+    .klein { font-size: 14.5px; }
+    .winkel-zahl { font-size: 16px; }
+    .zaehler { padding: 6px 4px; }
+    .anzeige { padding: 8px 12px; font-size: 13.5px; }
+    .stufe { padding: 8px 12px 10px; gap: 6px; }
+    .stufe .taste { font-size: 13px; padding: 8px 5px; }
+    .stufe .taste.start { font-size: 15px; }
+  }
+
   @media (max-width: 520px) {
     h1 { font-size: 19px; }
     td, th { padding-left: 7px !important; padding-right: 7px !important; }
@@ -589,7 +619,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   </table>
 </section>
 
-<section class="card wissen">
+<section class="card wissen" id="merksaetze">
   <h2>Was ich jetzt weiß</h2>
   <p class="klein-text">Schreibe die Sätze vollständig in dein Heft.</p>
   <ol>
@@ -1054,6 +1084,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
      ===================================================================== */
   var FUEHRUNG = (function () {
     var ROLL_MS = 2200;   // Zeit zum Beobachten, bevor die Seite zur nächsten Taste rollt
+    var ROLL_KURZ_MS = 900;   // niedriges Fenster: Der Aufbau bleibt stehen, nur der Schirm dreht zu Ende
     var an = false, kasten = null, teilEl = null, textEl = null, blinkend = [];
     var zeigerUnten = false, rollZiel = null, rollFaellig = false, rollZeit = null, ersterSchritt = true;
     var parameter = false;
@@ -1077,7 +1108,10 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
       function los() { zeigerUnten = false; rolle(); }
       window.addEventListener('pointerup', los, true);
       window.addEventListener('pointercancel', los, true);
+      window.addEventListener('resize', hoehe);
     }
+
+    function hoehe() { if (an) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
 
     function rolle() {
       if (!rollZiel || !rollFaellig || zeigerUnten) return;
@@ -1088,11 +1122,15 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
       try { ziel.scrollIntoView({ block: 'nearest', behavior: ruhig ? 'auto' : 'smooth' }); } catch (f) { /* ältere Browser */ }
     }
 
+    function aufbauSteht() {
+      return /sticky/.test(getComputedStyle(document.querySelector('.sim > .spalte')).position);
+    }
+
     function plane(ziel) {
       rollZiel = ziel;
       rollFaellig = false;
       clearTimeout(rollZeit);
-      rollZeit = setTimeout(function () { rollFaellig = true; rolle(); }, ersterSchritt ? 400 : ROLL_MS);
+      rollZeit = setTimeout(function () { rollFaellig = true; rolle(); }, ersterSchritt ? 400 : aufbauSteht() ? ROLL_KURZ_MS : ROLL_MS);
       ersterSchritt = false;
     }
 
@@ -1148,7 +1186,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
       var s = schritt();
       if (teilEl.textContent !== s.teil) teilEl.textContent = s.teil;
       if (textEl.textContent !== s.text) textEl.textContent = s.text;
-      document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px');
+      hoehe();
       var neu = s.blink;
       blinkend.forEach(function (t) { if (neu.indexOf(t) < 0) t.classList.remove('blinkt'); });
       neu.forEach(function (t) { if (blinkend.indexOf(t) < 0) t.classList.add('blinkt'); });
@@ -1193,6 +1231,10 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
     if (!w) modellOffen = false;
     $('stufeModell').hidden = !w;
     zeichnen();
+  });
+
+  BRUECKE.vorgabe('merksaetze', function (w) {
+    if (w === true || w === false) $('merksaetze').hidden = !w;
   });
 
   /* ---------- Bedienung ---------- */
