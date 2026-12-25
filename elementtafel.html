@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: elementtafel
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "elementtafel", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "elementtafel", typ: "zustand",
+    daten: { schritt, gelegt, stapel, eingetragen, fehlversuche } }
+      bei Änderung, höchstens 4 je Sekunde. Nur Zahlen.
+      schritt       1 | 2 | 3
+      gelegt        bewegliche Karten, die auf der Tafel liegen (Schritt 1: 0 bis 9,
+                    Schritt 2: 0 bis 3, Schritt 3: 0)
+      stapel        Karten im Stapel
+      eingetragen   Schritt 2: Zeilen der Tabelle (0 bis 2); Schritt 3: ausgefüllte
+                    verlangte Felder am Rand; Schritt 1: 0
+      fehlversuche  Prüfungen mit Fehler im aktuellen Schritt
+  Meilensteine fallen beim Tipp auf „Weiter“, also erst, wenn das Ergebnis des Schritts
+  auf dem Schirm steht und angesehen werden konnte.
+  { bruecke: 1, sim: "elementtafel", typ: "meilenstein", id: "masse_geordnet",
+    daten: { fehlversuche, fehler_masse, fehler_aehnlich } }
+      Schritt 1: Alle neun Karten liegen, beide Regeln sind eingehalten.
+      fehler_masse     Prüfungen, die an Regel 1 gescheitert sind
+      fehler_aehnlich  Prüfungen, die an Regel 2 gescheitert sind
+      fehlversuche     Summe aus beiden
+  { bruecke: 1, sim: "elementtafel", typ: "meilenstein", id: "reihenfolgen_verglichen",
+    daten: { argon_vor_kalium: { masse, aehnlich }, kalium_vor_argon: { masse, aehnlich },
+             zuerst, fehlversuche } }
+      Schritt 2: Beide Reihenfolgen stehen in der Tabelle, die Ordnungszahlen sind eingeblendet.
+      masse, aehnlich  1 = Regel eingehalten, 0 = nicht eingehalten (Regel 1 bzw. Regel 2),
+                       so wie die Prüfung es in die Tabelle geschrieben hat
+      zuerst           1 = zuerst Argon vor Kalium geprüft, 2 = zuerst Kalium vor Argon
+      fehlversuche     Prüfungen anderer Anordnungen
+  { bruecke: 1, sim: "elementtafel", typ: "meilenstein", id: "schalen_verglichen",
+    daten: { spalten: { s1, s7, s8, ... }, zeilen: { z1, z2, z3 }, fehlversuche } }
+      Schritt 3: Alle verlangten Felder am Rand sind ausgefüllt und geprüft.
+      spalten  eingetragene Zahl der Außenelektronen je verlangter Spalte (s1 = Spalte ganz links)
+      zeilen   eingetragene Zahl der besetzten Schalen je Zeile (z1 = oberste Zeile)
+  Die Sim meldet nur, was gelegt, geprüft und eingetragen wurde, keine Deutung.
+  Die Taste „Zurücksetzen“ stellt den Anfang des aktuellen Schritts wieder her (Karten, Stapel,
+  Tabelle, Felder am Rand, Hinweis, Angaben, Zähler der Fehlversuche, laufender Zeitgeber).
+  Danach kann der Meilenstein des Schritts erneut eintreten; er wird dann erneut gemeldet.
+  Die Vorgaben des Spiels (fuehrung, schritt, spalten) bleiben erhalten; die Taste blinkt nie.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false, schritt: 1 | 2 | 3,
+                                         spalten: [ 1, 7, 8 ] } }
+      fuehrung schaltet die Führung ein oder aus.
+      schritt wählt den Schritt und hält die Sim dort fest: „Weiter“ meldet dann nur den
+      Meilenstein, die Sim bleibt stehen. Jeder Schritt beginnt mit fertigem Anfangszustand.
+      Ohne diese Vorgabe führt „Weiter“ zum nächsten Schritt.
+      spalten nennt die Spalten, deren Feld in Schritt 3 verlangt wird, 1 bis 8 von links.
+      Standard mit Führung [ 1, 7, 8 ], ohne Führung alle acht. Die drei Zeilen sind immer verlangt.
+      Alle Schlüssel sind einzeln möglich. Unbekannte Schlüssel und ungültige Werte werden
+      übergangen (auch merksaetze: Die Sim hat keine Karte „Was ich jetzt weiß“).
+
+URL-PARAMETER (auch ohne Spiel)
+  schritt=2 oder schritt=3 beginnt bei diesem Schritt; von Schritt 2 aus geht es mit „Weiter“
+  zu Schritt 3. fuehrung=1 schaltet die Führung ein. Ohne Spiel gibt es in Schritt 3 kein
+  „Weiter“ und ab Schritt 2 die Taste „Zu Schritt 1“.
+
+FUEHRUNG (für den Einsatz im Spiel und im Unterricht)
+  Eingeschaltet durch die Vorgabe fuehrung: true oder durch den URL-Parameter fuehrung=1.
+  Ein Kasten über der Sim nennt den nächsten Schritt in höchstens zwei kurzen Sätzen. Es
+  blinken nur Tasten, nie eine Karte, ein Feld der Tafel oder eine Zahl (bei reduzierter
+  Bewegung leuchtet die Taste). Nach einer Prüfung mit Fehler blinkt nichts, bis wieder etwas
+  geändert wurde. Der Text ergibt sich aus dem Zustand:
+  Schritt 1: Karten legen (nichts blinkt) · Stapel leer: „Prüfen“ blinkt · fertig: „Weiter“ blinkt.
+  Schritt 2: Neon und Argon legen (nichts blinkt) · alle drei liegen: „Prüfen“ blinkt · nach
+             der ersten Zeile der Tabelle: „Argon und Kalium tauschen“ blinkt, danach „Prüfen“ ·
+             nach der zweiten Zeile: „Ordnungszahlen zeigen“ blinkt · fertig: „Weiter“ blinkt.
+  Schritt 3: Zahlen am Rand eintragen (nichts blinkt) · alle verlangten Felder ausgefüllt:
+             „Prüfen“ blinkt · fertig: „Weiter“ blinkt (nur im Spiel).
+  Die Hinweise der Prüfung stehen an der Tafel, nicht im Kasten. Die Zeile mit der Bedienung
+  und die Zeile mit dem Schritt unter der Überschrift sind mit Führung ausgeblendet. Die
+  Führung nennt keinen der Schlüsse und fragt keine Vermutung ab.
+  Niedrige Fenster (ab 700 px Breite, bis 760 px Höhe): Tafel und Tasten links, Regeln und
+  Hinweis rechts, darunter Stapel bzw. Tabelle und die Angaben; die Karten zeigen dann nur
+  Symbol, Atommasse und „bindet 1 H“, Name und Zustand stehen in den Angaben. Die Überschrift
+  steht dort in der ersten Zeile des Kastens. In Schritt 3 stehen die Tasten bei den
+  Zahlentasten.
+
+BEDIENUNG UND PRUEFUNG
+  Karte antippen und dann ein freies Feld antippen, oder die Karte ziehen (Maus, Finger,
+  Stift). Eine Karte auf eine andere bewegliche Karte gezogen tauscht die beiden. Jede Karte
+  darf auf jedes freie Feld und zurück in den Stapel; beim Legen wird nichts bewertet.
+  Im Feld „Angaben“ stehen die zwei zuletzt angetippten Karten nebeneinander.
+  Schritt 1 und 2: „Prüfen“ wendet die zwei Regeln an, die auf dem Schirm stehen, erst Regel 1,
+  dann Regel 2. Regel 1: In Leserichtung (Zeile für Zeile) wird die Atommasse von Karte zu
+  Karte größer. Regel 2 gilt in beide Richtungen: Karten einer Spalte sind einander ähnlich,
+  und ähnliche Karten liegen in derselben Spalte. Ähnlich sind Li, Na, K · Be, Mg, Ca · B, Al ·
+  C, Si · N, P · O, S · F, Cl · Ne, Ar. Gemeldet wird der erste Verstoß in Leserichtung, beim
+  ersten Mal allgemein, ab dem zweiten Fehler derselben Art mit den Karten aus der gelegten
+  Anordnung. Das richtige Feld nennt die Sim nie. Keine Punkte. Das ist Rückmeldung zur
+  Anwendung der Regeln, die auf dem Schirm stehen, keine Vermutung über einen offenen Ausgang.
+  Schritt 1: Es gibt genau eine Anordnung der neun Karten, die beide Regeln erfüllt.
+  Schritt 2: Keine Anordnung erfüllt beide Regeln. Zwei Anordnungen zählen als Beobachtung und
+  kommen in die Tabelle (Neon hinter Fluor, dazu Chlor, Argon, Kalium, Calcium oder Chlor,
+  Kalium, Argon, Calcium); jede andere bekommt die Hinweise aus Schritt 1 und zählt als
+  Fehlversuch. Welche Reihenfolge gilt, sagt die Sim nicht.
+  Schritt 3: Feld am Rand antippen, dann eine Zahl von 1 bis 8. „Prüfen“ vergleicht erst die
+  Spalten, dann die Zeilen mit den Schalenbildern.
+  Atommassen: angezeigt gerundet (Kalium 39 u, Argon 40 u, Calcium 40 u), verglichen mit
+  genauen Werten (39,10 · 39,95 · 40,08). Wären in einem Hinweis zwei gerundete Werte gleich,
+  nennt er die genauen Werte.
+
+FACHLICHE FESTLEGUNGEN
+  Ziel: „Ich kann erklären, wie das Periodensystem geordnet ist (Ordnungszahl, nicht Masse;
+  das Schalenmodell erklärt die Ordnung).“ Die drei Schlüsse zieht man außerhalb der Sim.
+  „Stand 1869“ gilt für die Auswahl der Elemente. Atommassen und Eigenschaften stehen nach
+  heutigem Wissen da (reines Fluor gab es zum Beispiel erst 1886). Die Form der Tafel ist die
+  heutige; Mendelejews erste Tabelle von 1869 war anders aufgebaut und enthielt mehr Elemente.
+  Argon wurde 1894 entdeckt, Neon 1898. Die Ordnungszahl als Kernladung war im Herbst 1913
+  noch eine Vermutung.
+  Wasserstoff und Helium fehlen. Deshalb beginnt die Tafel mit zwei besetzten Schalen, und
+  Zeilen und Spalten tragen keine Nummern.
+  Vereinfachte Besetzung 2/8/8 für die Elemente 1 bis 20; fachlich fasst die 3. Schale bis zu
+  18 Elektronen. Kalium 2/8/8/1, Calcium 2/8/8/2.
+  Zeile 3 endet bei Calcium, weitere Elemente sind weggelassen.
+  Schalenbilder: nur besetzte Schalen, Außenelektronen rot, übrige blau. Zeichenregel: 1. Schale
+  beide Elektronen oben nebeneinander; alle weiteren Schalen haben vier Plätze (oben, rechts,
+  unten, links), erst einzeln im Uhrzeigersinn, dann paarweise. Größen sind nicht maßstäblich.
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Elemente ordnen – Chemie</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --muted: #8a91ad;
+    --blue: #4a9eff;
+    --blue-dim: #1e3a5f;
+    --yellow: #f5c842;
+    --rot: #ff5f52;
+    --ring: #6b7391;
+    --radius: 12px;
+    --kw: 90px;        /* Breite einer Karte im Stapel = Breite eines Felds der Tafel */
+    --zh: 80px;        /* Höhe eines Felds */
+    --mini: 60px;      /* Schalenbild auf der Karte */
+    --gross: 124px;    /* Schalenbild in den Angaben */
+    --rand: 72px;      /* Spalte mit den Feldern „besetzte Schalen“ */
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 10px 14px 28px;
+  }
+
+  button { font: inherit; color: inherit; touch-action: manipulation; }
+  [hidden] { display: none !important; }
+
+  .seite {
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* KOPF */
+  .kopf { text-align: center; }
+  .label-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--blue);
+    background: var(--blue-dim);
+    border: 1px solid var(--blue);
+    padding: 3px 10px;
+    border-radius: 4px;
+    margin-bottom: 4px;
+  }
+  h1 { font-size: 21px; font-weight: 600; line-height: 1.25; }
+  .subtitle { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+  .hint { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-top: 4px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .box-titel {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* AUFBAU: eine Spalte; ab 900 px Breite und in niedrigen Fenstern stehen Regeln und Hinweis
+     rechts neben der Tafel. */
+  .sim { display: flex; flex-direction: column; gap: 8px; }
+  .oben { display: flex; flex-direction: column; gap: 8px; }
+  .links, .rechts { display: contents; }
+  .regeln { order: 1; }
+  .tafelkarte { order: 2; }
+  .zahlen { order: 3; }
+  .tasten { order: 4; }
+  .hinweis { order: 5; }
+
+  @media (min-width: 900px), (min-width: 700px) and (max-height: 760px) {
+    .oben { display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: start; }
+    .links, .rechts { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  }
+
+  /* REGELN */
+  .regeln { padding: 8px 12px 10px; }
+  .regeln ol { padding-left: 18px; margin-top: 4px; font-size: 13.5px; line-height: 1.4; }
+  .regeln li + li { margin-top: 3px; }
+
+  /* TAFEL */
+  .tafelkarte { padding: 8px 8px 8px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .bildzeile {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 2px 12px;
+    font-size: 13px;
+    line-height: 1.35;
+    min-height: 1.35em;
+  }
+  .bildzeile .klein { font-size: 11.5px; color: var(--muted); margin-left: auto; }
+  .legende { display: inline-flex; flex-wrap: wrap; gap: 2px 12px; }
+  .legende span { display: inline-flex; align-items: center; gap: 5px; }
+  .legende i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .legende i.rot { background: var(--rot); }
+  .legende i.blau { background: var(--blue); }
+
+  .tafel {
+    display: grid;
+    grid-template-columns: repeat(var(--spalten, 8), minmax(0, 1fr));
+    grid-auto-rows: minmax(var(--zh), auto);
+    gap: 4px;
+  }
+  .tafel.schalen {
+    grid-template-columns: var(--rand) repeat(8, minmax(0, 1fr));
+    grid-auto-rows: auto;
+  }
+
+  .zelle {
+    min-width: 0;
+    min-height: 44px;
+    border-radius: 9px;
+    border: 1.5px dashed #3a4060;
+    display: flex;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .zelle.belegt { border: 0; }
+  .zelle.frei { cursor: pointer; }
+  .zelle.frei:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; }
+  .zelle.ziel { border-color: var(--blue); border-style: solid; background: rgba(74,158,255,0.14); }
+  .auswahl-aktiv .zelle.frei { border-color: rgba(74,158,255,0.55); }
+  .zelle > .karte { flex: 1; }
+  .tafel.schalen .zelle { border: 0; min-height: 0; }
+
+  /* KARTEN */
+  .karte {
+    position: relative;
+    min-width: 0;
+    min-height: 44px;
+    padding: 3px 6px;
+    border-radius: 9px;
+    border: 1.5px solid #2a2f40;
+    background: #151821;
+    font-size: 12px;
+    line-height: 1.2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    cursor: pointer;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+  .karte.beweglich {
+    touch-action: none;
+    cursor: grab;
+    border-color: #3d4a6b;
+    background: var(--surface2);
+    box-shadow: 0 2px 0 rgba(0,0,0,0.45), 0 3px 8px rgba(0,0,0,0.25);
+  }
+  .karte.angezeigt { border-color: #7d88ad; }
+  .karte.gewaehlt { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(74,158,255,0.55); }
+  .karte.wird-gezogen { opacity: 0.3; }
+  .karte.geist {
+    position: fixed; z-index: 1000; pointer-events: none;
+    opacity: 0.94; transform: scale(1.06) rotate(-2deg);
+    box-shadow: 0 10px 24px rgba(0,0,0,0.55);
+  }
+  .karte:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; }
+
+  .k-kopf { display: flex; align-items: baseline; gap: 4px; }
+  .k-oz { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--yellow); }
+  .k-symbol { font-size: 20px; font-weight: 700; line-height: 1.15; }
+  .k-masse { margin-left: auto; font-size: 13px; font-weight: 600; color: #cfe4ff; white-space: nowrap; }
+  .k-name, .k-zustand, .k-h { color: #c4c9db; white-space: nowrap; }
+  .k-name { font-weight: 600; color: var(--text); }
+
+  /* Karte mit Schalenbild (Schritt 3) */
+  .karte.mit-bild { align-items: center; justify-content: flex-start; padding: 3px 2px; gap: 1px; }
+  .karte.mit-bild .k-kopf { gap: 3px; }
+  .karte.mit-bild .k-oz { font-size: 11px; font-weight: 500; color: var(--muted); }
+  .karte.mit-bild .k-symbol { font-size: 13px; }
+  .bild { display: block; width: 100%; max-width: var(--mini); aspect-ratio: 1 / 1; }
+  .bild svg, .gross-bild svg { display: block; width: 100%; height: 100%; }
+  svg .ring { fill: none; stroke: var(--ring); stroke-width: 1.2; }
+  svg .kern { fill: #59607a; }
+  svg .elektron { fill: var(--blue); }
+  svg .elektron.aussen { fill: var(--rot); }
+
+  /* FELDER AM RAND (Schritt 3) */
+  .eck {
+    display: flex; align-items: center; justify-content: flex-end;
+    font-size: 11px; line-height: 1.15; color: var(--muted); text-align: right;
+    padding-right: 2px;
+  }
+  .randfeld {
+    min-width: 0;
+    min-height: 46px;
+    border-radius: 8px;
+    border: 1.5px dashed #56608a;
+    background: var(--surface2);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer;
+    line-height: 1.1;
+  }
+  .randfeld .beschriftung { font-size: 11px; color: var(--muted); text-align: center; }
+  .randfeld .wert { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; min-height: 1.1em; }
+  .randfeld.voll { border-style: solid; border-color: var(--border); }
+  .randfeld.aktiv { border-style: solid; border-color: var(--blue); background: rgba(74,158,255,0.16); }
+  .randfeld:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; }
+  .randfeld:disabled { cursor: default; color: var(--text); }
+
+  /* ZAHLENTASTEN (Schritt 3) */
+  .zahlen { padding: 8px 10px 10px; }
+  .zahlen-tasten { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; margin-top: 5px; }
+  @media (min-width: 900px), (min-width: 700px) and (max-height: 760px) {
+    .zahlen-tasten { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .zahl {
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .zahl:active:not(:disabled) { background: var(--blue-dim); }
+  .zahl:disabled { opacity: 0.4; cursor: default; }
+  .zahl:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; }
+
+  /* HINWEIS DER PRÜFUNG */
+  .hinweis {
+    font-size: 13.5px;
+    line-height: 1.4;
+    min-height: 2.8em;
+    padding: 0 4px;
+    color: var(--yellow);
+    text-wrap: balance;
+  }
+  .hinweis.neutral { color: var(--text); }
+  .hinweis.gut { color: #c5f7c2; }
+
+  /* TASTEN */
+  .tasten { display: flex; flex-wrap: wrap; gap: 6px; }
+  .taste {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.2s, background 0.2s, transform 0.1s;
+  }
+  .taste:active:not(:disabled) { transform: scale(0.97); }
+  .taste:disabled { opacity: 0.42; cursor: default; }
+  .taste:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; }
+  .taste.primaer { border-color: var(--blue); background: rgba(74,158,255,0.14); font-weight: 600; }
+  .taste.primaer:disabled { border-color: var(--border); background: var(--surface2); }
+
+  /* STAPEL und TABELLE */
+  .mitte { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start; }
+  .stapel-wrap { padding: 6px 8px 8px; min-width: 0; }
+  #stapel {
+    margin-top: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-height: calc(var(--zh) + 6px);
+    border-radius: 9px;
+    padding: 2px;
+    border: 1.5px solid transparent;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  #stapel.ziel { border-color: var(--blue); background: rgba(74,158,255,0.10); }
+  #stapel:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; }
+  #stapel .karte { width: var(--kw); min-height: var(--zh); flex: 0 0 auto; }
+  @media (min-width: 700px) {
+    .mitte.mit-tabelle { grid-template-columns: auto minmax(0, 1fr); }
+    .mitte.mit-tabelle .stapel-wrap { width: calc(3 * var(--kw) + 30px); }
+  }
+
+  .table-wrap { min-width: 0; overflow: hidden; }
+  .table-header {
+    padding: 7px 12px 6px;
+    font-size: 11px; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+  }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th:nth-child(1) { width: 23%; }
+  th:nth-child(2) { width: 32%; }
+  th.oz-spalte { width: 15%; }
+  thead th {
+    padding: 5px 8px; text-align: left; font-size: 11.5px; font-weight: 600;
+    color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface2);
+  }
+  tbody tr.current-row { background: rgba(245,200,66,0.07); }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td { padding: 5px 8px; font-size: 13px; line-height: 1.35; vertical-align: top; }
+  td.noch-nichts { color: var(--muted); }
+  td.oz-spalte { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; color: var(--yellow); }
+  table:not(.mit-oz) .oz-spalte { display: none; }
+  .row-indicator {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--yellow);
+    margin-right: 6px; vertical-align: middle; opacity: 0;
+  }
+  tbody tr.current-row .row-indicator { opacity: 1; }
+
+  /* ANGABEN: die zwei zuletzt angetippten Karten nebeneinander */
+  .angaben { padding: 7px 12px 9px; }
+  .angaben-paar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 14px; margin-top: 3px; }
+  .angabe { min-width: 0; }
+  .angabe + .angabe { border-left: 1px solid var(--border); padding-left: 14px; }
+  .angabe h2 { font-size: 14.5px; font-weight: 700; line-height: 1.3; }
+  .angabe h2 .oz { font-weight: 600; color: var(--yellow); }
+  .angabe p { font-size: 12.5px; line-height: 1.4; }
+  .angabe p b { font-weight: 500; color: var(--muted); }
+  .angabe.leer { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+  .angabe.mit-bild { display: flex; gap: 10px; align-items: flex-start; }
+  .gross-bild { flex: 0 0 auto; width: var(--gross); aspect-ratio: 1 / 1; }
+  .angabe-text { min-width: 0; }
+
+  /* FÜHRUNG (nur mit fuehrung=1 oder der Vorgabe aus dem Spiel) */
+  .fuehrung-kasten {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 9px 14px;
+    background: #2b2817;
+    border: 1.5px solid var(--yellow);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  .fuehrung-teil { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
+  .fuehrung-text { font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--text); }
+
+  .taste.blinkt {
+    border-color: var(--yellow) !important;
+    animation: fuehrung-blink 1.1s ease-in-out infinite;
+  }
+  @keyframes fuehrung-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6); }
+  }
+
+  /* Mit Führung: Der Kasten ersetzt die Zeile mit dem Schritt und die Bedienzeile. */
+  .fuehrung-an .hint, .fuehrung-an .subtitle { display: none; }
+  .fuehrung-an [data-roll], .fuehrung-an .tasten { scroll-margin: calc(var(--fuehrung-hoehe, 70px) + 20px) 0 16px; }
+
+  /* Kurze Karten: in niedrigen und in schmalen Fenstern stehen Name und Zustand nur in den Angaben. */
+  @media (max-width: 699px), (min-width: 700px) and (max-height: 760px) {
+    :root { --zh: 50px; }
+    .karte { padding: 2px 4px; font-size: 11px; border-radius: 7px; }
+    .k-kopf { flex-wrap: wrap; gap: 0 3px; }
+    .k-symbol { font-size: 15px; }
+    .k-masse { margin-left: 0; flex-basis: 100%; font-size: 11.5px; line-height: 1.2; }
+    .k-name, .k-zustand { display: none; }
+  }
+
+  /* Niedriges Fenster (Einblendung im Spiel) */
+  @media (min-width: 700px) and (max-height: 760px) {
+    :root { --mini: 60px; --gross: 112px; --rand: 58px; }
+    body { padding: 6px 8px 4px; }
+    .seite, .sim, .oben, .mitte { gap: 6px; }
+    .links, .rechts { gap: 6px; }
+    .oben { grid-template-columns: minmax(0, 1fr) 250px; }
+    .label-tag { display: none; }
+    .kopf { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 10px; }
+    h1 { font-size: 16px; }
+    .subtitle { font-size: 12.5px; margin-top: 0; }
+    .hint { flex-basis: 100%; margin-top: 0; font-size: 12px; line-height: 1.35; }
+    .regeln { padding: 6px 10px 8px; }
+    .regeln ol { font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
+    .tafelkarte { padding: 6px; gap: 4px; }
+    .bildzeile { font-size: 12.5px; }
+    .hinweis { font-size: 13px; line-height: 1.35; }
+    .tasten { flex-wrap: nowrap; }
+    .rechts .tasten { flex-wrap: wrap; }
+    .taste { min-width: 0; padding: 4px 5px; font-size: 12.5px; line-height: 1.15; }
+    .stapel-wrap { padding: 5px 6px 6px; }
+    #stapel { margin-top: 2px; }
+    .zahlen { padding: 6px 8px 8px; }
+    .table-header { display: none; }
+    thead th { padding: 3px 8px; }
+    td { padding: 4px 8px; font-size: 12.5px; line-height: 1.3; }
+    .angaben { padding: 5px 10px 7px; }
+    .angabe h2 { font-size: 13.5px; }
+    .angabe p, .angabe.leer { font-size: 12px; line-height: 1.32; }
+    .fuehrung-kasten { padding: 6px 12px; top: 6px; }
+    .fuehrung-text { font-size: 15px; }
+    .karte.mit-bild { padding: 2px 1px; }
+    /* Mit Führung steht die Überschrift in der ersten Zeile des Kastens. */
+    .fuehrung-an .kopf { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .fuehrung-an .fuehrung-teil::before { content: "Elemente ordnen · "; }
+  }
+
+  /* Schmale Bildschirme */
+  @media (max-width: 699px) {
+    :root { --mini: 100%; --rand: 50px; --gross: 112px; }
+    body { padding: 8px 6px 28px; }
+    h1 { font-size: 19px; }
+    .tafelkarte { padding: 6px 4px; }
+    .tafel { gap: 3px; }
+    .regeln ol { font-size: 13px; }
+    .angaben { padding: 7px 8px 9px; }
+    .angaben-paar { gap: 4px 8px; }
+    .angabe + .angabe { padding-left: 8px; }
+    .angabe.mit-bild { flex-direction: column; gap: 4px; }
+    .randfeld .wert { font-size: 17px; }
+    /* Tabelle als Blöcke: kein waagrechtes Rollen */
+    thead { display: none; }
+    tbody tr { display: block; padding: 4px 0; }
+    td { display: block; padding: 2px 10px; }
+    td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+    table:not(.mit-oz) td.oz-spalte { display: none; }
+  }
+  @media (max-width: 520px) {
+    :root { --zh: 44px; }
+    .karte { padding: 2px 2px; }
+    .k-symbol { font-size: 14px; }
+    .k-masse { font-size: 11px; }
+    .k-h { display: none; }
+    .karte.mit-bild .k-kopf { gap: 2px; }
+    .karte.mit-bild .k-symbol { font-size: 12px; }
+    .randfeld .beschriftung { font-size: 11px; letter-spacing: -0.02em; }
+    .taste { padding: 6px 8px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+    .taste.blinkt { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7); }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="kopf">
+  <div class="label-tag">Chemie · Elemente</div>
+  <h1>Elemente ordnen</h1>
+  <p class="subtitle" id="untertitel"></p>
+  <p class="hint" id="bedienzeile"></p>
+</header>
+
+<main class="sim">
+  <div class="oben">
+    <div class="links">
+      <section class="card tafelkarte" id="tafelKarte" data-roll>
+        <div class="bildzeile"><span id="bildText"></span><span class="klein" id="bildKlein"></span></div>
+        <div class="tafel" id="tafel"></div>
+      </section>
+      <div class="tasten" id="tasten">
+        <button type="button" class="taste primaer" id="tastePruefen">Prüfen</button>
+        <button type="button" class="taste" id="tasteTauschen" hidden>Argon und Kalium tauschen</button>
+        <button type="button" class="taste" id="tasteOz" hidden>Ordnungszahlen zeigen</button>
+        <button type="button" class="taste" id="tasteWeiter">Weiter</button>
+        <button type="button" class="taste" id="tasteZurueck">Zurücksetzen</button>
+        <button type="button" class="taste" id="tasteAnfang" hidden>Zu Schritt 1</button>
+      </div>
+    </div>
+    <div class="rechts">
+      <section class="card regeln" id="regeln">
+        <div class="box-titel">Mendelejews Regeln</div>
+        <ol>
+          <li>Lies die Tafel wie einen Text: Von Karte zu Karte wird die Atommasse größer.</li>
+          <li>Karten mit ähnlichen Eigenschaften liegen untereinander.</li>
+        </ol>
+      </section>
+      <section class="card zahlen" id="zahlenKarte" hidden>
+        <div class="box-titel">Zahl für das gewählte Feld</div>
+        <div class="zahlen-tasten" id="zahlenTasten"></div>
+      </section>
+      <p class="hinweis" id="hinweis" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div class="mitte" id="mitte">
+    <section class="card stapel-wrap" id="stapelKarte">
+      <div class="box-titel">Kartenstapel</div>
+      <div id="stapel"></div>
+    </section>
+    <section class="card table-wrap" id="tabelleKarte" data-roll hidden>
+      <div class="table-header">Tabelle – geprüfte Reihenfolgen</div>
+      <table id="tabelle">
+        <thead>
+          <tr><th>Reihenfolge</th><th>Regel 1: Atommasse</th><th>Regel 2: Eigenschaften</th><th class="oz-spalte">Ordnungszahlen</th></tr>
+        </thead>
+        <tbody id="tabelleZeilen"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="card angaben" id="angabenKarte" aria-live="polite">
+    <div class="box-titel">Angaben</div>
+    <div class="angaben-paar" id="angabenPaar"></div>
+  </section>
+</main>
+
+</div>
+
+<script>
+  /* ---------- Daten ---------- */
+  // Symbol, Name, Ordnungszahl, Atommasse (Anzeige, gerundet), Atommasse (genau, für den Vergleich),
+  // Zustand bei 20 °C, gebundene Wasserstoff-Atome, Aussehen, Verhalten
+  const ROH = [
+    ['Li', 'Lithium', 3, '7', 6.94, 'fest', 1, 'weiches, silbrig glänzendes Metall, leichter als Wasser', 'reagiert heftig mit Wasser'],
+    ['Be', 'Beryllium', 4, '9', 9.01, 'fest', 2, 'hartes, grau glänzendes Leichtmetall', 'reagiert nicht mit Wasser'],
+    ['B', 'Bor', 5, '11', 10.81, 'fest', 3, 'schwarzbraunes Pulver oder sehr harte schwarze Kristalle', 'leitet den Strom schlecht'],
+    ['C', 'Kohlenstoff', 6, '12', 12.01, 'fest', 4, 'schwarzer, weicher Feststoff oder farblose, sehr harte Kristalle', 'verbrennt zu einem farblosen Gas'],
+    ['N', 'Stickstoff', 7, '14', 14.01, 'gasförmig', 3, 'farbloses Gas ohne Geruch', 'reagiert kaum; die Wasserstoffverbindung ist ein Gas mit stechendem Geruch'],
+    ['O', 'Sauerstoff', 8, '16', 16.00, 'gasförmig', 2, 'farbloses Gas ohne Geruch', 'ein glimmender Holzspan flammt darin auf; die Wasserstoffverbindung ist eine farblose Flüssigkeit'],
+    ['F', 'Fluor', 9, '19', 19.00, 'gasförmig', 1, 'blassgelbes Gas mit stechendem Geruch, sehr giftig', 'reagiert mit fast allem; die Wasserstoffverbindung löst sich in Wasser zu einer Säure'],
+    ['Ne', 'Neon', 10, '20', 20.18, 'gasförmig', 0, 'farbloses Gas ohne Geruch', 'reagiert praktisch nicht'],
+    ['Na', 'Natrium', 11, '23', 22.99, 'fest', 1, 'weiches, silbrig glänzendes Metall, lässt sich mit dem Messer schneiden', 'reagiert heftig mit Wasser'],
+    ['Mg', 'Magnesium', 12, '24', 24.31, 'fest', 2, 'silbrig glänzendes Leichtmetall, verbrennt mit grellem weißem Licht', 'reagiert mit heißem Wasser langsam'],
+    ['Al', 'Aluminium', 13, '27', 26.98, 'fest', 3, 'silbrig glänzendes Leichtmetall, leitet den Strom gut', 'reagiert nicht mit Wasser'],
+    ['Si', 'Silicium', 14, '28', 28.09, 'fest', 4, 'grau glänzende, harte und spröde Kristalle', 'leitet den Strom schlecht'],
+    ['P', 'Phosphor', 15, '31', 30.97, 'fest', 3, 'weißer oder roter Feststoff', 'die weiße Form entzündet sich an der Luft von selbst; die Wasserstoffverbindung ist ein giftiges Gas mit üblem Geruch'],
+    ['S', 'Schwefel', 16, '32', 32.06, 'fest', 2, 'gelber, spröder Feststoff', 'die Wasserstoffverbindung ist ein giftiges Gas und riecht nach faulen Eiern'],
+    ['Cl', 'Chlor', 17, '35,5', 35.45, 'gasförmig', 1, 'gelbgrünes Gas mit stechendem Geruch, giftig', 'die Wasserstoffverbindung löst sich in Wasser zu einer Säure'],
+    ['Ar', 'Argon', 18, '40', 39.95, 'gasförmig', 0, 'farbloses Gas ohne Geruch', 'reagiert praktisch nicht'],
+    ['K', 'Kalium', 19, '39', 39.10, 'fest', 1, 'weiches, silbrig glänzendes Metall, lässt sich mit dem Messer schneiden', 'reagiert sehr heftig mit Wasser'],
+    ['Ca', 'Calcium', 20, '40', 40.08, 'fest', 2, 'silbrig glänzendes Metall', 'reagiert mit kaltem Wasser, es steigen Gasblasen auf']
+  ];
+  // zeile/spalte: Platz in der Tafel nach der Ordnungszahl. Gleiche Spalte = „ähnlich“ (Regel 2).
+  const E = {};
+  ROH.forEach(function (r) {
+    const z = r[2];
+    E[r[0]] = { s: r[0], name: r[1], z: z, m: r[3], genau: r[4], zu: r[5], h: r[6], a: r[7], v: r[8],
+                zeile: z <= 10 ? 1 : z <= 18 ? 2 : 3, spalte: z <= 10 ? z - 2 : z <= 18 ? z - 10 : z - 18 };
+  });
+  const ALLE = ROH.map(r => r[0]);                       // nach der Ordnungszahl
+  const SPALTE_MIT = ['Lithium', 'Beryllium', 'Bor', 'Kohlenstoff', 'Stickstoff', 'Sauerstoff', 'Fluor', 'Neon'];
+  const ZEILE_MIT = ['Lithium', 'Natrium', 'Kalium'];
+  const TITEL = { 1: 'Stand 1869', 2: 'Stand 1913', 3: 'Schalenbilder' };
+
+  // Karten, die im Schritt fest liegen, und bewegliche Karten (Reihenfolge = Reihenfolge im Stapel)
+  const OBEN = { Li: '1,1', Be: '1,2', B: '1,3', C: '1,4', N: '1,5', O: '1,6', F: '1,7' };
+  const FEST = {
+    1: OBEN,
+    2: Object.assign({}, OBEN, { Na: '2,1', Mg: '2,2', Al: '2,3', Si: '2,4', P: '2,5', S: '2,6', Cl: '2,7', Ca: '3,2' })
+  };
+  const BEWEGLICH = { 1: ['S', 'Ca', 'Al', 'Na', 'Cl', 'P', 'Mg', 'K', 'Si'], 2: ['Ne', 'Ar', 'K'], 3: [] };
+  const START = { 1: {}, 2: { K: '3,1' }, 3: {} };
+
+  const KLEIN = { radien: [13, 24, 35, 46], e: 3.6, d: 4.2 };   // Maße der Schalenbilder
+  const OBERGRENZE = [2, 8, 8, 8];
+  const SPALTE_WEG_MS = 1600;      // so lange bleibt die leere Spalte nach Schritt 1 noch stehen
+  const ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- Zustand ---------- */
+  const zustand = {
+    schritt: 1,
+    pos: {},                 // Symbol → "zeile,spalte" oder null (Stapel)
+    spalten: 8,              // Schritt 1 nach dem Erfolg: 7
+    auswahl: null,           // angetippte bewegliche Karte
+    angaben: [null, null],   // die zwei zuletzt angetippten Karten
+    juengster: 0,
+    fehl: { masse: 0, spalte: 0, fremd: 0, randSpalte: 0, randZeile: 0 },   // Fehler je Art
+    fehlversuche: 0,
+    hinweis: '', hinweisArt: '',
+    nachFehler: false,       // letzte Prüfung hatte einen Fehler, seither nichts geändert
+    fertig: false,           // Ergebnis des Schritts steht, „Weiter“ ist frei
+    weiter: false,           // „Weiter“ wurde getippt (Sim bleibt beim Schritt stehen)
+    zeilen: [],              // Schritt 2: Zeilen der Tabelle
+    oz: false,               // Schritt 2: Ordnungszahlen eingeblendet
+    felder: {},              // Schritt 3: "s1".."s8", "z1".."z3" → Zahl
+    aktiv: null              // Schritt 3: gewähltes Feld
+  };
+  let festerSchritt = false;       // Vorgabe schritt: „Weiter“ meldet nur
+  let vorgabeSpalten = null;       // Vorgabe spalten
+  let spaltenZeit = null;
+
+  const $ = id => document.getElementById(id);
+
+  /* ---------- Regeln (reine Funktionen über einer Anordnung) ---------- */
+
+  // Anordnung: Liste { s, r, c } aller liegenden Karten in Leserichtung (Zeile für Zeile).
+  function anordnung(pos) {
+    return Object.keys(pos).filter(s => pos[s]).map(function (s) {
+      const t = pos[s].split(',');
+      return { s: s, r: Number(t[0]), c: Number(t[1]) };
+    }).sort((a, b) => a.r - b.r || a.c - b.c);
+  }
+
+  // Regel 1: erster Verstoß in Leserichtung, verglichen mit genauen Atommassen.
+  // „zuerst“: Liegt diese Karte hinter einer schwereren, geht es zuerst um sie.
+  function verstossMasse(liste, zuerst) {
+    let erster = null;
+    for (let i = 1; i < liste.length; i++) {
+      if (E[liste[i].s].genau > E[liste[i - 1].s].genau) continue;
+      const v = { vor: liste[i - 1].s, nach: liste[i].s };
+      if (v.nach === zuerst) return v;
+      if (!erster) erster = v;
+    }
+    return erster;
+  }
+
+  // Regel 2 in beide Richtungen: erster Verstoß in Leserichtung.
+  // art "spalte": karte liegt in einer Spalte mit einer unähnlichen Karte (mit).
+  // art "fremd":  karte ist einer Karte in einer anderen Spalte ähnlich (mit).
+  function verstossAehnlich(liste) {
+    for (let i = 0; i < liste.length; i++) {
+      const x = liste[i];
+      for (let j = 0; j < i; j++) {
+        const y = liste[j];
+        if (y.c === x.c && E[y.s].spalte !== E[x.s].spalte) return { art: 'spalte', karte: x.s, mit: y.s };
+      }
+      for (let j = 0; j < i; j++) {
+        const y = liste[j];
+        if (y.c !== x.c && E[y.s].spalte === E[x.s].spalte) return { art: 'fremd', karte: x.s, mit: y.s };
+      }
+    }
+    return null;
+  }
+
+  // Schritt 2: Welche der zwei Reihenfolgen liegt? "ak" = Chlor, Argon, Kalium, Calcium ·
+  // "ka" = Chlor, Kalium, Argon, Calcium · jeweils mit Neon hinter Fluor. Sonst null.
+  function beobachtung(liste) {
+    const folge = ' ' + liste.map(k => k.s).join(' ') + ' ';
+    if (folge.indexOf(' F Ne Na ') < 0) return null;
+    if (folge.indexOf(' Cl Ar K Ca ') >= 0) return 'ak';
+    if (folge.indexOf(' Cl K Ar Ca ') >= 0) return 'ka';
+    return null;
+  }
+
+  // Verteilung der Elektronen: von innen nach außen, 2/8/8, Rest auf die 4. Schale.
+  function besetzung(z) {
+    const b = [0, 0, 0, 0];
+    let rest = z;
+    for (let i = 0; i < 4; i++) { b[i] = Math.min(OBERGRENZE[i], rest); rest -= b[i]; }
+    return b;
+  }
+  function aeussere(b) {
+    for (let i = 3; i >= 0; i--) if (b[i] > 0) return i;
+    return -1;
+  }
+
+  // Plätze der Elektronen einer Schale nach der Zeichenregel.
+  function plaetze(schale, anzahl, g) {
+    const r = g.radien[schale], d = g.d, aus = [];
+    if (schale === 0) {
+      if (anzahl === 1) aus.push([0, -r]);
+      if (anzahl >= 2) aus.push([-d, -r], [d, -r]);
+      return aus;
+    }
+    const ORT = [[0, -1], [1, 0], [0, 1], [-1, 0]];   // oben, rechts, unten, links
+    for (let j = 0; j < anzahl; j++) {
+      const p = j % 4, o = ORT[p];
+      const seite = anzahl > p + 4 ? (j < 4 ? -1 : 1) : 0;   // zwei an diesem Platz: nebeneinander
+      aus.push([o[0] * r + (o[0] === 0 ? seite * d : 0), o[1] * r + (o[1] === 0 ? seite * d : 0)]);
+    }
+    return aus;
+  }
+
+  // Schalenbild: nur besetzte Schalen, Außenelektronen rot, übrige blau.
+  function schalenbild(z) {
+    const b = besetzung(z), g = KLEIN;
+    const schalen = aeussere(b) + 1;
+    const halb = g.radien[b[3] > 0 ? 3 : 2] + g.e + 2;
+    let s = '<svg viewBox="' + (-halb) + ' ' + (-halb) + ' ' + (2 * halb) + ' ' + (2 * halb) + '" aria-hidden="true" focusable="false">';
+    for (let i = 0; i < schalen; i++) s += '<circle class="ring" r="' + g.radien[i] + '"/>';
+    s += '<circle class="kern" r="5"/>';
+    b.forEach(function (n, i) {
+      plaetze(i, n, g).forEach(function (p) {
+        s += '<circle class="elektron' + (i === schalen - 1 ? ' aussen' : '') + '" cx="' + p[0] + '" cy="' + p[1] + '" r="' + g.e + '"/>';
+      });
+    });
+    return s + '</svg>';
+  }
+
+  /* ---------- Hilfen zum Zustand ---------- */
+
+  function istBeweglich(s) { return BEWEGLICH[zustand.schritt].indexOf(s) >= 0; }
+  function imStapel() { return BEWEGLICH[zustand.schritt].filter(s => zustand.pos[s] === null); }
+  function gelegt() { return BEWEGLICH[zustand.schritt].length - imStapel().length; }
+  function karteAm(feld) {
+    const pos = zustand.pos;
+    for (const s in pos) if (pos[s] === feld) return s;
+    return null;
+  }
+  // Karten lassen sich nicht mehr bewegen: Schritt 1 nach dem Erfolg, Schritt 2 mit voller Tabelle.
+  function legenGesperrt() {
+    return zustand.schritt === 3 || (zustand.schritt === 1 ? zustand.fertig : zustand.zeilen.length === 2);
+  }
+  function verlangteSpalten() {
+    return vorgabeSpalten || (FUEHRUNG.an() ? [1, 7, 8] : [1, 2, 3, 4, 5, 6, 7, 8]);
+  }
+  function verlangteFelder() { return verlangteSpalten().map(c => 's' + c).concat(['z1', 'z2', 'z3']); }
+  function ausgefuellt() { return verlangteFelder().filter(f => zustand.felder[f]).length; }
+  function amAnfang() {
+    const z = zustand, n = z.schritt;
+    return BEWEGLICH[n].every(s => z.pos[s] === (START[n][s] || null))
+      && !z.hinweis && z.angaben[0] === null && z.auswahl === null && !z.fehlversuche
+      && !z.zeilen.length && !Object.keys(z.felder).length && z.aktiv === null && !z.weiter;
+  }
+
+  function masseText(s, genau) { return (genau ? E[s].genau.toFixed(2).replace('.', ',') : E[s].m) + ' u'; }
+  function wasserstoff(h) {
+    return h === 0 ? 'bindet kein Wasserstoff-Atom' : 'bindet ' + h + ' Wasserstoff-Atom' + (h === 1 ? '' : 'e');
+  }
+  function aufzaehlung(namen) {
+    return namen.length < 2 ? namen.join('') : namen.slice(0, -1).join(', ') + ' und ' + namen[namen.length - 1];
+  }
+  function sage(text, art) { zustand.hinweis = text; zustand.hinweisArt = art || ''; }
+
+  /* ---------- Schritte ---------- */
+
+  function starteSchritt(n) {
+    clearTimeout(spaltenZeit);
+    zugAbbrechen();
+    const z = zustand;
+    z.schritt = n; z.pos = {}; z.spalten = 8; z.auswahl = null;
+    z.angaben = [null, null]; z.juengster = 0;
+    z.fehl = { masse: 0, spalte: 0, fremd: 0, randSpalte: 0, randZeile: 0 };
+    z.fehlversuche = 0; z.hinweis = ''; z.hinweisArt = ''; z.nachFehler = false;
+    z.fertig = false; z.weiter = false; z.zeilen = []; z.oz = false; z.felder = {}; z.aktiv = null;
+    if (n === 3) ALLE.forEach(function (s) { z.pos[s] = E[s].zeile + ',' + E[s].spalte; });
+    else {
+      Object.assign(z.pos, FEST[n]);
+      BEWEGLICH[n].forEach(function (s) { z.pos[s] = START[n][s] || null; });
+    }
+    zeichnen();
+  }
+
+  /* ---------- Karten legen ---------- */
+
+  function zeigeKarte(s) {
+    const z = zustand, i = z.angaben.indexOf(s);
+    if (i >= 0) { z.juengster = i; return; }
+    const platz = z.angaben[0] === null ? 0 : z.angaben[1] === null ? 1 : 1 - z.juengster;
+    z.angaben[platz] = s;
+    z.juengster = platz;
+  }
+
+  // Jede Änderung macht die letzte Prüfung ungültig; bewertet wird beim Legen nichts.
+  function nachZug() {
+    zustand.auswahl = null;
+    zustand.nachFehler = false;
+    sage('');
+    zeichnen();
+  }
+
+  // Karte auf ein Feld legen; liegt dort eine bewegliche Karte, tauschen die beiden.
+  function setzen(s, feld) {
+    if (legenGesperrt() || !istBeweglich(s)) return;
+    const pos = zustand.pos, herkunft = pos[s];
+    if (herkunft === feld) { zustand.auswahl = null; zeichnen(); return; }
+    const dort = karteAm(feld);
+    if (dort && !istBeweglich(dort)) return;
+    if (dort) pos[dort] = herkunft;
+    pos[s] = feld;
+    zeigeKarte(s);
+    nachZug();
+  }
+
+  function zurueckInStapel(s) {
+    if (legenGesperrt() || !istBeweglich(s) || zustand.pos[s] === null) return;
+    zustand.pos[s] = null;
+    zeigeKarte(s);
+    nachZug();
+  }
+
+  function karteAntippen(s) {
+    zeigeKarte(s);
+    if (!istBeweglich(s) || legenGesperrt()) zustand.auswahl = null;
+    else zustand.auswahl = zustand.auswahl === s ? null : s;     // Antippen tauscht nie
+    zeichnen();
+  }
+
+  function tauschen() {
+    const z = zustand;
+    if (z.schritt !== 2 || z.zeilen.length !== 1) return;
+    zugAbbrechen();
+    const a = z.pos.Ar;
+    z.pos.Ar = z.pos.K;
+    z.pos.K = a;
+    nachZug();
+  }
+
+  /* ---------- Prüfen ---------- */
+
+  function nachFolgt(v) {
+    const genau = E[v.vor].m === E[v.nach].m;
+    return 'Nach ' + E[v.vor].name + ' (' + masseText(v.vor, genau) + ') folgt ' + E[v.nach].name + ' (' + masseText(v.nach, genau) + ').';
+  }
+
+  // Hinweis zu einem Verstoß: beim ersten Mal allgemein, ab dem zweiten Mal mit den Karten.
+  // Rückgabe: true, wenn es einen Verstoß gab.
+  function hinweisZuRegeln(liste, zuerst) {
+    const f = zustand.fehl;
+    const vm = verstossMasse(liste, zuerst);
+    if (vm) {
+      f.masse++;
+      sage(f.masse === 1 ? 'Die Atommasse wird nicht überall größer. Lies die Tafel Zeile für Zeile.' : nachFolgt(vm));
+      return true;
+    }
+    const va = verstossAehnlich(liste);
+    if (!va) return false;
+    if (va.art === 'spalte') {
+      f.spalte++;
+      sage(f.spalte === 1
+        ? 'In einer Spalte liegen Karten, die sich nicht ähnlich sind. Vergleiche ihre Eigenschaften.'
+        : E[va.karte].name + ' liegt in einer Spalte mit ' + E[va.mit].name + '. Vergleiche die beiden Karten.');
+    } else {
+      f.fremd++;
+      sage(f.fremd === 1
+        ? 'Eine Karte passt zu einer Karte in einer anderen Spalte.'
+        : E[va.karte].name + ' passt zu einer Karte in einer anderen Spalte. Vergleiche die Eigenschaften.');
+    }
+    return true;
+  }
+
+  function fehlversuch() { zustand.fehlversuche++; zustand.nachFehler = true; }
+
+  function pruefen1() {
+    const z = zustand;
+    if (z.fertig || !gelegt()) return;
+    const liste = anordnung(z.pos), rest = imStapel().length;
+    if (hinweisZuRegeln(liste, null)) { fehlversuch(); return; }
+    if (rest) {
+      sage('Bis hierher passen beide Regeln. '
+        + (rest === 1 ? 'Im Stapel liegt noch 1 Karte.' : 'Im Stapel liegen noch ' + rest + ' Karten.'), 'neutral');
+      return;
+    }
+    z.fertig = true;
+    sage('Beide Regeln sind eingehalten. Die letzte Spalte ist leer geblieben.', 'gut');
+    // Die leere Spalte bleibt noch kurz stehen, dann hat die Tafel sieben Spalten.
+    clearTimeout(spaltenZeit);
+    spaltenZeit = setTimeout(function () { zustand.spalten = 7; zeichnen(); }, SPALTE_WEG_MS);
+  }
+
+  // Zeile der Tabelle aus der gelegten Anordnung
+  function tabellenZeile(art, liste) {
+    const i = liste.findIndex(k => k.s === 'Cl');
+    const folge = liste.slice(i, i + 4).map(k => k.s);
+    const vm = verstossMasse(liste, null), va = verstossAehnlich(liste);
+    let regel2 = 'eingehalten';
+    if (va) {
+      // Die zwei Karten zwischen Chlor und Calcium mit den übrigen Karten ihrer Spalte
+      const teile = [];
+      folge.slice(1, 3).forEach(function (s) {
+        const c = liste.find(k => k.s === s).c;
+        const andere = liste.filter(k => k.c === c && k.s !== s);
+        if (andere.some(k => E[k.s].spalte !== E[s].spalte)) {
+          teile.push(E[s].name + (teile.length ? ' bei ' : ' liegt bei ') + aufzaehlung(andere.map(k => E[k.s].name)));
+        }
+      });
+      regel2 = 'nicht eingehalten: ' + teile.join(', ');
+    }
+    return {
+      art: art,
+      folge: folge,
+      masse: vm ? 0 : 1,
+      aehnlich: va ? 0 : 1,
+      regel1: vm ? 'nicht eingehalten: ' + E[vm.vor].name + ' (' + masseText(vm.vor, false) + ') liegt vor '
+                   + E[vm.nach].name + ' (' + masseText(vm.nach, false) + ')' : 'eingehalten',
+      regel2: regel2
+    };
+  }
+
+  function pruefen2() {
+    const z = zustand;
+    if (z.zeilen.length === 2 || imStapel().length) return;
+    const liste = anordnung(z.pos), art = beobachtung(liste);
+    if (art) {
+      if (z.zeilen.some(t => t.art === art)) { sage('Diese Reihenfolge steht schon in der Tabelle.', 'neutral'); return; }
+      z.zeilen.push(tabellenZeile(art, liste));
+      z.auswahl = null;
+      sage('Die Reihenfolge steht jetzt in der Tabelle.', 'neutral');
+      return;
+    }
+    // Jede andere Anordnung: Hinweise wie in Schritt 1; liegt Neon falsch, zuerst zu Neon.
+    if (!hinweisZuRegeln(liste, 'Ne')) sage('Diese Anordnung kommt nicht in die Tabelle. Lies die Regeln noch einmal.');
+    fehlversuch();
+  }
+
+  function pruefen3() {
+    const z = zustand, f = z.felder;
+    if (z.fertig || ausgefuellt() < verlangteFelder().length) return;
+    const spalte = verlangteSpalten().find(c => f['s' + c] !== c);
+    if (spalte) {
+      z.fehl.randSpalte++;
+      sage(z.fehl.randSpalte === 1
+        ? 'Bei den Spalten passt eine Zahl noch nicht. Zähle nur die Elektronen auf der äußersten Schale.'
+        : 'Sieh dir die Spalte mit ' + SPALTE_MIT[spalte - 1] + ' noch einmal an.');
+      fehlversuch();
+      return;
+    }
+    const zeile = [1, 2, 3].find(r => f['z' + r] !== r + 1);
+    if (zeile) {
+      z.fehl.randZeile++;
+      sage(z.fehl.randZeile === 1
+        ? 'Bei den Zeilen passt eine Zahl noch nicht. Zähle die Schalen, auf denen Elektronen sitzen.'
+        : 'Sieh dir die Zeile mit ' + ZEILE_MIT[zeile - 1] + ' noch einmal an.');
+      fehlversuch();
+      return;
+    }
+    z.fertig = true;
+    z.aktiv = null;
+    sage('Alle Zahlen stimmen mit den Schalenbildern überein. Vergleiche Karten in einer Spalte: Wie verhalten sie sich?', 'gut');
+  }
+
+  function pruefen() {
+    zugAbbrechen();
+    zustand.nachFehler = false;
+    if (zustand.schritt === 1) pruefen1();
+    else if (zustand.schritt === 2) pruefen2();
+    else pruefen3();
+    zeichnen();
+    zeigeHinweis();
+  }
+
+  function ordnungszahlenZeigen() {
+    const z = zustand;
+    if (z.schritt !== 2 || z.zeilen.length !== 2 || z.oz) return;
+    z.oz = true;
+    z.fertig = true;
+    sage('');
+    zeichnen();
+  }
+
+  /* ---------- Schritt 3: Felder am Rand ---------- */
+
+  function feldWaehlen(id) {
+    if (zustand.schritt !== 3 || zustand.fertig) return;
+    zustand.aktiv = id;
+    zeichnen();
+  }
+
+  function zahlSetzen(n) {
+    const z = zustand;
+    if (z.schritt !== 3 || z.fertig || !z.aktiv || !(n >= 1 && n <= 8)) return;
+    z.felder[z.aktiv] = n;                 // eine neue Zahl ersetzt die alte
+    z.nachFehler = false;
+    sage('');
+    zeichnen();
+  }
+
+  /* ---------- Weiter und Zurücksetzen ---------- */
+
+  function weiterMoeglich() { return zustand.fertig && !zustand.weiter; }
+
+  function weiter() {
+    const z = zustand;
+    if (!weiterMoeglich()) return;
+    if (z.schritt === 1) {
+      BRUECKE.meilenstein('masse_geordnet', { fehlversuche: z.fehlversuche, fehler_masse: z.fehl.masse,
+                                              fehler_aehnlich: z.fehl.spalte + z.fehl.fremd });
+    } else if (z.schritt === 2) {
+      const ak = z.zeilen.find(t => t.art === 'ak'), ka = z.zeilen.find(t => t.art === 'ka');
+      BRUECKE.meilenstein('reihenfolgen_verglichen', {
+        argon_vor_kalium: { masse: ak.masse, aehnlich: ak.aehnlich },
+        kalium_vor_argon: { masse: ka.masse, aehnlich: ka.aehnlich },
+        zuerst: z.zeilen[0].art === 'ak' ? 1 : 2,
+        fehlversuche: z.fehlversuche
+      });
+    } else {
+      const spalten = {}, zeilen = {};
+      verlangteSpalten().forEach(function (c) { spalten['s' + c] = z.felder['s' + c]; });
+      [1, 2, 3].forEach(function (r) { zeilen['z' + r] = z.felder['z' + r]; });
+      BRUECKE.meilenstein('schalen_verglichen', { spalten: spalten, zeilen: zeilen, fehlversuche: z.fehlversuche });
+    }
+    if (festerSchritt || z.schritt === 3) { z.weiter = true; zeichnen(); }
+    else starteSchritt(z.schritt + 1);
+  }
+
+  // Stellt den Anfang des aktuellen Schritts wieder her; der Meilenstein kann danach erneut eintreten.
+  function zuruecksetzen() { starteSchritt(zustand.schritt); }
+
+  /* ---------- Darstellung ---------- */
+
+  function karteHtml(s, ort) {
+    const z = zustand, e = E[s], beweglich = istBeweglich(s) && !legenGesperrt();
+    const klassen = ['karte', beweglich ? 'beweglich' : 'fest'];
+    if (z.auswahl === s) klassen.push('gewaehlt');
+    if (z.angaben.indexOf(s) >= 0) klassen.push('angezeigt');
+    let label, innen;
+    if (z.schritt === 3) {
+      klassen.push('mit-bild');
+      const b = besetzung(e.z).filter(n => n > 0);
+      label = e.name + ', Ordnungszahl ' + e.z + ', Schalenbild: von innen ' + b.join(', ') + (b[b.length - 1] === 1 && b.length === 1 ? ' Elektron' : ' Elektronen');
+      innen = '<div class="k-kopf"><span class="k-oz">' + e.z + '</span><span class="k-symbol">' + s + '</span></div>'
+            + '<span class="bild">' + schalenbild(e.z) + '</span>';
+    } else {
+      label = e.name + ', Atommasse ' + e.m + ' u, ' + e.zu + ', ' + wasserstoff(e.h)
+            + (z.oz ? ', Ordnungszahl ' + e.z : '') + (beweglich ? '' : ', liegt fest') + (ort === 'stapel' ? ', im Stapel' : '');
+      innen = '<div class="k-kopf">' + (z.oz ? '<span class="k-oz">' + e.z + '</span>' : '')
+            + '<span class="k-symbol">' + s + '</span><span class="k-masse">' + e.m + ' u</span></div>'
+            + '<div class="k-name">' + e.name + '</div>'
+            + '<div class="k-zustand">' + e.zu + '</div>'
+            + '<div class="k-h">bindet ' + e.h + ' H</div>';
+    }
+    return '<div class="' + klassen.join(' ') + '" data-s="' + s + '" data-ort="' + ort + '" role="button" tabindex="0"'
+         + (beweglich ? ' aria-pressed="' + (z.auswahl === s) + '"' : '') + ' aria-label="' + label + '">' + innen + '</div>';
+  }
+
+  function feldName(r, c) {
+    return ['obere', 'mittlere', 'untere'][r - 1] + ' Zeile, ' + (c <= 7 ? 'Spalte mit ' + SPALTE_MIT[c - 1] : 'letzte Spalte');
+  }
+
+  function randfeldHtml(id) {
+    const z = zustand, wert = z.felder[id], istSpalte = id.charAt(0) === 's', nr = Number(id.slice(1));
+    const name = istSpalte ? 'Außenelektronen in der Spalte mit ' + SPALTE_MIT[nr - 1]
+                           : 'Besetzte Schalen in der Zeile mit ' + ZEILE_MIT[nr - 1];
+    return '<button type="button" class="randfeld' + (wert ? ' voll' : '') + (z.aktiv === id ? ' aktiv' : '') + '" data-rand="' + id + '"'
+         + (z.fertig ? ' disabled' : '') + ' aria-pressed="' + (z.aktiv === id) + '" aria-label="' + name + ': ' + (wert ? wert : 'noch keine Zahl') + '">'
+         + (istSpalte ? '' : '<span class="beschriftung">besetzte Schalen</span>')
+         + '<span class="wert">' + (wert || '') + '</span></button>';
+  }
+
+  function tafelZeichnen() {
+    const z = zustand, el = $('tafel');
+    let h = '';
+    if (z.schritt === 3) {
+      const spalten = verlangteSpalten();
+      h += '<div class="eck">Außen&shy;elek&shy;tronen&nbsp;→</div>';
+      for (let c = 1; c <= 8; c++) h += spalten.indexOf(c) >= 0 ? randfeldHtml('s' + c) : '<div></div>';
+      for (let r = 1; r <= 3; r++) {
+        h += randfeldHtml('z' + r);
+        for (let c = 1; c <= 8; c++) {
+          const s = karteAm(r + ',' + c);
+          h += '<div class="zelle">' + (s ? karteHtml(s, 'tafel') : '') + '</div>';
+        }
+      }
+    } else {
+      const frei = !legenGesperrt();
+      for (let r = 1; r <= 3; r++) {
+        for (let c = 1; c <= z.spalten; c++) {
+          const feld = r + ',' + c, s = karteAm(feld);
+          if (s) h += '<div class="zelle belegt" data-feld="' + feld + '">' + karteHtml(s, 'tafel') + '</div>';
+          else if (frei) h += '<div class="zelle frei" data-feld="' + feld + '" role="button" tabindex="0" aria-label="Freies Feld, ' + feldName(r, c) + '"></div>';
+          else h += '<div class="zelle" data-feld="' + feld + '"></div>';
+        }
+      }
+    }
+    el.className = 'tafel' + (z.schritt === 3 ? ' schalen' : '') + (z.auswahl ? ' auswahl-aktiv' : '');
+    el.style.setProperty('--spalten', z.spalten);
+    el.innerHTML = h;
+  }
+
+  function stapelZeichnen() {
+    const z = zustand, st = $('stapel');
+    const zeigen = z.schritt !== 3 && !legenGesperrt();
+    $('stapelKarte').hidden = !zeigen;
+    st.innerHTML = zeigen ? imStapel().map(s => karteHtml(s, 'stapel')).join('') : '';
+    // Mit der Tastatur: gewählte Karte zurück in den Stapel
+    if (zeigen && z.auswahl && z.pos[z.auswahl] !== null) {
+      st.setAttribute('role', 'button'); st.setAttribute('tabindex', '0');
+      st.setAttribute('aria-label', 'Kartenstapel: gewählte Karte zurücklegen');
+    } else {
+      st.removeAttribute('role'); st.removeAttribute('tabindex');
+      st.setAttribute('aria-label', 'Kartenstapel');
+    }
+  }
+
+  function tabelleZeichnen() {
+    const z = zustand, karte = $('tabelleKarte');
+    karte.hidden = z.schritt !== 2;
+    $('mitte').classList.toggle('mit-tabelle', z.schritt === 2 && !$('stapelKarte').hidden);
+    $('mitte').hidden = z.schritt === 3 || (z.schritt === 1 && z.fertig);
+    if (z.schritt !== 2) { $('tabelleZeilen').innerHTML = ''; return; }
+    $('tabelle').classList.toggle('mit-oz', z.oz);
+    if (!z.zeilen.length) {
+      $('tabelleZeilen').innerHTML = '<tr><td colspan="4" class="noch-nichts">Noch keine Einträge.</td></tr>';
+      return;
+    }
+    const jetzt = beobachtung(anordnung(z.pos));
+    $('tabelleZeilen').innerHTML = z.zeilen.map(function (t) {
+      return '<tr class="' + (t.art === jetzt ? 'current-row' : '') + '">'
+        + '<td data-label="Reihenfolge"><span class="row-indicator"></span>' + t.folge.map(s => E[s].name).join(', ') + '</td>'
+        + '<td data-label="Regel 1: Atommasse">' + t.regel1 + '</td>'
+        + '<td data-label="Regel 2: Eigenschaften">' + t.regel2 + '</td>'
+        + '<td class="oz-spalte" data-label="Ordnungszahlen">' + (z.oz ? t.folge.map(s => E[s].z).join(', ') : '') + '</td></tr>';
+    }).join('');
+  }
+
+  function angabeHtml(s, platz) {
+    const z = zustand;
+    if (!s) {
+      return '<div class="angabe leer">' + (platz === 0 ? 'Tippe eine Karte an.' : (z.angaben[0] ? 'Tippe eine zweite Karte an. Dann stehen beide nebeneinander.' : '')) + '</div>';
+    }
+    const e = E[s];
+    const text = '<p><b>Aussehen:</b> ' + e.a + '</p><p><b>Verhalten:</b> ' + e.v + '</p>';
+    if (z.schritt === 3) {
+      return '<div class="angabe mit-bild"><div class="gross-bild">' + schalenbild(e.z) + '</div><div class="angabe-text">'
+           + '<h2>' + e.name + ' (' + s + ') <span class="oz">· Ordnungszahl ' + e.z + '</span></h2>' + text + '</div></div>';
+    }
+    return '<div class="angabe"><h2>' + e.name + ' (' + s + ')' + (z.oz ? ' <span class="oz">· Ordnungszahl ' + e.z + '</span>' : '') + '</h2>'
+         + '<p><b>Atommasse:</b> ' + e.m + ' u · <b>bei 20 °C:</b> ' + e.zu + ' · ' + wasserstoff(e.h) + '</p>' + text + '</div>';
+  }
+
+  function zeichnen() {
+    const z = zustand, n = z.schritt;
+
+    // Fokus merken (Tastatur): Tafel und Stapel werden neu aufgebaut.
+    const a = document.activeElement;
+    let fokus = null;
+    if (a && a.closest && a.closest('.sim')) {
+      fokus = a.dataset.s ? '.sim [data-s="' + a.dataset.s + '"]'
+            : a.dataset.feld ? '.sim [data-feld="' + a.dataset.feld + '"]'
+            : a.dataset.rand ? '.sim [data-rand="' + a.dataset.rand + '"]'
+            : a.id === 'stapel' ? '#stapel' : null;
+    }
+
+    $('untertitel').textContent = 'Schritt ' + n + ' von 3 · ' + TITEL[n];
+    $('bedienzeile').textContent = n === 1
+      ? 'Karte antippen, dann ein freies Feld antippen, oder die Karte ziehen. Jede angetippte Karte zeigt unten ihre Angaben. „Prüfen“ prüft, was schon liegt.'
+      : n === 2
+        ? 'Neon und Argon auf die Tafel legen; Kalium darf verschoben werden. Liegen alle drei, wendet „Prüfen“ beide Regeln an. Die Tabelle füllt sich erst durch das Prüfen.'
+        : 'Feld am Rand antippen, dann eine Zahl antippen. Eine angetippte Karte zeigt unten ihr Schalenbild groß.';
+    $('bildText').textContent = n === 2 ? 'Zwei neue Karten: Diese Gase kannte 1869 noch niemand.'
+                              : n === 3 ? 'Die Karten liegen jetzt nach der Ordnungszahl.' : '';
+    $('bildKlein').innerHTML = n === 3
+      ? '<span class="legende"><span><i class="rot"></i>Außenelektronen</span><span><i class="blau"></i>übrige Elektronen</span></span>'
+      : 'Atommassen gerundet';
+
+    $('regeln').hidden = n === 3;
+    $('zahlenKarte').hidden = n !== 3;
+    // In Schritt 3 stehen die Tasten bei den Zahlentasten, sonst unter der Tafel.
+    const tasten = $('tasten'), ort = document.querySelector(n === 3 ? '.rechts' : '.links');
+    if (tasten.parentNode !== ort) ort.insertBefore(tasten, n === 3 ? $('hinweis') : null);
+
+    tafelZeichnen();
+    stapelZeichnen();
+    tabelleZeichnen();
+    $('angabenPaar').innerHTML = angabeHtml(z.angaben[0], 0) + angabeHtml(z.angaben[1], 1);
+
+    const hin = $('hinweis');
+    if (hin.textContent !== z.hinweis) hin.textContent = z.hinweis;
+    hin.className = 'hinweis' + (z.hinweisArt ? ' ' + z.hinweisArt : '');
+
+    // Tasten
+    $('tastePruefen').disabled = n === 1 ? (z.fertig || !gelegt())
+                               : n === 2 ? (z.zeilen.length === 2 || imStapel().length > 0)
+                               : (z.fertig || ausgefuellt() < verlangteFelder().length);
+    $('tasteTauschen').hidden = !(n === 2 && z.zeilen.length === 1);
+    $('tasteOz').hidden = n !== 2;
+    $('tasteOz').disabled = !(z.zeilen.length === 2 && !z.oz);
+    $('tasteWeiter').hidden = n === 3 && !BRUECKE.aktiv;      // ohne Spiel endet die Sim mit Schritt 3
+    $('tasteWeiter').disabled = !weiterMoeglich();
+    $('tasteZurueck').disabled = amAnfang();
+    $('tasteAnfang').hidden = BRUECKE.aktiv || n === 1;
+    document.querySelectorAll('#zahlenTasten .zahl').forEach(function (k) { k.disabled = n !== 3 || z.fertig || !z.aktiv; });
+
+    kartenbreiteSetzen();
+
+    if (fokus) {
+      let el = document.querySelector(fokus);
+      if (el && el.tabIndex < 0) el = el.querySelector('.karte');
+      if (el && el !== document.activeElement) { try { el.focus({ preventScroll: true }); } catch (f) { el.focus(); } }
+    }
+
+    BRUECKE.melde();
+    FUEHRUNG.zeichne();
+  }
+
+  // Karten im Stapel so breit wie die Felder der Tafel
+  function kartenbreiteSetzen() {
+    const zelle = document.querySelector('#tafel .zelle');
+    if (zelle && zustand.schritt !== 3) document.documentElement.style.setProperty('--kw', zelle.getBoundingClientRect().width + 'px');
+  }
+
+  // Rollt den Hinweis der Prüfung ins Bild, wenn er nicht zu sehen ist (schmale Fenster).
+  function zeigeHinweis() {
+    const r = $('hinweis').getBoundingClientRect();
+    if (zustand.hinweis && (r.top < 0 || r.bottom > window.innerHeight)) {
+      try { $('hinweis').scrollIntoView({ block: 'nearest', behavior: ruhig ? 'auto' : 'smooth' }); } catch (f) { /* ältere Browser */ }
+    }
+  }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'elementtafel', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    const z = zustand;
+    return { schritt: z.schritt, gelegt: gelegt(), stapel: imStapel().length,
+             eingetragen: z.schritt === 2 ? z.zeilen.length : z.schritt === 3 ? ausgefuellt() : 0,
+             fehlversuche: z.fehlversuche };
+  });
+
+  /* =====================================================================
+     FUEHRUNG — Beschreibung im Dateikopf.
+     Der nächste Schritt folgt aus dem Zustand: { teil, text, blink: [Taste] }.
+     Ohne fuehrung=1 und ohne Vorgabe aus dem Spiel entsteht kein Element und
+     nichts blinkt.
+     ===================================================================== */
+  var FUEHRUNG = (function () {
+    var ROLL_MS = 2000;   // Zeit zum Ansehen, bevor die Seite zur nächsten Taste rollt
+    var an = false, kasten = null, teilEl = null, textEl = null, blinkend = [];
+    var zeigerUnten = false, rollZiel = null, rollFaellig = false, rollZeit = null, ersterSchritt = true;
+    var rollMarke = '';
+    var parameter = false;
+    try { parameter = /[?&]fuehrung=1(&|$)/.test(window.location.search); } catch (f) { parameter = false; }
+
+    function baue() {
+      kasten = document.createElement('div');
+      kasten.className = 'fuehrung-kasten';
+      kasten.setAttribute('role', 'status');
+      kasten.setAttribute('aria-live', 'polite');
+      teilEl = document.createElement('span');
+      teilEl.className = 'fuehrung-teil';
+      textEl = document.createElement('span');
+      textEl.className = 'fuehrung-text';
+      kasten.appendChild(teilEl);
+      kasten.appendChild(textEl);
+      var sim = document.querySelector('main.sim');
+      sim.parentNode.insertBefore(kasten, sim);
+      // Die Seite rollt erst, wenn kein Finger mehr zieht.
+      window.addEventListener('pointerdown', function () { zeigerUnten = true; }, true);
+      function los() { zeigerUnten = false; rolle(); }
+      window.addEventListener('pointerup', los, true);
+      window.addEventListener('pointercancel', los, true);
+      window.addEventListener('resize', hoehe);
+    }
+
+    function hoehe() { if (an) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
+
+    function rolle() {
+      if (!rollZiel || !rollFaellig || zeigerUnten) return;
+      var ziel = rollZiel;
+      rollZiel = null;
+      var r = ziel.getBoundingClientRect();
+      if (r.top >= kasten.getBoundingClientRect().bottom && r.bottom <= window.innerHeight) return;
+      try { ziel.scrollIntoView({ block: 'nearest', behavior: ruhig ? 'auto' : 'smooth' }); } catch (f) { /* ältere Browser */ }
+    }
+
+    // Erst ansehen lassen, dann zur blinkenden Taste rollen; ohne Taste rollt nichts.
+    function plane(ziel) {
+      rollZiel = ziel;
+      rollFaellig = false;
+      clearTimeout(rollZeit);
+      if (!ziel) return;
+      rollZeit = setTimeout(function () { rollFaellig = true; rolle(); }, ersterSchritt ? 400 : ROLL_MS);
+      ersterSchritt = false;
+    }
+
+    function schritt() {
+      const z = zustand, n = z.schritt;
+      const teil = 'Schritt ' + n + ' von 3 · ' + TITEL[n];
+      const pruefTaste = $('tastePruefen'), weiterTaste = weiterMoeglich() && !$('tasteWeiter').hidden ? [$('tasteWeiter')] : [];
+      if (n === 1) {
+        if (z.fertig) return { teil: teil, blink: weiterTaste, text: 'Vergleiche die Karten in einer Spalte. Tippe dann auf „Weiter“.' };
+        if (!imStapel().length && !z.nachFehler) return { teil: teil, blink: [pruefTaste], text: 'Alle Karten liegen. Tippe auf „Prüfen“.' };
+        return { teil: teil, blink: [], text: 'Ordne die Karten nach beiden Regeln. Tippe eine Karte an, dann ein Feld.' };
+      }
+      if (n === 2) {
+        if (z.oz) return { teil: teil, blink: weiterTaste, text: 'Vergleiche die beiden Zeilen der Tabelle. Tippe dann auf „Weiter“.' };
+        if (z.zeilen.length === 2) return { teil: teil, blink: [$('tasteOz')], text: 'Tippe auf „Ordnungszahlen zeigen“.' };
+        const alle = !imStapel().length;
+        if (z.zeilen.length === 1 && alle) {
+          const gleich = beobachtung(anordnung(z.pos)) === z.zeilen[0].art;
+          return { teil: teil, blink: gleich ? [$('tasteTauschen')] : z.nachFehler ? [] : [pruefTaste],
+                   text: 'Tausche Argon und Kalium. Prüfe dann noch einmal.' };
+        }
+        if (alle && !z.nachFehler) return { teil: teil, blink: [pruefTaste], text: 'Tippe auf „Prüfen“.' };
+        return { teil: teil, blink: [], text: 'Lege Neon und Argon auf die Tafel. Kalium darfst du verschieben.' };
+      }
+      if (z.fertig) {
+        return { teil: teil, blink: weiterTaste,
+                 text: 'Vergleiche die Karten in einer Spalte.' + ($('tasteWeiter').hidden ? '' : ' Tippe dann auf „Weiter“.') };
+      }
+      if (ausgefuellt() === verlangteFelder().length && !z.nachFehler) return { teil: teil, blink: [pruefTaste], text: 'Tippe auf „Prüfen“.' };
+      return { teil: teil, blink: [], text: 'Zähle in den Schalenbildern. Trage die Zahlen am Rand ein.' };
+    }
+
+    function zeichne() {
+      if (!an) return;
+      var s = schritt();
+      if (teilEl.textContent !== s.teil) teilEl.textContent = s.teil;
+      if (textEl.textContent !== s.text) textEl.textContent = s.text;
+      hoehe();
+      var neu = s.blink;
+      blinkend.forEach(function (t) { if (neu.indexOf(t) < 0) t.classList.remove('blinkt'); });
+      neu.forEach(function (t) { if (blinkend.indexOf(t) < 0) t.classList.add('blinkt'); });
+      blinkend = neu;
+      var marke = s.teil + '|' + s.text + '|' + neu.map(function (t) { return t.id; }).join();
+      if (marke !== rollMarke) { rollMarke = marke; plane(neu[0] || null); }
+    }
+
+    function setze(wert) {
+      if (wert === an) return;
+      an = wert;
+      document.body.classList.toggle('fuehrung-an', an);
+      if (an) {
+        if (!kasten) baue();
+        kasten.hidden = false;
+        ersterSchritt = true;
+      } else {
+        kasten.hidden = true;
+        blinkend.forEach(function (t) { t.classList.remove('blinkt'); });
+        blinkend = [];
+        rollZiel = null;
+        rollMarke = '';
+        clearTimeout(rollZeit);
+      }
+      zeichnen();
+    }
+
+    return {
+      an: function () { return an; },
+      zeichne: zeichne,
+      setze: setze,
+      start: function () { if (parameter) setze(true); }
+    };
+  })();
+
+  BRUECKE.vorgabe('fuehrung', function (w) { if (w === true || w === false) FUEHRUNG.setze(w); });
+
+  BRUECKE.vorgabe('schritt', function (w) {
+    if (w !== 1 && w !== 2 && w !== 3) return;
+    festerSchritt = true;
+    if (w !== zustand.schritt) starteSchritt(w); else zeichnen();
+  });
+
+  BRUECKE.vorgabe('spalten', function (w) {
+    if (!Array.isArray(w)) return;
+    const liste = [];
+    w.forEach(function (c) { if (Number.isInteger(c) && c >= 1 && c <= 8 && liste.indexOf(c) < 0) liste.push(c); });
+    if (!liste.length) return;
+    vorgabeSpalten = liste.sort((a, b) => a - b);
+    if (zustand.aktiv && verlangteFelder().indexOf(zustand.aktiv) < 0) zustand.aktiv = null;
+    zeichnen();
+  });
+
+  /* ---------- Bedienung: Antippen ---------- */
+
+  let klickSperre = false;
+
+  function antippen(ziel) {
+    const karte = ziel.closest('.karte[data-s]');
+    if (karte) return karteAntippen(karte.dataset.s);
+    const zelle = ziel.closest('.zelle.frei');
+    if (zelle) { if (zustand.auswahl) setzen(zustand.auswahl, zelle.dataset.feld); return; }
+    // der ganze Stapelkasten zählt: im vollen Stapel ist zwischen den Karten kaum Platz
+    if (ziel.closest('#stapel, #stapelKarte') && zustand.auswahl) zurueckInStapel(zustand.auswahl);
+  }
+
+  document.addEventListener('click', function (e) {
+    if (klickSperre) { klickSperre = false; return; }
+    const rand = e.target.closest('button.randfeld');
+    if (rand) { feldWaehlen(rand.dataset.rand); return; }
+    const zahl = e.target.closest('button.zahl');
+    if (zahl) { zahlSetzen(Number(zahl.dataset.n)); return; }
+    if (e.target.closest('button')) return;
+    antippen(e.target);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    // Zahl direkt in das Feld tippen, das den Fokus hat
+    const rand = e.target.closest && e.target.closest('button.randfeld');
+    if (rand && /^[1-8]$/.test(e.key)) { e.preventDefault(); feldWaehlen(rand.dataset.rand); zahlSetzen(Number(e.key)); return; }
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const el = e.target.closest && e.target.closest('.karte[data-s], .zelle.frei, #stapel[tabindex]');
+    if (!el) return;
+    e.preventDefault();
+    antippen(el);
+  });
+
+  /* ---------- Bedienung: Ziehen (Pointer Events, Finger zuerst) ---------- */
+
+  let zug = null;   // { s, el, x0, y0, pid, aktiv, geist, dx, dy, ziel }
+
+  function zugAbbrechen() {
+    if (!zug) return;
+    if (zug.geist) zug.geist.remove();
+    if (zug.el) zug.el.classList.remove('wird-gezogen');
+    if (zug.ziel) zug.ziel.classList.remove('ziel');
+    zug = null;
+  }
+
+  document.addEventListener('pointerdown', function (e) {
+    klickSperre = false;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const el = e.target.closest('.karte.beweglich');
+    if (!el || zug) return;
+    zug = { s: el.dataset.s, el: el, x0: e.clientX, y0: e.clientY, pid: e.pointerId, aktiv: false, geist: null, ziel: null };
+  });
+
+  // Ziel unter dem Zeiger: ein Feld ohne fest liegende Karte oder der Stapel
+  function zielUnter(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el) return null;
+    const zelle = el.closest('.zelle[data-feld]');
+    if (zelle) {
+      const s = karteAm(zelle.dataset.feld);
+      return !s || istBeweglich(s) ? zelle : null;
+    }
+    return el.closest('#stapel, #stapelKarte') ? $('stapel') : null;
+  }
+
+  function zielMarkieren(neu) {
+    if (zug.ziel === neu) return;
+    if (zug.ziel) zug.ziel.classList.remove('ziel');
+    zug.ziel = neu;
+    if (neu) neu.classList.add('ziel');
+  }
+
+  document.addEventListener('pointermove', function (e) {
+    if (!zug || e.pointerId !== zug.pid) return;
+    if (!zug.aktiv) {
+      if (Math.hypot(e.clientX - zug.x0, e.clientY - zug.y0) < 8) return;
+      const r = zug.el.getBoundingClientRect();
+      const g = zug.el.cloneNode(true);
+      g.classList.add('geist');
+      g.classList.remove('gewaehlt', 'angezeigt');
+      g.removeAttribute('tabindex');
+      g.setAttribute('aria-hidden', 'true');
+      g.style.width = r.width + 'px';
+      g.style.height = r.height + 'px';
+      document.body.appendChild(g);
+      zug.dx = zug.x0 - r.left;
+      zug.dy = zug.y0 - r.top;
+      zug.geist = g;
+      zug.aktiv = true;
+      zug.el.classList.add('wird-gezogen');
+    }
+    e.preventDefault();
+    zug.geist.style.left = (e.clientX - zug.dx) + 'px';
+    zug.geist.style.top = (e.clientY - zug.dy) + 'px';
+    zielMarkieren(zielUnter(e.clientX, e.clientY));
+  }, { passive: false });
+
+  function zugBeenden(e, abbrechen) {
+    if (!zug || e.pointerId !== zug.pid) return;
+    const z = zug;
+    if (!z.aktiv) { zug = null; return; }          // kein Ziehen: normaler Klick (Antippen)
+    klickSperre = true;
+    const ziel = abbrechen ? null : zielUnter(e.clientX, e.clientY);
+    zugAbbrechen();
+    if (!ziel) return;
+    if (ziel.id === 'stapel') zurueckInStapel(z.s);
+    else setzen(z.s, ziel.dataset.feld);
+  }
+
+  document.addEventListener('pointerup', function (e) { zugBeenden(e, false); });
+  document.addEventListener('pointercancel', function (e) { zugBeenden(e, true); });
+
+  /* ---------- Ereignisse und Start ---------- */
+
+  $('zahlenTasten').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
+    return '<button type="button" class="zahl" data-n="' + n + '">' + n + '</button>';
+  }).join('');
+
+  $('tastePruefen').addEventListener('click', pruefen);
+  $('tasteTauschen').addEventListener('click', tauschen);
+  $('tasteOz').addEventListener('click', ordnungszahlenZeigen);
+  $('tasteWeiter').addEventListener('click', weiter);
+  $('tasteZurueck').addEventListener('click', zuruecksetzen);
+  $('tasteAnfang').addEventListener('click', function () { starteSchritt(1); });
+  window.addEventListener('resize', kartenbreiteSetzen);
+
+  (function () {
+    let n = 1;
+    try { const m = /[?&]schritt=([123])(&|$)/.exec(window.location.search); if (m) n = Number(m[1]); } catch (f) { n = 1; }
+    starteSchritt(n);
+  })();
+  BRUECKE.start();
+  FUEHRUNG.start();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
