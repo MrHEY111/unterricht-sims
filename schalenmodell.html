@@ -8,21 +8,25 @@ Sim an Spiel (postMessage an das einbettende Fenster)
   { bruecke: 1, sim: "schalenmodell", typ: "bereit" }
       einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
   { bruecke: 1, sim: "schalenmodell", typ: "zustand",
-    daten: { aufgabe, ordnungszahl, gesetzt, k, l, m, n, eingetragen } }
+    daten: { aufgabe, ordnungszahl, gesetzt, s1, s2, s3, s4, geprueft, fehlversuche, eingetragen } }
       bei Änderung, höchstens 4 je Sekunde.
-      aufgabe       "raster" | "gase" (Grundfassung | Vertiefung)
-      ordnungszahl  0 bis 20 (gewähltes Element; 0 = keins gewählt)
-      gesetzt       Zahl der Elektronen, die schon auf einer Schale sitzen
-      k, l, m, n    Elektronen je Schale
-      eingetragen   Zahl der gefüllten Felder (Grundfassung: Felder im Raster;
-                    Vertiefung: Zeilen der Tabelle)
+      aufgabe         "raster" | "gase" (Grundfassung | Vertiefung)
+      ordnungszahl    0 bis 20 (gewähltes Element; 0 = keins gewählt)
+      gesetzt         Zahl der Elektronen, die gerade auf den Schalen sitzen
+      s1, s2, s3, s4  Elektronen je Schale, von innen gezählt
+      geprueft        true, sobald „Prüfen“ die Verteilung des aktuellen Atoms bestätigt hat
+      fehlversuche    Zahl der Prüfungen mit Fehler am aktuellen Atom
+      eingetragen     Zahl der gefüllten Felder (Grundfassung: Felder im Raster;
+                      Vertiefung: Zeilen der Tabelle)
   Ein Atom A hat immer diese Form, bis auf symbol nur Zahlen:
-      { symbol, ordnungszahl, k, l, m, n, aussen, hauptgruppe }
-      aussen       Elektronen auf der äußersten besetzten Schale
-      hauptgruppe  Spalte im Raster, 1 bis 8 (Helium: 8)
+      { symbol, ordnungszahl, s1, s2, s3, s4, aussen, hauptgruppe, fehlversuche }
+      aussen        Elektronen auf der äußersten besetzten Schale
+      hauptgruppe   Spalte im Raster, 1 bis 8 (Helium: 8)
+      fehlversuche  Prüfungen mit Fehler, bevor die Verteilung dieses Atoms stimmte
   { bruecke: 1, sim: "schalenmodell", typ: "meilenstein", id: "atom_fertig", daten: A }
-      Ein Feld ist neu gefüllt: Alle Elektronen sitzen, und die äußerste besetzte Schale wurde
-      angetippt. Wird ein schon gefülltes Feld noch einmal bearbeitet, kommt keine neue Meldung.
+      Ein Feld ist neu gefüllt: Die Verteilung ist geprüft, und die äußerste besetzte Schale
+      wurde angetippt. Eingetragen werden nur geprüfte Atome. Wird ein schon gefülltes Feld noch
+      einmal bearbeitet, kommt keine neue Meldung, und der erste Eintrag bleibt stehen.
   { bruecke: 1, sim: "schalenmodell", typ: "meilenstein", id: "messung_voll",
     daten: { atome: { li: A, na: A, ... }, liste: [ A, ... ] } }
       Grundfassung: Alle verlangten Elemente sind eingetragen (Vorgabe elemente; mit Führung gilt
@@ -33,10 +37,9 @@ Sim an Spiel (postMessage an das einbettende Fenster)
       nach der Ordnungszahl geordnet.
   { bruecke: 1, sim: "schalenmodell", typ: "meilenstein", id: "gase_voll", daten: wie messung_voll }
       Dasselbe für die Vertiefung (aufgabe "gase").
-  Die Sim meldet nur, was gesetzt und eingetragen wurde, keine Deutung.
+  Die Sim meldet nur, was gesetzt, geprüft und eingetragen wurde, keine Deutung.
   Die Taste „Zurücksetzen“ stellt den Anfang wieder her (kein Element gewählt, kein Elektron
-  gesetzt, Raster bzw. Tabelle leer, „Schale auffüllen“ wieder gesperrt). Bis dahin tritt jeder
-  Meilenstein einmal ein. Nach „Zurücksetzen“ können die Meilensteine erneut eintreten; sie
+  gesetzt, Raster bzw. Tabelle leer). Bis dahin tritt jeder Meilenstein einmal ein. Nach „Zurücksetzen“ können die Meilensteine erneut eintreten; sie
   werden dann erneut gemeldet. Die Vorgaben des Spiels (fuehrung, aufgabe, elemente) bleiben
   erhalten; die Taste blinkt nie.
 
@@ -54,21 +57,34 @@ Spiel an Sim
 
 FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   Eingeschaltet durch die Vorgabe fuehrung: true oder, auch ohne Spiel, durch den
-  URL-Parameter fuehrung=1. Ein Kasten über der Sim nennt den nächsten Schritt, und es blinkt
-  immer genau ein Ziel (bei reduzierter Bewegung leuchtet es). Der Schritt ergibt sich aus dem
-  Zustand, für jedes verlangte Element der Reihe nach:
+  URL-Parameter fuehrung=1. Ein Kasten über der Sim nennt den nächsten Schritt. Es blinkt
+  höchstens ein Ziel, und zwar nur ein Feld (bei reduzierter Bewegung leuchtet es). Der Schritt
+  ergibt sich aus dem Zustand, für jedes verlangte Element der Reihe nach:
   Schritt 1: Element wählen (das Feld blinkt).
-  Schritt 2: Elektronen einsetzen (die offene Schale blinkt; ab dem zweiten Atom blinkt
-             stattdessen „Schale auffüllen“).
-  Schritt 3: äußerste besetzte Schale antippen (sie blinkt).
+  Schritt 2: Elektronen verteilen und „Prüfen“ antippen. Es blinkt nichts, weder Schale noch
+             Taste, weil das die Verteilung verraten würde.
+  Schritt 3: äußerste besetzte Schale antippen. Auch hier blinkt nichts.
   Danach: „Alle Atome stehen im Raster. Vergleiche die Spalten.“ bzw. in der Vertiefung
   „Alle Atome stehen in der Tabelle. Vergleiche die Zeilen.“
-  Die Zeile mit der Bedienung unter der Überschrift ist mit Führung ausgeblendet. Die Führung
-  nennt den Zusammenhang nicht und fragt keine Vermutung ab. Ohne Führung zeigt die Sim nichts
-  davon.
-  In niedrigen Fenstern (ab 700 px Breite, bis 700 px Höhe) passen Atom, Tasten und Raster
-  zusammen unter den Kasten. In schmalen Fenstern stehen Atom und Raster untereinander; die
-  Seite rollt dann zum blinkenden Ziel und am Ende zum Raster bzw. zur Tabelle.
+  Die Hinweise der Prüfung stehen am Atom, nicht im Kasten. Die Zeile mit der Bedienung unter
+  der Überschrift ist mit Führung ausgeblendet. Die Führung nennt den Zusammenhang nicht und
+  fragt keine Vermutung ab. Ohne Führung zeigt die Sim nichts davon.
+  In niedrigen Fenstern (ab 700 px Breite, bis 760 px Höhe) stehen die vier Steuerungen und
+  „Prüfen“ neben dem Atom; Atom, Steuerungen, Hinweis und Raster passen zusammen unter den
+  Kasten. In schmalen Fenstern stehen Atom und Raster untereinander; die Seite rollt dann zum
+  Feld, zum Atom und am Ende zum Raster bzw. zur Tabelle.
+
+BEDIENUNG UND PRUEFUNG
+  Jede Schale nimmt jederzeit Elektronen an, auch in falscher Reihenfolge und mehr, als das
+  Atom hat. Blockiert wird nur an der Obergrenze 2 / 8 / 8 / 8. Je Schale gibt es Minus und
+  Plus (gedrückt halten setzt weiter); ein Tipp auf den Ring wirkt wie Plus. Die Anzeige nennt
+  nur, wie viele Elektronen gesetzt sind, kein Soll und keinen Rest.
+  „Prüfen“ vergleicht erst die Gesamtzahl mit der Ordnungszahl, dann die Verteilung. Der
+  Hinweis wird beim zweiten Fehler derselben Art am selben Atom genauer; wie viele Elektronen
+  wohin gehören, nennt die Sim nie. Keine Punkte. Das ist Rückmeldung zur Anwendung der Regel,
+  die auf dem Schirm steht, keine Vermutung über einen offenen Ausgang.
+  Stimmt die Verteilung, sind Plus, Minus und „Prüfen“ gesperrt, und ein Tipp auf einen Ring
+  wählt die Außenschale. Erst dann kommt das Atom ins Raster bzw. in die Tabelle.
 
 VERTIEFUNG (standardmäßig ausgeblendet)
   Anker #gase oder Vorgabe aufgabe: "gase". Auswahl aus Helium, Fluor, Neon, Natrium und Argon,
@@ -81,14 +97,19 @@ VERTIEFUNG (standardmäßig ausgeblendet)
 FACHLICHE FESTLEGUNGEN
   Ziel der Grundfassung: „Ich kann die Elektronen der Elemente 1 bis 20 auf Schalen verteilen
   und aus den Außenelektronen die Hauptgruppe ablesen.“
-  Vereinfachte Besetzung 2/8/8 für die Elemente 1 bis 20. Fachlich fasst die M-Schale bis zu
-  18 Elektronen, für diese 20 Elemente stimmt die Verteilung aber. Kalium 2/8/8/1,
-  Calcium 2/8/8/2.
+  Die Schalen heißen 1. bis 4. Schale, von innen gezählt (K, L, M, N kommen im sichtbaren
+  Text nicht vor). Es sind immer vier Schalen zu sehen, damit das Bild nicht verrät, ob die
+  4. Schale gebraucht wird.
+  Vereinfachte Besetzung 2/8/8 für die Elemente 1 bis 20. Die 3. Schale (M-Schale) fasst
+  fachlich bis zu 18 Elektronen; für die Elemente 1 bis 20 stimmt die Verteilung 2/8/8
+  trotzdem. Kalium 2/8/8/1, Calcium 2/8/8/2. Die Regel auf dem Schirm nennt deshalb die
+  Einschränkung „Bei den Elementen 1 bis 20 gilt“.
   Größen sind nicht maßstäblich, der Kern ist viel zu groß gezeichnet.
   Helium steht in Spalte VIII und hat zwei Außenelektronen.
-  Zeichenregel: K-Schale beide Elektronen oben nebeneinander. Alle weiteren Schalen haben vier
-  Plätze (oben, rechts, unten, links): erst einzeln im Uhrzeigersinn, dann paarweise in
-  derselben Reihenfolge. Den Platz bestimmt die Zeichenregel, nicht die Bedienung.
+  Zeichenregel: 1. Schale beide Elektronen oben nebeneinander. Alle weiteren Schalen haben
+  vier Plätze (oben, rechts, unten, links): erst einzeln im Uhrzeigersinn, dann paarweise in
+  derselben Reihenfolge. Den Platz bestimmt die Zeichenregel, nicht die Bedienung; nimmt man
+  ein Elektron weg, ordnen sich die übrigen nach der Regel.
 -->
 <html lang="de">
 <head>
@@ -189,8 +210,20 @@ FACHLICHE FESTLEGUNGEN
   }
   .card[hidden] { display: none; }
 
-  /* ATOM */
-  .atomkarte { padding: 8px 10px 8px; display: flex; flex-direction: column; gap: 4px; }
+  /* ATOM: Regel, Atom, Zähler, Hinweis, vier Steuerungen, „Prüfen“ */
+  .atomkarte {
+    padding: 8px 10px 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "regel" "atom" "zaehler" "hinweis" "steuer" "pruefen";
+    gap: 6px;
+  }
+  .atomkarte > .regel { grid-area: regel; }
+  .atomkarte > svg#atom { grid-area: atom; }
+  .atomkarte > .vorrat { grid-area: zaehler; }
+  .atomkarte > .hinweis { grid-area: hinweis; }
+  .atomkarte > .steuerungen { grid-area: steuer; }
+  .atomkarte > .pruefen { grid-area: pruefen; }
 
   .regel {
     display: flex;
@@ -216,10 +249,11 @@ FACHLICHE FESTLEGUNGEN
   svg#atom {
     width: 100%;
     height: auto;
-    /* Atom und Tasten bleiben zusammen im Fenster (iPad quer mit Browserleisten). */
-    max-height: min(420px, calc(100vh - 340px));
+    /* Atom, Steuerungen und „Prüfen“ bleiben zusammen im Fenster. */
+    max-height: min(420px, calc(100vh - 500px));
     min-height: 200px;
     display: block;
+    align-self: center;
     touch-action: manipulation;
     -webkit-user-select: none;
     user-select: none;
@@ -227,12 +261,10 @@ FACHLICHE FESTLEGUNGEN
   svg#atom text { font-family: var(--font); }
 
   .schale { cursor: pointer; outline: none; }
-  .schale[hidden] { display: none; }
   .schale .treffer { fill: none; stroke: transparent; stroke-width: 38; pointer-events: stroke; }
   .schale .ring { fill: none; stroke: var(--ring); stroke-width: 2; pointer-events: none; }
   .schale:focus-visible .ring { stroke: var(--blue); stroke-width: 3; }
-  .schalen-name { fill: var(--muted); font-size: 14px; pointer-events: none; }
-  .schalen-name[hidden] { display: none; }
+  .schalen-name { fill: #9aa1bd; font-size: 17px; font-weight: 600; pointer-events: none; }
 
   .kern-kreis { fill: #3a4060; stroke: var(--ring); stroke-width: 1.5; }
   .kern-zahl { fill: var(--text); font-size: 15px; font-weight: 700; pointer-events: none; }
@@ -244,7 +276,40 @@ FACHLICHE FESTLEGUNGEN
 
   .vorrat { font-size: 15px; font-weight: 600; line-height: 1.4; text-align: center; }
   .vorrat.leer { color: var(--muted); font-weight: 500; }
-  .hinweis { font-size: 13px; line-height: 1.4; min-height: 1.4em; text-align: center; color: var(--yellow); }
+  .hinweis { font-size: 13px; line-height: 1.4; min-height: 2.8em; text-align: center; color: var(--yellow); text-wrap: balance; }
+
+  /* STEUERUNG je Schale: Minus, Name und Zahl, Plus */
+  .steuerungen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .steuerung {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    min-height: 44px;
+    border-radius: 8px;
+    background: var(--surface2);
+    box-shadow: inset 0 0 0 1.5px var(--border);
+    overflow: hidden;
+  }
+  .steuerung-mitte { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; min-width: 0; }
+  .steuerung-name { font-size: 11.5px; color: #9aa1bd; white-space: nowrap; }
+  .steuerung-zahl { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .knopf {
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    background: rgba(255,255,255,0.05);
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .knopf:active:not(:disabled) { background: var(--blue-dim); }
+  .knopf:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+  .knopf:disabled { opacity: 0.32; cursor: default; }
 
   /* TASTEN */
   .taste {
@@ -262,9 +327,8 @@ FACHLICHE FESTLEGUNGEN
   }
   .taste:active:not(:disabled) { transform: scale(0.97); }
   .taste:disabled { opacity: 0.42; cursor: default; }
-  .taste small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
-  .taste small[hidden] { display: none; }
-  .tasten-zeile { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; }
+  .taste.pruefen { border-color: var(--blue); background: rgba(74,158,255,0.14); font-weight: 600; }
+  .taste.pruefen:disabled { border-color: var(--border); background: var(--surface2); }
   .ruecksetz-zeile { display: flex; justify-content: flex-end; }
   .taste.zurueck { padding: 6px 18px; }
 
@@ -370,7 +434,7 @@ FACHLICHE FESTLEGUNGEN
   .fuehrung-teil { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
   .fuehrung-text { font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); }
 
-  .taste.blinkt, .feld.blinkt {
+  .feld.blinkt {
     border-color: var(--yellow) !important;
     animation: fuehrung-blink 1.1s ease-in-out infinite;
   }
@@ -378,25 +442,30 @@ FACHLICHE FESTLEGUNGEN
     0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0); }
     50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6); }
   }
-  .schale.blinkt .ring { stroke: var(--yellow); animation: ring-blink 1.1s ease-in-out infinite; }
-  @keyframes ring-blink {
-    0%, 100% { stroke-width: 2.5; stroke-opacity: 0.6; }
-    50% { stroke-width: 7; stroke-opacity: 1; }
-  }
 
   /* Mit Führung: Der Kasten ersetzt die Bedienzeile; Karten rollen unter den Kasten, nicht dahinter. */
   .fuehrung-an .hint { display: none; }
   .fuehrung-an [data-roll] { scroll-margin: calc(var(--fuehrung-hoehe, 70px) + 20px) 0 16px; }
 
-  /* Niedriges Fenster (Einblendung im Spiel): knapper Kopf, kleineres Atom, kleinere Felder. */
-  @media (min-width: 700px) and (max-height: 700px) {
+  /* Niedriges Fenster (Einblendung im Spiel): knapper Kopf, Steuerungen und „Prüfen“ neben dem
+     Atom, kleinere Felder. */
+  @media (min-width: 700px) and (max-height: 760px) {
     body { padding-top: 8px; }
     .seite { gap: 8px; }
     .label-tag { display: none; }
     h1 { font-size: 18px; }
     .subtitle { font-size: 12.5px; margin-top: 0; }
-    .sim { gap: 10px; }
-    svg#atom { max-height: calc(100vh - 322px); min-height: 200px; }
+    .sim { gap: 10px; grid-template-columns: minmax(0, 0.97fr) minmax(0, 1.03fr); }
+    .atomkarte {
+      grid-template-columns: minmax(0, 1fr) 150px;
+      grid-template-rows: auto auto 1fr auto auto;
+      grid-template-areas: "regel regel" "atom steuer" "atom pruefen" "zaehler zaehler" "hinweis hinweis";
+      gap: 4px 8px;
+    }
+    .atomkarte > .pruefen { align-self: start; }
+    .regel { font-size: 12.5px; }
+    .steuerungen { grid-template-columns: minmax(0, 1fr); }
+    svg#atom { max-height: calc(100vh - 290px); min-height: 170px; }
     :root { --mini: 36px; }
     .fuehrung-kasten { padding: 8px 14px; }
     .fuehrung-an .sim > .spalte:first-child {
@@ -406,7 +475,7 @@ FACHLICHE FESTLEGUNGEN
     }
   }
 
-  @media (min-width: 700px) and (max-width: 999px) and (max-height: 700px) {
+  @media (min-width: 700px) and (max-width: 999px) and (max-height: 760px) {
     body { padding-left: 10px; padding-right: 10px; }
   }
 
@@ -426,8 +495,7 @@ FACHLICHE FESTLEGUNGEN
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; }
     .elektron.neu, .feld.frisch { animation: none; }
-    .taste.blinkt, .feld.blinkt { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7); }
-    .schale.blinkt .ring { animation: none; stroke-width: 5; }
+    .feld.blinkt { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7); }
   }
 </style>
 </head>
@@ -444,15 +512,13 @@ FACHLICHE FESTLEGUNGEN
 <main class="sim">
   <div class="spalte" id="spalteAtom" data-roll>
     <section class="card atomkarte" id="atomKarte">
-      <p class="regel"><span class="regel-marke">Regel</span><span>Von innen nach außen. K&nbsp;höchstens&nbsp;2, L&nbsp;höchstens&nbsp;8, M&nbsp;höchstens&nbsp;8.</span></p>
-      <svg id="atom" viewBox="-152 -152 304 304" role="group" aria-label="Atom im Schalenmodell: Kern in der Mitte, darum die Schalen zum Antippen"></svg>
-      <p class="vorrat" id="vorrat" aria-live="polite"></p>
+      <p class="regel"><span class="regel-marke">Regel</span><span>Besetzt wird von innen nach außen. Bei den Elementen 1&nbsp;bis&nbsp;20 gilt: 1.&nbsp;Schale höchstens&nbsp;2, 2.&nbsp;und 3.&nbsp;Schale höchstens&nbsp;8&nbsp;Elektronen.</span></p>
+      <svg id="atom" viewBox="-182 -182 364 364" role="group" aria-label="Atom im Schalenmodell: Kern in der Mitte, darum vier Schalen zum Antippen"></svg>
+      <p class="vorrat" id="zaehler" aria-live="polite"></p>
       <p class="hinweis" id="hinweis" role="status" aria-live="polite"></p>
+      <div class="steuerungen" id="steuerungen"></div>
+      <button type="button" class="taste pruefen" id="tastePruefen">Prüfen</button>
     </section>
-    <div class="tasten-zeile">
-      <button type="button" class="taste" id="tasteAuffuellen">Schale auffüllen<small id="auffuellenSperre">🔒 frei ab dem zweiten Atom</small></button>
-      <button type="button" class="taste" id="tasteWegnehmen">Zurück</button>
-    </div>
   </div>
 
   <div class="spalte">
@@ -502,8 +568,14 @@ FACHLICHE FESTLEGUNGEN
   ELEMENTE.forEach(e => { NACH_Z[e.z] = e; NACH_SYMBOL[e.symbol.toLowerCase()] = e; });
 
   const ROEMISCH = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
-  const SCHALEN = ['K', 'L', 'M', 'N'];
-  const PLATZ = [2, 8, 8, 2];                       // vereinfachte Besetzung, s. Dateikopf
+  const SCHALEN = ['1. Schale', '2. Schale', '3. Schale', '4. Schale'];   // von innen gezählt
+  const OBERGRENZE = [2, 8, 8, 8];                  // mehr lässt sich je Schale nicht setzen
+  const GRENZHINWEIS = [
+    'Auf die 1. Schale passen höchstens 2 Elektronen.',
+    'Auf die 2. Schale passen höchstens 8 Elektronen.',
+    'Bei den Elementen 1 bis 20 sitzen auf der 3. Schale höchstens 8 Elektronen.',
+    'Mehr als 8 Elektronen lassen sich hier nicht setzen.'
+  ];
   const GASE = ['He', 'F', 'Ne', 'Na', 'Ar'];       // Auswahl der Vertiefung
   const VERHALTEN = {
     He: 'reagiert praktisch nicht', Ne: 'reagiert praktisch nicht', Ar: 'reagiert praktisch nicht',
@@ -516,7 +588,10 @@ FACHLICHE FESTLEGUNGEN
   const KLEIN = { radien: [13, 24, 35, 46], e: 3.6, d: 4.2 };
   const ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const zustand = { aufgabe: 'raster', z: 0, gesetzt: [], fertig: false };
+  // b: Elektronen je Schale · geprueft: „Prüfen“ hat die Verteilung bestätigt · fertig: eingetragen
+  // fehl: Prüfungen mit Fehler am aktuellen Atom, je Art gezählt (der zweite Hinweis ist genauer)
+  const zustand = { aufgabe: 'raster', z: 0, b: [0, 0, 0, 0], geprueft: false, fertig: false,
+                    fehl: { gesamt: 0, verteilung: 0 } };
   const eingetragen = {};          // Symbol → Atom A (gefüllte Felder)
   const gemeldet = { voll: false };
   let vorgabeElemente = null;      // Vorgabe elemente (Symbole) oder null
@@ -524,6 +599,7 @@ FACHLICHE FESTLEGUNGEN
   let hinweisText = '';
   let neuJe = null;                // frisch gesetzte Elektronen je Schale (für das Erscheinen)
   let frischesFeld = 0, rollZeitgeber = null;
+  let halt = null;                 // läuft, solange Plus oder Minus gedrückt gehalten wird
 
   const $ = id => document.getElementById(id);
   const svg = $('atom');
@@ -532,16 +608,18 @@ FACHLICHE FESTLEGUNGEN
 
   function element() { return NACH_Z[zustand.z] || null; }
   function gase() { return zustand.aufgabe === 'gase'; }
-  function schalenZahl() { return zustand.z >= 19 ? 4 : 3; }
-  function besetzung() { const b = [0, 0, 0, 0]; zustand.gesetzt.forEach(s => { b[s]++; }); return b; }
-  function vorrat() { return zustand.z - zustand.gesetzt.length; }
+  function besetzung() { return zustand.b.slice(); }
+  function gesetzt() { return zustand.b[0] + zustand.b[1] + zustand.b[2] + zustand.b[3]; }
+  function fehlversuche() { return zustand.fehl.gesamt + zustand.fehl.verteilung; }
   function anzahlEingetragen() { return Object.keys(eingetragen).length; }
-  function auffuellenFrei() { return anzahlEingetragen() >= 1; }
+  function gesperrt() { return !element() || zustand.geprueft || zustand.fertig; }
 
-  // Innerste Schale, auf der noch Platz ist (dorthin gehört das nächste Elektron).
-  function offeneSchale(b) {
-    for (let i = 0; i < schalenZahl(); i++) if (b[i] < PLATZ[i]) return i;
-    return -1;
+  // Verteilung, die für die Ordnungszahl z stimmt: von innen nach außen, 2/8/8, Rest auf die 4. Schale.
+  function sollBesetzung(z) {
+    const b = [0, 0, 0, 0];
+    let rest = z;
+    for (let i = 0; i < 4; i++) { b[i] = Math.min(OBERGRENZE[i], rest); rest -= b[i]; }
+    return b;
   }
   function aeussere(b) {
     for (let i = 3; i >= 0; i--) if (b[i] > 0) return i;
@@ -567,8 +645,8 @@ FACHLICHE FESTLEGUNGEN
 
   function atomObjekt() {
     const e = element(), b = besetzung();
-    return { symbol: e.symbol, ordnungszahl: e.z, k: b[0], l: b[1], m: b[2], n: b[3],
-             aussen: b[aeussere(b)], hauptgruppe: e.spalte };
+    return { symbol: e.symbol, ordnungszahl: e.z, s1: b[0], s2: b[1], s3: b[2], s4: b[3],
+             aussen: b[aeussere(b)], hauptgruppe: e.spalte, fehlversuche: fehlversuche() };
   }
 
   // Verlangte Elemente: Vorgabe des Spiels, sonst mit Führung die Standardliste, sonst keine.
@@ -600,66 +678,103 @@ FACHLICHE FESTLEGUNGEN
 
   function sage(text) { hinweisText = text; zeichnen(); }
 
+  function atomLeeren() {
+    haltStopp();
+    zustand.b = [0, 0, 0, 0]; zustand.geprueft = false; zustand.fertig = false;
+    zustand.fehl = { gesamt: 0, verteilung: 0 };
+    hinweisText = ''; neuJe = null;
+  }
+
   function waehle(z) {
     const e = NACH_Z[z];
     if (!e || (gase() && GASE.indexOf(e.symbol) < 0)) return;
-    zustand.z = z; zustand.gesetzt = []; zustand.fertig = false;
-    hinweisText = '';
+    atomLeeren();
+    zustand.z = z;
     zeichnen();
     zeige($('atomKarte'), 'start', 0);
+  }
+
+  // Ein Elektron mehr (d = 1) oder weniger (d = -1) auf Schale i. Jede Schale nimmt jederzeit
+  // Elektronen an; blockiert wird nur an der Obergrenze. „still“ unterdrückt den Hinweis
+  // (Weitersetzen beim Halten). Rückgabe: true, solange in dieser Richtung noch etwas geht.
+  function aendere(i, d, still) {
+    if (gesperrt()) return false;
+    const b = zustand.b;
+    if (d > 0) {
+      if (b[i] >= OBERGRENZE[i]) { if (!still) sage(GRENZHINWEIS[i]); return false; }
+      b[i]++;
+      neuJe = [0, 0, 0, 0]; neuJe[i] = 1;
+    } else {
+      if (b[i] <= 0) return false;
+      b[i]--;
+    }
+    hinweisText = '';       // nach jeder Änderung verschwindet der Hinweis der Prüfung
+    zeichnen();
+    return d > 0 ? b[i] < OBERGRENZE[i] : b[i] > 0;
+  }
+
+  // Gedrückt halten: sofort ein Schritt, nach 0,4 s weiter mit etwa sechs Schritten je Sekunde.
+  // Loslassen, Verlassen der Taste, die Obergrenze oder „Zurücksetzen“ halten an.
+  function haltStopp() {
+    if (!halt) return;
+    clearTimeout(halt.warte); clearInterval(halt.takt);
+    halt = null;
+  }
+  function haltStart(i, d) {
+    haltStopp();
+    if (!aendere(i, d, false)) return;
+    const h = halt = { schale: i, d: d, warte: 0, takt: 0 };
+    function weiter() { if (halt !== h || !aendere(i, d, true)) { if (halt === h) haltStopp(); return false; } return true; }
+    h.warte = setTimeout(function () {
+      if (halt !== h || !weiter()) return;
+      h.takt = setInterval(weiter, 1000 / 6);
+    }, 400);
   }
 
   function schaleTippen(i) {
     if (!element()) { sage(gase() ? 'Wähle zuerst ein Element.' : 'Wähle zuerst ein Element im Raster.'); return; }
     if (zustand.fertig) { sage(gase() ? 'Das Atom steht schon in der Tabelle.' : 'Das Atom steht schon im Raster.'); return; }
-    const b = besetzung();
-    if (vorrat() > 0) {
-      const offen = offeneSchale(b);
-      if (i > offen) {
-        // In der Vertiefung kommt das Wort „voll“ nicht vor (s. Dateikopf).
-        sage(gase() ? 'Auf der ' + SCHALEN[offen] + '-Schale ist noch Platz.'
-                    : 'Die ' + SCHALEN[offen] + '-Schale ist noch nicht voll.');
-      } else if (i < offen) {
-        sage('Auf die ' + SCHALEN[i] + '-Schale passt keins mehr.');
-      } else {
-        setze(1);
-      }
-      return;
-    }
+    if (!zustand.geprueft) { aendere(i, 1, false); return; }     // wirkt wie Plus
+    const b = zustand.b;
     if (i === aeussere(b)) fertigstellen();
     else if (b[i] > 0) sage('Weiter außen sitzen noch Elektronen.');
     else sage('Auf dieser Schale sitzt kein Elektron.');
   }
 
-  // Setzt bis zu „anzahl“ Elektronen auf die gerade offene Schale.
-  function setze(anzahl) {
-    if (!element() || zustand.fertig) return;
-    const b = besetzung(), s = offeneSchale(b);
-    if (s < 0) return;
-    const n = Math.min(anzahl, PLATZ[s] - b[s], vorrat());
-    if (n <= 0) return;
-    for (let i = 0; i < n; i++) zustand.gesetzt.push(s);
-    neuJe = [0, 0, 0, 0]; neuJe[s] = n;
-    hinweisText = '';
-    zeichnen();
+  // Erst die Gesamtzahl, dann die Verteilung. Der zweite Hinweis derselben Art am selben Atom
+  // ist genauer; wie viele Elektronen wohin gehören, nennt er nie.
+  function pruefen() {
+    if (gesperrt() || gesetzt() === 0) return;
+    haltStopp();
+    const b = zustand.b, n = gesetzt(), z = zustand.z;
+    if (n !== z) {
+      zustand.fehl.gesamt++;
+      sage(zustand.fehl.gesamt === 1
+        ? 'Die Zahl der Elektronen passt nicht zur Ordnungszahl.'
+        : 'Die Ordnungszahl ist ' + z + '. Du hast ' + n + (n === 1 ? ' Elektron' : ' Elektronen') + ' gesetzt.');
+      return;
+    }
+    const soll = sollBesetzung(z);
+    if (b.some((x, i) => x !== soll[i])) {
+      zustand.fehl.verteilung++;
+      let innen = 0;                    // innerste Schale mit Platz
+      while (innen < 3 && b[innen] >= OBERGRENZE[innen]) innen++;
+      sage(zustand.fehl.verteilung === 1
+        ? 'Die Gesamtzahl passt, die Verteilung noch nicht. Lies die Regel noch einmal.'
+        : 'Auf der ' + SCHALEN[innen] + ' ist noch Platz, weiter außen sitzen aber schon Elektronen.');
+      return;
+    }
+    zustand.geprueft = true;
+    sage('Die Verteilung stimmt. Tippe jetzt auf die äußerste besetzte Schale.');
   }
 
-  function auffuellen() {
-    if (!auffuellenFrei()) return;
-    setze(8);
-  }
-
-  function wegnehmen() {
-    if (zustand.fertig || !zustand.gesetzt.length) return;
-    zustand.gesetzt.pop();
-    hinweisText = '';
-    zeichnen();
-  }
-
+  // Nur geprüfte Atome kommen ins Raster bzw. in die Tabelle. Der erste Eintrag bleibt stehen.
   function fertigstellen() {
-    const a = atomObjekt(), neu = !eingetragen[a.symbol];
+    if (!zustand.geprueft || zustand.fertig) return;
+    const neu = !eingetragen[element().symbol];
+    const a = neu ? atomObjekt() : eingetragen[element().symbol];
     zustand.fertig = true;
-    eingetragen[a.symbol] = a;
+    if (neu) eingetragen[a.symbol] = a;
     hinweisText = '';
     frischesFeld = a.ordnungszahl;
     if (neu) BRUECKE.meilenstein('atom_fertig', a);
@@ -673,10 +788,11 @@ FACHLICHE FESTLEGUNGEN
 
   function leeren() {
     clearTimeout(rollZeitgeber);
-    zustand.z = 0; zustand.gesetzt = []; zustand.fertig = false;
+    atomLeeren();
+    zustand.z = 0;
     Object.keys(eingetragen).forEach(s => { delete eingetragen[s]; });
     gemeldet.voll = false;
-    hinweisText = ''; neuJe = null; frischesFeld = 0;
+    frischesFeld = 0;
   }
 
   // Stellt den Zustand nach dem Laden wieder her; die Meilensteine können danach erneut eintreten.
@@ -708,7 +824,7 @@ FACHLICHE FESTLEGUNGEN
 
   // Kleines Atom für das Raster: nur besetzte Schalen, Außenelektronen rot, übrige blau.
   function miniAtom(a) {
-    const b = [a.k, a.l, a.m, a.n];
+    const b = [a.s1, a.s2, a.s3, a.s4];
     const schalen = aeussere(b) + 1;
     const halb = KLEIN.radien[b[3] > 0 ? 3 : 2] + KLEIN.e + 2;
     let s = '<svg viewBox="' + (-halb) + ' ' + (-halb) + ' ' + (2 * halb) + ' ' + (2 * halb) + '" aria-hidden="true" focusable="false">';
@@ -719,16 +835,28 @@ FACHLICHE FESTLEGUNGEN
   function atomBauen() {
     let s = '';
     GROSS.radien.forEach((r, i) => {
-      s += '<g class="schale" data-schale="' + i + '" role="button" tabindex="0" aria-label="' + SCHALEN[i] + '-Schale">'
+      s += '<g class="schale" data-schale="' + i + '" role="button" tabindex="0" aria-label="' + SCHALEN[i] + '">'
          + '<circle class="treffer" r="' + r + '"/><circle class="ring" r="' + r + '"/></g>';
     });
+    // An den Ringen genügt die Ziffer.
     GROSS.radien.forEach((r, i) => {
       const a = (r + 12) * Math.SQRT1_2;
-      s += '<text class="schalen-name" data-name="' + i + '" x="' + (-a).toFixed(1) + '" y="' + (a + 5).toFixed(1) + '" text-anchor="middle">' + SCHALEN[i] + '</text>';
+      s += '<text class="schalen-name" data-name="' + i + '" x="' + (-a).toFixed(1) + '" y="' + (a + 5).toFixed(1) + '" text-anchor="middle" aria-hidden="true">' + (i + 1) + '</text>';
     });
     s += '<g id="elektronen"></g>';
     s += '<circle class="kern-kreis" r="24"/><text class="kern-zahl" id="kernZahl" y="5.5" text-anchor="middle"></text>';
     svg.innerHTML = s;
+  }
+
+  // Je Schale eine Steuerung: Minus, Name mit Zahl, Plus.
+  function steuerungenBauen() {
+    $('steuerungen').innerHTML = SCHALEN.map((name, i) =>
+      '<div class="steuerung" role="group" aria-label="' + name + '">'
+      + '<button type="button" class="knopf" data-schale="' + i + '" data-d="-1" aria-label="' + name + ': ein Elektron weniger">−</button>'
+      + '<span class="steuerung-mitte"><span class="steuerung-name">' + name + '</span>'
+      + '<span class="steuerung-zahl" id="zahl' + i + '">0</span></span>'
+      + '<button type="button" class="knopf" data-schale="' + i + '" data-d="1" aria-label="' + name + ': ein Elektron mehr">+</button>'
+      + '</div>').join('');
   }
 
   function feldHtml(e) {
@@ -783,7 +911,7 @@ FACHLICHE FESTLEGUNGEN
     }
     tb.innerHTML = zeilen.map(a => {
       const e = NACH_Z[a.ordnungszahl];
-      const besetzt = [a.k, a.l, a.m, a.n].filter(n => n > 0).join('/');
+      const besetzt = [a.s1, a.s2, a.s3, a.s4].filter(n => n > 0).join('/');
       return '<tr class="' + (zustand.z === e.z ? 'current-row' : '') + '">'
         + '<td><span class="row-indicator"></span>' + e.name + ' (' + e.symbol + ')</td>'
         + '<td>' + besetzt + '</td><td class="zahl-zelle aussen-zelle">' + a.aussen + '</td>'
@@ -792,37 +920,35 @@ FACHLICHE FESTLEGUNGEN
   }
 
   function zeichnen() {
-    const e = element(), b = besetzung(), rest = vorrat(), vier = schalenZahl() === 4, g = gase();
+    const e = element(), b = zustand.b, n = gesetzt(), g = gase(), zu = gesperrt();
 
     // Grundfassung oder Vertiefung
     $('rasterKarte').hidden = g;
     $('gaseKarte').hidden = !g;
     $('gaseTabelleKarte').hidden = !g;
     $('untertitel').textContent = g ? 'Vier Gase und ihre Nachbarn' : 'Wie sind die Elektronen auf die Schalen verteilt?';
-    $('bedienzeile').textContent = 'Element antippen → Elektronen einsetzen (Tipp auf eine Schale) → äußerste besetzte Schale antippen. '
+    $('bedienzeile').textContent = 'Element antippen → Elektronen mit + und − auf die Schalen verteilen → „Prüfen“ → äußerste besetzte Schale antippen. '
       + (g ? 'Erst dann erscheint das Atom in der Tabelle.' : 'Erst dann erscheint das Atom im Raster.');
 
-    // Atom
-    const halb = GROSS.radien[vier ? 3 : 2] + GROSS.e + 14;
-    svg.setAttribute('viewBox', (-halb) + ' ' + (-halb) + ' ' + (2 * halb) + ' ' + (2 * halb));
-    svg.querySelector('.schale[data-schale="3"]').toggleAttribute('hidden', !vier);
-    svg.querySelector('[data-name="3"]').toggleAttribute('hidden', !vier);
+    // Atom: immer vier Schalen, damit das Bild nicht verrät, ob die 4. Schale gebraucht wird
     $('kernZahl').textContent = e ? e.z + '+' : '';
     $('elektronen').innerHTML = elektronenSvg(b, GROSS, zustand.fertig ? aeussere(b) : -1, neuJe);
     neuJe = null;
 
-    // Vorrat und Hinweis
-    const v = $('vorrat');
+    // Zähler (kein Soll, kein Rest) und Hinweis
+    const v = $('zaehler');
     v.classList.toggle('leer', !e);
-    v.textContent = e ? e.name + ' (' + e.symbol + ') · noch ' + rest + (rest === 1 ? ' Elektron' : ' Elektronen')
+    v.textContent = e ? e.name + ' (' + e.symbol + ') · ' + n + (n === 1 ? ' Elektron' : ' Elektronen') + ' gesetzt'
                       : (g ? 'Wähle ein Element aus der Auswahl.' : 'Wähle ein Element im Raster.');
     if ($('hinweis').textContent !== hinweisText) $('hinweis').textContent = hinweisText;
 
-    // Tasten
-    const frei = auffuellenFrei();
-    $('tasteAuffuellen').disabled = !frei || !e || zustand.fertig || rest === 0;
-    $('auffuellenSperre').hidden = frei;
-    $('tasteWegnehmen').disabled = zustand.fertig || !zustand.gesetzt.length;
+    // Steuerungen und Tasten
+    document.querySelectorAll('#steuerungen .knopf').forEach(k => {
+      const i = Number(k.dataset.schale);
+      k.disabled = zu || (k.dataset.d === '-1' && b[i] === 0);
+    });
+    b.forEach((x, i) => { $('zahl' + i).textContent = x; });
+    $('tastePruefen').disabled = zu || n === 0;
     $('tasteZurueck').disabled = amAnfang();
 
     felderZeichnen();
@@ -914,9 +1040,10 @@ FACHLICHE FESTLEGUNGEN
   })();
 
   BRUECKE.quelle(function () {
-    const b = besetzung();
-    return { aufgabe: zustand.aufgabe, ordnungszahl: zustand.z, gesetzt: zustand.gesetzt.length,
-             k: b[0], l: b[1], m: b[2], n: b[3], eingetragen: anzahlEingetragen() };
+    const b = zustand.b;
+    return { aufgabe: zustand.aufgabe, ordnungszahl: zustand.z, gesetzt: gesetzt(),
+             s1: b[0], s2: b[1], s3: b[2], s4: b[3], geprueft: zustand.geprueft,
+             fehlversuche: fehlversuche(), eingetragen: anzahlEingetragen() };
   });
 
   /* =====================================================================
@@ -929,7 +1056,7 @@ FACHLICHE FESTLEGUNGEN
     var ROLL_MS = 900;    // kurz warten, bevor die Seite zum blinkenden Ziel rollt
     var an = false, kasten = null, teilEl = null, textEl = null, blinkend = [];
     var zeigerUnten = false, rollZiel = null, rollFaellig = false, rollZeit = null, ersterSchritt = true;
-    var amEnde = false;
+    var rollMarke = '';
     var parameter = false;
     try { parameter = /[?&]fuehrung=1(&|$)/.test(window.location.search); } catch (f) { parameter = false; }
 
@@ -976,7 +1103,7 @@ FACHLICHE FESTLEGUNGEN
     function schritt() {
       const g = gase(), v = verlangt(), offen = v.filter(s => !eingetragen[s]);
       if (!offen.length) {
-        return { teil: 'Fertig', blink: [],
+        return { teil: 'Fertig', blink: [], marke: 'fertig', rolle: g ? $('gaseTabelleKarte') : $('rasterKarte'),
                  text: g ? 'Alle Atome stehen in der Tabelle. Vergleiche die Zeilen.'
                          : 'Alle Atome stehen im Raster. Vergleiche die Spalten.' };
       }
@@ -987,20 +1114,18 @@ FACHLICHE FESTLEGUNGEN
       if (!dran) {
         const feld = document.querySelector('#' + (g ? 'gaseKarte' : 'rasterKarte') + ' button.feld[data-z="' + ziel.z + '"]');
         const name = ziel.name + ' (' + ziel.symbol + ')';
-        return { teil: teil, blink: [feld],
+        return { teil: teil, blink: [feld], marke: 'wahl:' + ziel.z, rolle: feld,
                  text: offen.length === v.length
                    ? 'Wähle ' + name + '. Die Ordnungszahl sagt dir, wie viele Elektronen das Atom hat.'
                    : 'Wähle als Nächstes ' + name + '.' };
       }
-      const b = besetzung();
-      const schale = i => svg.querySelector('g.schale[data-schale="' + i + '"]');
-      if (vorrat() > 0) {
-        if (auffuellenFrei()) {
-          return { teil: teil, text: 'Setz die Elektronen ein. Tippe dazu auf „Schale auffüllen“.', blink: [$('tasteAuffuellen')] };
-        }
-        return { teil: teil, text: 'Setz die Elektronen ein. Tippe dazu auf eine Schale.', blink: [schale(offeneSchale(b))] };
+      // Beim Verteilen und bei der Außenschale blinkt nichts: Das würde die Verteilung verraten.
+      if (!zustand.geprueft) {
+        return { teil: teil, blink: [], marke: 'atom:' + ziel.z, rolle: $('spalteAtom'),
+                 text: 'Verteile die Elektronen auf die Schalen. Tippe dann auf „Prüfen“.' };
       }
-      return { teil: teil, text: 'Alle Elektronen sitzen. Tippe auf die äußerste besetzte Schale.', blink: [schale(aeussere(b))] };
+      return { teil: teil, blink: [], marke: 'atom:' + ziel.z, rolle: $('spalteAtom'),
+               text: 'Die Verteilung stimmt. Tippe auf die äußerste besetzte Schale.' };
     }
 
     function zeichne() {
@@ -1013,10 +1138,9 @@ FACHLICHE FESTLEGUNGEN
       blinkend.forEach(function (t) { if (neu.indexOf(t) < 0) t.classList.remove('blinkt'); });
       neu.forEach(function (t) { if (blinkend.indexOf(t) < 0) t.classList.add('blinkt'); });
       blinkend = neu;
-      // Nach jeder Änderung: kurz warten, dann zum blinkenden Ziel rollen (falls verdeckt).
-      // Am Ende einmal zum Raster bzw. zur Tabelle, damit der Vergleich im Bild steht.
-      if (neu.length) { amEnde = false; plane(neu[0]); }
-      else if (!amEnde) { amEnde = true; plane(gase() ? $('gaseTabelleKarte') : $('rasterKarte')); }
+      // Bei jedem neuen Schritt: kurz warten, dann einmal zum Ort des Schritts rollen, falls er
+      // verdeckt ist (Feld, Atom mit Steuerungen, am Ende Raster bzw. Tabelle).
+      if (s.marke !== rollMarke) { rollMarke = s.marke; plane(s.rolle); }
     }
 
     function setze(wert) {
@@ -1032,7 +1156,7 @@ FACHLICHE FESTLEGUNGEN
         blinkend.forEach(function (t) { t.classList.remove('blinkt'); });
         blinkend = [];
         rollZiel = null;
-        amEnde = false;
+        rollMarke = '';
         clearTimeout(rollZeit);
       }
       zeichnen();
@@ -1065,7 +1189,33 @@ FACHLICHE FESTLEGUNGEN
   /* ---------- Ereignisse ---------- */
 
   atomBauen();
+  steuerungenBauen();
   rasterBauen();
+
+  // Plus und Minus: Zeiger (Maus, Finger, Stift) mit Halten; Tastatur über das Klick-Ereignis.
+  document.querySelectorAll('#steuerungen .knopf').forEach(function (k) {
+    const i = Number(k.dataset.schale), d = Number(k.dataset.d);
+    function draussen(ev) {
+      const r = k.getBoundingClientRect();
+      return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+    }
+    k.addEventListener('pointerdown', function (ev) {
+      if (ev.button > 0 || k.disabled) return;
+      haltStart(i, d);
+    });
+    // Nur das Halten dieser Taste beenden: Beim Wechsel der Taste verliert die vorige erst nach
+    // dem Drücken der neuen den Fokus.
+    function ende() { if (halt && halt.schale === i && halt.d === d) haltStopp(); }
+    ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture', 'blur'].forEach(function (name) {
+      k.addEventListener(name, ende);
+    });
+    // Ein Finger bleibt an der Taste „hängen“, auch wenn er sie verlässt: selbst nachmessen.
+    k.addEventListener('pointermove', function (ev) { if (draussen(ev)) ende(); });
+    k.addEventListener('click', function (ev) { if (ev.detail === 0) aendere(i, d, false); });
+    k.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });   // kein Menü beim Halten
+  });
+  window.addEventListener('blur', haltStopp);
+  document.addEventListener('visibilitychange', haltStopp);
 
   svg.querySelectorAll('g.schale').forEach(function (gr) {
     const i = Number(gr.dataset.schale);
@@ -1079,8 +1229,7 @@ FACHLICHE FESTLEGUNGEN
     f.addEventListener('click', function () { waehle(Number(f.dataset.z)); });
   });
 
-  $('tasteAuffuellen').addEventListener('click', auffuellen);
-  $('tasteWegnehmen').addEventListener('click', wegnehmen);
+  $('tastePruefen').addEventListener('click', pruefen);
   $('tasteZurueck').addEventListener('click', zuruecksetzen);
 
   // Vertiefung per Anker; sie bleibt bis zum Neuladen an.
