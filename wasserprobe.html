@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: wasserprobe
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "wasserprobe", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "wasserprobe", typ: "zustand",
+    daten: { reihe, phase, stoff, eingetragen, fehlversuche, geordnet } }
+      bei Änderung, höchstens 4 je Sekunde.
+      reihe         "alkali" | "erdalkali" | "probe"
+      phase         "beobachten" | "ordnen" | "vergleichen"
+                    beobachten   Versuche ansehen und Beobachtungen eintragen
+                    ordnen       alle Zeilen stehen fest (Reihen alkali und erdalkali): zwei
+                                 Schalen nebeneinander und die drei Plätze
+                    vergleichen  alle Zeilen stehen fest (Reihe probe): zwei Schalen
+                                 nebeneinander, kein Ordnen
+      stoff         Kurzname des gewählten Stoffs; "" = keiner. Nach der Phase beobachten immer "".
+      eingetragen   Liste der Kurznamen, deren Zeile feststeht (ohne die vorgegebene Zeile)
+      fehlversuche  Prüfungen mit Fehler: in der Phase beobachten am gewählten Stoff, in der Phase
+                    ordnen beim Ordnen. Die Zählung beginnt mit jedem Stoff und beim Ordnen bei 0.
+                    Jeder Fehlversuch wird sofort gemeldet.
+      geordnet      true, sobald „Prüfen“ die Reihenfolge bestätigt hat
+  Kurznamen der Stoffe: li, na, k, mg, ca, probe, kochsalz
+  Eine Beobachtung B hat immer diese Form, nur Zahlen:
+      { schwimmt, bewegung, gas, flamme, fehlversuche }
+      schwimmt      1 schwimmt · 0 sinkt
+      bewegung      0 keine · 1 langsam · 2 schnell
+      gas           0 keins · 1 wenig · 2 viel
+      flamme        0 keine · 1 rot · 2 gelb · 3 violett
+      fehlversuche  Prüfungen mit Fehler, bevor die Zeile dieses Stoffs feststand
+  { bruecke: 1, sim: "wasserprobe", typ: "meilenstein", id: "stoff_eingetragen",
+    daten: { stoff, beobachtung: B } }
+      Eine Zeile steht fest: Die vier Einträge des Stoffs passen zum gezeigten Versuch.
+  { bruecke: 1, sim: "wasserprobe", typ: "meilenstein", id: "reihe_fertig",
+    daten: { reihe, stoffe: { li: B, na: B, k: B }, rang: { li: 1, na: 2, k: 3 }, fehler_ordnen } }
+      Beim Tipp auf „Weiter“. Die Taste gibt es nur mit der Brücke, und erst, wenn alle Zeilen
+      feststehen und (Reihen alkali und erdalkali) die Reihenfolge bestätigt ist.
+      stoffe enthält die eingetragenen Stoffe unter ihrem Kurznamen (feste Punktpfade, z. B.
+      stoffe.k.flamme); die vorgegebene Zeile (na in der Reihe erdalkali) fehlt dort.
+      rang nennt den Platz jedes Stoffs, 1 = am schwächsten, 3 = am heftigsten; in der Reihe
+      probe ist rang leer ({}). fehler_ordnen zählt die Prüfungen mit Fehler beim Ordnen.
+  Die Sim meldet nur, was eingetragen, geprüft und gelegt wurde, keine Deutung.
+  Die Taste „Zurücksetzen“ stellt den Anfang der aktuellen Reihe wieder her (kein Stoff gewählt,
+  Tabelle leer, Plätze leer, laufende Versuche halten an). Bis dahin tritt jeder Meilenstein
+  einmal ein; danach können die Meilensteine erneut eintreten und werden erneut gemeldet. Die
+  Vorgaben des Spiels (fuehrung, reihe) bleiben erhalten; die Taste blinkt nie.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false,
+                                         reihe: "alkali" | "erdalkali" | "probe" } }
+      fuehrung schaltet die Führung ein oder aus.
+      reihe wählt die Reihe; ein Wechsel beginnt von vorn. Die Reihe probe gibt es nur über
+      diese Vorgabe, nicht über eine Taste und nicht über die Adresse.
+      Beide Schlüssel sind einzeln möglich. Unbekannte Schlüssel und ungültige Werte werden
+      übergangen (auch merksaetze: Die Sim hat keine Karte „Was ich jetzt weiß“).
+  Mit aktiver Brücke fehlt die Auswahl der Reihe oben; die Reihe bestimmt dann das Spiel.
+
+REIHEN
+  alkali (Standard)  Lithium, Natrium, Kalium
+  erdalkali          Magnesium, Calcium, dazu Natrium; die Zeile Natrium ist vorgegeben
+                     („zum Vergleich“), der Versuch lässt sich trotzdem ansehen.
+                     Adresse: ?reihe=erdalkali
+  probe              „Probe“ (Bild und Verlauf wie na) und Kochsalz; kein Ordnen. In dieser Reihe
+                     kommen die Namen der anderen Stoffe im sichtbaren Text nicht vor.
+  Calcium und Lithium stehen nie in derselben Reihe: Ihre Heftigkeit lässt sich mit diesem
+  Versuch nicht eindeutig ordnen.
+
+FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
+  Eingeschaltet durch die Vorgabe fuehrung: true oder, auch ohne Spiel, durch den
+  URL-Parameter fuehrung=1. Ein Kasten über der Sim nennt den nächsten Schritt in höchstens
+  zwei kurzen Sätzen. Es blinkt höchstens eine Taste (bei reduzierter Bewegung leuchtet sie),
+  und zwar nur die Taste des nächsten Stoffs, „In das Wasser geben“ oder „Weiter“. Der Schritt
+  ergibt sich aus dem Zustand:
+  Schritt 1: „Wähle Lithium. Gib es dann in das Wasser.“ (danach: „Wähle als Nächstes …“)
+  Schritt 2: „Was hast du gesehen? Trage es ein und tippe auf „Prüfen“.“ Es blinkt nichts.
+  Schritt 3: „Vergleiche zwei Proben nebeneinander. Ordne sie dann nach der Heftigkeit.“
+             Es blinkt nichts.
+  Fertig:    „Sieh dir Reihenfolge und Tabelle noch einmal an. Tippe dann auf „Weiter“.“
+             Reihe probe: „Vergleiche die beiden Zeilen der Tabelle. Tippe dann auf „Weiter“.“
+             Ohne Brücke gibt es kein „Weiter“; der zweite Satz entfällt dann.
+  Die Hinweise der Prüfung stehen bei den Einträgen, nicht im Kasten. Die Zeile mit der
+  Bedienung unter der Überschrift ist mit Führung ausgeblendet. Die Führung nennt keine
+  Beobachtung und keine Reihenfolge und fragt keine Vermutung ab.
+  In niedrigen Fenstern (ab 700 px Breite, bis 760 px Höhe) passen Schale mit Lupe, die vier
+  Auswahlzeilen, „Prüfen“, Hinweis und Tabelle zusammen unter den Kasten.
+
+BEDIENUNG UND PRUEFUNG
+  Stoff wählen, „In das Wasser geben“, danach „Noch einmal“, so oft man will. Eintragen lässt
+  sich ein Stoff erst, wenn sein Versuch einmal gestartet wurde. Die Auswahl je Spalte ist bei
+  allen Stoffen gleich. „Prüfen“ vergleicht die vier Einträge mit dem gezeigten Versuch: beim
+  ersten Fehler an einem Stoff ein allgemeiner Hinweis, danach die erste Spalte, die nicht
+  passt. Die passende Angabe nennt die Sim nie. Die Tabelle füllt sich nie von allein; eine
+  Zeile steht erst fest, wenn die Einträge passen.
+  Ordnen: frei, sobald alle Zeilen feststehen (Mess-Sperre). Zwei Schalen nebeneinander, zwei
+  Stoffe wählen, „Gleichzeitig starten“. Karten antippen oder ziehen, dann „Prüfen“: beim
+  ersten Fehler ein allgemeiner Hinweis, danach das erste Paar in der falschen Reihenfolge
+  (die Namen alphabetisch, damit der Satz nichts verrät).
+  „Prüfen“ ist Rückmeldung dazu, ob der Eintrag zum gezeigten Versuch passt, keine Vermutung
+  über einen offenen Ausgang. Keine Punkte, keine Uhr, keine Messwerte.
+
+FACHLICHE FESTLEGUNGEN
+  Ziel: „Ich kann beobachten, wie verschiedene Metalle mit Wasser reagieren, und sie nach der
+  Heftigkeit der Reaktion ordnen.“ Den Grund für die Reihenfolge nennt die Sim nicht.
+  Gleich große Stücke, gleich viel kaltes Wasser. Die Dauer ist gerafft; nur die Reihenfolge
+  der Dauern stimmt (Lithium am längsten, Natrium kürzer, Kalium am kürzesten).
+  Natrium brennt hier nicht. Kleine Stücke, die frei schwimmen, entzünden sich meist nicht;
+  ein großes oder festliegendes Stück kann sich entzünden, die Flamme ist dann gelb.
+  Kaliums violette Flamme: Das entstehende Gas brennt, das Kalium färbt die Flamme.
+  Schwimmen und Sinken folgen der Dichte in g/cm³: Lithium 0,53 · Kalium 0,86 · Natrium 0,97 ·
+  Calcium 1,55 · Magnesium 1,74 · Kochsalz 2,16 (Wasser 1,00).
+  Lithium schmilzt dabei nicht (Schmelzpunkt 180 °C), Natrium (98 °C) und Kalium (63 °C) schon.
+  Magnesium ist blank geschmirgelt. Es reagiert mit kaltem Wasser sehr langsam, nicht „gar
+  nicht“.
+  Calcium trübt das Wasser, weil ein schwer löslicher Stoff entsteht. Aufsteigende Bläschen
+  können das Stück anheben; das ist hier weggelassen.
+  Magnesium und Calcium sind am Ende des Versuchs nicht verbraucht.
+  Das Bild ist eine Zeichnung und rechnet nichts: Lage, Größe, Bläschen und Flamme folgen allein
+  aus der vergangenen Zeit (Funktion male).
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Proben in Wasser – Chemie</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --muted: #7b82a0;
+    --blue: #4a9eff;
+    --blue-dim: #1e3a5f;
+    --yellow: #f5c842;
+    --rot: #ff6b5e;
+    --radius: 12px;
+    --bildmax: clamp(200px, calc(100vh - 380px), 460px);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 12px 16px 40px;
+  }
+
+  button { font: inherit; color: inherit; touch-action: manipulation; }
+
+  .seite {
+    width: 100%;
+    max-width: 1060px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* KOPF */
+  .kopf { text-align: center; }
+
+  .label-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--blue);
+    background: var(--blue-dim);
+    border: 1px solid var(--blue);
+    padding: 3px 10px;
+    border-radius: 4px;
+    margin-bottom: 4px;
+  }
+
+  h1 { font-size: 21px; font-weight: 600; line-height: 1.25; }
+  .subtitle { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+  .hint { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-top: 4px; }
+
+  /* TASTEN */
+  .taste {
+    min-height: 44px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.2s, background 0.2s, transform 0.1s;
+  }
+  .taste:active:not(:disabled) { transform: scale(0.97); }
+  .taste:disabled { opacity: 0.42; cursor: default; }
+  .taste:focus-visible, .opt:focus-visible, .karte:focus-visible, .platz-frei:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .taste.aktiv { border-color: var(--blue); background: rgba(74,158,255,0.18); font-weight: 600; }
+  .taste.haupt { border-color: var(--blue); background: rgba(74,158,255,0.14); font-weight: 600; }
+  .taste.haupt:disabled { border-color: var(--border); background: var(--surface2); }
+  .taste.erledigt::after { content: " ✓"; color: var(--muted); }
+
+  /* AUSWAHL DER REIHE (nur ohne Spiel) */
+  .reihenwahl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+  /* SIM-FLÄCHE: ab 700 px Breite stehen Versuch und Einträge nebeneinander */
+  .sim { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  @media (min-width: 700px) {
+    .sim { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); align-items: start; }
+  }
+  .spalte { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  /* VERSUCH: Stoffe, Bild, Start, Zeile am Bild */
+  .versuch { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .stoffwahl { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+  .stoffwahl .taste { padding-left: 4px; padding-right: 4px; }
+
+  canvas.bild {
+    display: block;
+    margin: 0 auto;
+    width: min(100%, var(--bildmax));
+    height: min(100%, var(--bildmax));
+    border-radius: 8px;
+    background: #0d1017;
+  }
+  .paar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .paar-box { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .paar-name { text-align: center; font-size: 13px; font-weight: 600; line-height: 1.35; min-height: 1.35em; }
+
+  .bildzeile { font-size: 12px; line-height: 1.45; color: var(--muted); text-align: center; text-wrap: balance; }
+  .bildzeile strong { color: var(--rot); font-size: 13px; font-weight: 700; white-space: nowrap; }
+
+  /* EINTRAGEN: vier Auswahlzeilen, Hinweis, „Prüfen“ */
+  .eintrag, .ordnen { padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+  .zeilen { display: flex; flex-direction: column; gap: 5px; }
+  .zeile { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 6px; align-items: center; }
+  .zeile-name { font-size: 13px; color: #9aa1bd; }
+  .optionen { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+  .opt {
+    min-height: 44px;
+    padding: 4px 2px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    font-size: 13.5px;
+    line-height: 1.2;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .opt[aria-pressed="true"] { border-color: var(--blue); background: rgba(74,158,255,0.22); font-weight: 600; }
+  .opt:disabled { cursor: default; opacity: 0.45; }
+  .opt:disabled[aria-pressed="true"] { opacity: 0.8; }
+
+  .hinweis {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.8em;
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--yellow);
+    text-wrap: balance;
+  }
+  .hinweis.still { color: var(--muted); }
+  .abschluss { padding: 4px 8px; }
+
+  /* ORDNEN: Kasten, Karten, drei Plätze */
+  .kasten {
+    font-size: 12.5px;
+    line-height: 1.4;
+    padding: 5px 9px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface2);
+    text-wrap: balance;
+  }
+  .stapel, .plaetze { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .stapel { min-height: 50px; padding: 2px; border-radius: 10px; border: 1.5px solid transparent; }
+  .stapel > .karte { grid-row: 1; }
+  .platz { display: grid; min-height: 50px; padding: 2px; border-radius: 10px; border: 1.5px dashed #5a6382; }
+  .platz > * { grid-area: 1 / 1; }
+  .platz.belegt { border-style: solid; border-color: var(--border); }
+  .platz.ziel, .stapel.ziel { border-color: var(--yellow); background: rgba(245,200,66,0.08); }
+  .platz-frei { min-height: 44px; border: 0; border-radius: 8px; background: none; cursor: pointer; }
+  .karte {
+    min-height: 44px;
+    padding: 4px 2px;
+    border-radius: 8px;
+    border: 1.5px solid #5a6382;
+    background: #2c3046;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .karte.gewaehlt { border-color: var(--yellow); box-shadow: 0 0 0 2px rgba(245,200,66,0.45); }
+  .karte.fest { cursor: default; border-color: var(--blue); }
+  .karte.wird-gezogen { opacity: 0.35; }
+  .geist {
+    position: fixed;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    border: 1.5px solid var(--yellow);
+    background: #2c3046;
+    font-size: 14px;
+    font-weight: 600;
+    pointer-events: none;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.55);
+  }
+  .skala { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #9aa1bd; padding: 0 4px; }
+
+  .ruecksetz-zeile { display: flex; justify-content: flex-end; gap: 8px; }
+  .ruecksetz-zeile .haupt, .ruecksetz-zeile .andere { flex: 1 1 auto; }
+  .taste.zurueck { padding: 6px 18px; }
+
+  /* TABELLE */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    padding: 6px 8px; text-align: left; font-size: 11px; font-family: var(--mono); font-weight: 500;
+    letter-spacing: 0.02em; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface2);
+  }
+  thead th:first-child { border-top-left-radius: var(--radius); }
+  thead th:last-child { border-top-right-radius: var(--radius); }
+  tbody tr.current-row { background: rgba(245,200,66,0.07); }
+  tbody tr:not(:last-child):not(.mit-zusatz) td { border-bottom: 1px solid var(--border); }
+  td { padding: 6px 8px; font-size: 13px; line-height: 1.35; vertical-align: top; height: 2.3em; }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  tr.zusatz td { padding-top: 0; height: auto; color: #b9bfd6; }
+  .vermerk { display: block; padding-left: 12px; font-size: 11px; font-weight: 400; line-height: 1.2; color: var(--muted); }
+  .row-indicator {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--yellow);
+    margin-right: 6px; vertical-align: middle; opacity: 0;
+  }
+  tbody tr.current-row .row-indicator { opacity: 1; }
+
+  /* FÜHRUNG (nur mit fuehrung=1 oder der Vorgabe aus dem Spiel) */
+  .fuehrung-kasten {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 14px;
+    background: #2b2817;
+    border: 1.5px solid var(--yellow);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  .fuehrung-teil { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
+  .fuehrung-text { font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); }
+
+  .taste.blinkt {
+    border-color: var(--yellow) !important;
+    animation: fuehrung-blink 1.1s ease-in-out infinite;
+  }
+  @keyframes fuehrung-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6); }
+  }
+
+  /* Mit Führung: Der Kasten ersetzt die Bedienzeile; Karten rollen unter den Kasten, nicht dahinter. */
+  .fuehrung-an .hint { display: none; }
+  .fuehrung-an [data-roll] { scroll-margin: calc(var(--fuehrung-hoehe, 70px) + 20px) 0 16px; }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knapper Kopf, größeres Bild im Verhältnis zur Höhe,
+     dichtere Zeilen. Schale, Auswahlzeilen, „Prüfen“, Hinweis und Tabelle passen zusammen. */
+  @media (min-width: 700px) and (max-height: 760px) {
+    :root { --bildmax: clamp(170px, calc(100vh - 276px), 460px); }
+    body { padding-top: 8px; }
+    .seite { gap: 8px; }
+    .label-tag { display: none; }
+    h1 { font-size: 18px; }
+    .subtitle { font-size: 12.5px; margin-top: 0; }
+    .fuehrung-an .subtitle { display: none; }
+    .sim { gap: 10px; }
+    .versuch { gap: 5px; }
+    .eintrag, .ordnen, .zeilen { gap: 4px; }
+    .hinweis { font-size: 12.5px; }
+    .bildzeile { font-size: 11.5px; line-height: 1.4; }
+    .bildzeile strong { font-size: 12.5px; }
+    td { padding: 3px 8px; font-size: 12.5px; height: 2.1em; }
+    thead th { padding: 3px 8px; }
+    .fuehrung-kasten { padding: 8px 14px; }
+    .fuehrung-an .sim > .spalte:first-child {
+      position: -webkit-sticky;
+      position: sticky;
+      top: calc(var(--fuehrung-hoehe, 62px) + 16px);
+    }
+  }
+
+  @media (min-width: 700px) and (max-width: 999px) and (max-height: 760px) {
+    body { padding-left: 10px; padding-right: 10px; }
+  }
+
+  @media (max-width: 699px) {
+    body { padding-left: 12px; padding-right: 12px; }
+    :root { --bildmax: clamp(200px, calc(100vh - 430px), 460px); }
+  }
+
+  @media (max-width: 520px) {
+    h1 { font-size: 19px; }
+    .zeile { grid-template-columns: 64px minmax(0, 1fr); }
+    .opt { font-size: 13px; }
+    .stoffwahl .taste, .karte { font-size: 13px; }
+    td, th { padding-left: 6px !important; padding-right: 6px !important; }
+    .reihenwahl .taste { font-size: 12.5px; padding-left: 4px; padding-right: 4px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+    .taste.blinkt { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7); }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="kopf">
+  <div class="label-tag">Chemie · Versuch</div>
+  <h1>Proben in Wasser</h1>
+  <p class="subtitle">Was ist zu beobachten?</p>
+  <p class="hint" id="bedienzeile">Stoff wählen → „In das Wasser geben“ → eintragen, was zu sehen war → „Prüfen“. Erst wenn die Einträge zum Versuch passen, steht die Zeile in der Tabelle.</p>
+</header>
+
+<div class="reihenwahl" id="reihenwahl" role="group" aria-label="Reihe wählen" hidden></div>
+
+<main class="sim">
+  <div class="spalte" id="spalteBild">
+    <!-- Phase beobachten: eine Schale -->
+    <section class="card versuch" id="versuchKarte" data-roll>
+      <div class="stoffwahl" id="stoffwahl" role="group" aria-label="Stoff wählen"></div>
+      <canvas class="bild" id="bildA" role="img" aria-label="Versuch: Glasschale mit Wasser hinter einer Schutzscheibe, darüber eine Lupe"></canvas>
+      <button type="button" class="taste haupt" id="tasteStart">In das Wasser geben</button>
+      <p class="bildzeile">Gleich große Stücke, gleich viel kaltes Wasser. Die Dauer ist gerafft. <strong>Nie selbst ausprobieren.</strong></p>
+    </section>
+
+    <!-- Sobald alle Zeilen feststehen: zwei Schalen nebeneinander -->
+    <section class="card versuch" id="vergleichKarte" data-roll hidden>
+      <div class="stoffwahl" id="paarwahl" role="group" aria-label="Zwei Stoffe wählen"></div>
+      <div class="paar">
+        <div class="paar-box">
+          <canvas class="bild" id="bildL" role="img" aria-label="Linker Versuch: Glasschale mit Wasser hinter einer Schutzscheibe, darüber eine Lupe"></canvas>
+          <p class="paar-name" id="nameL"></p>
+        </div>
+        <div class="paar-box">
+          <canvas class="bild" id="bildR" role="img" aria-label="Rechter Versuch: Glasschale mit Wasser hinter einer Schutzscheibe, darüber eine Lupe"></canvas>
+          <p class="paar-name" id="nameR"></p>
+        </div>
+      </div>
+      <button type="button" class="taste haupt" id="tasteBeide">Gleichzeitig starten</button>
+      <p class="bildzeile">Gleich große Stücke, gleich viel kaltes Wasser. Die Dauer ist gerafft. <strong>Nie selbst ausprobieren.</strong></p>
+    </section>
+  </div>
+
+  <div class="spalte" id="spalteEintrag">
+    <section class="card eintrag" id="eintragKarte" data-roll>
+      <div class="zeilen" id="zeilen"></div>
+      <p class="hinweis" id="hinweis" role="status" aria-live="polite"></p>
+      <button type="button" class="taste haupt" id="tastePruefen">Prüfen</button>
+    </section>
+
+    <section class="card ordnen" id="ordnenKarte" data-roll hidden>
+      <p class="kasten">Eine Reaktion ist heftiger, wenn in kurzer Zeit mehr Gas entsteht, das Stück schneller verschwindet oder eine Flamme zu sehen ist.</p>
+      <div class="stapel" id="stapel" role="group" aria-label="Karten, noch nicht gelegt"></div>
+      <div class="plaetze" id="plaetze"></div>
+      <div class="skala" aria-hidden="true"><span>am schwächsten</span><span>→</span><span>am heftigsten</span></div>
+      <p class="hinweis" id="hinweisOrdnen" role="status" aria-live="polite"></p>
+      <button type="button" class="taste haupt" id="tastePruefenOrdnen">Prüfen</button>
+    </section>
+
+    <section class="card abschluss" id="abschlussKarte" hidden>
+      <p class="hinweis" id="hinweisAbschluss" role="status" aria-live="polite"></p>
+    </section>
+
+    <div class="ruecksetz-zeile">
+      <button type="button" class="taste haupt" id="tasteWeiter" hidden>Weiter</button>
+      <button type="button" class="taste andere" id="tasteAndere" hidden></button>
+      <button type="button" class="taste zurueck" id="tasteZurueck">Zurücksetzen</button>
+    </div>
+
+    <section class="card table-wrap" id="tabelleKarte" data-roll>
+      <table>
+        <thead>
+          <tr><th>Stoff</th><th>Lage</th><th>Bewegung</th><th>Gas</th><th>Flamme</th></tr>
+        </thead>
+        <tbody id="tabelle"></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+
+</div>
+
+<script>
+  /* ---------- Stoffe, Spalten, Reihen ---------- */
+
+  // soll: Lage (1 schwimmt, 0 sinkt), Bewegung, Gas, Flamme · heftig: Rang für das Ordnen
+  // (nur innerhalb einer Reihe gültig; Calcium und Lithium stehen nie in derselben Reihe)
+  const STOFFE = {
+    li:       { name: 'Lithium',   nom: 'Lithium',      akk: 'Lithium',      bei: 'bei Lithium',   pron: 'es',  bild: 'li',   soll: [1, 1, 2, 0], heftig: 3 },
+    na:       { name: 'Natrium',   nom: 'Natrium',      akk: 'Natrium',      bei: 'bei Natrium',   pron: 'es',  bild: 'na',   soll: [1, 2, 2, 0], heftig: 4 },
+    k:        { name: 'Kalium',    nom: 'Kalium',       akk: 'Kalium',       bei: 'bei Kalium',    pron: 'es',  bild: 'k',    soll: [1, 2, 2, 3], heftig: 5 },
+    mg:       { name: 'Magnesium', nom: 'Magnesium',    akk: 'Magnesium',    bei: 'bei Magnesium', pron: 'es',  bild: 'mg',   soll: [0, 0, 1, 0], heftig: 1 },
+    ca:       { name: 'Calcium',   nom: 'Calcium',      akk: 'Calcium',      bei: 'bei Calcium',   pron: 'es',  bild: 'ca',   soll: [0, 0, 2, 0], heftig: 2 },
+    probe:    { name: 'Probe',     nom: 'Die Probe',    akk: 'die Probe',    bei: 'bei der Probe', pron: 'sie', bild: 'na',   soll: [1, 2, 2, 0], heftig: 0 },
+    kochsalz: { name: 'Kochsalz',  nom: 'Das Kochsalz', akk: 'das Kochsalz', bei: 'beim Kochsalz', pron: 'es',  bild: 'salz', soll: [0, 0, 0, 0], heftig: 0,
+                zusatz: 'Körnchen verschwinden, kein Gas' }
+  };
+
+  // Auswahl je Spalte, bei allen Stoffen gleich. id ist der Schlüssel in der Beobachtung B.
+  const SPALTEN = [
+    { id: 'schwimmt', name: 'Lage',     werte: [[1, 'schwimmt'], [0, 'sinkt']] },
+    { id: 'bewegung', name: 'Bewegung', werte: [[0, 'keine'], [1, 'langsam'], [2, 'schnell']], achte: 'auf die Bewegung' },
+    { id: 'gas',      name: 'Gas',      werte: [[0, 'keins'], [1, 'wenig'], [2, 'viel']],      achte: 'auf das Gas' },
+    { id: 'flamme',   name: 'Flamme',   werte: [[0, 'keine'], [1, 'rot'], [2, 'gelb'], [3, 'violett']], achte: 'auf die Flamme' }
+  ];
+
+  const REIHEN = {
+    alkali:    { stoffe: ['li', 'na', 'k'],      eintragen: ['li', 'na', 'k'],      gegeben: [],     ordnen: true },
+    erdalkali: { stoffe: ['mg', 'ca', 'na'],     eintragen: ['mg', 'ca'],           gegeben: ['na'], ordnen: true },
+    probe:     { stoffe: ['probe', 'kochsalz'],  eintragen: ['probe', 'kochsalz'],  gegeben: [],     ordnen: false }
+  };
+  const WAEHLBAR = ['alkali', 'erdalkali'];     // Reihen mit Taste und Adresse; probe nur über die Vorgabe
+  const PLATZ_NAME = ['Platz links, am schwächsten', 'Platz in der Mitte', 'Platz rechts, am heftigsten'];
+
+  const ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = id => document.getElementById(id);
+
+  /* ---------- Zustand ---------- */
+
+  // gelaufen: Versuch des Stoffs wurde gestartet · wahl: gewählte Einträge je Stoff ·
+  // fest: Beobachtung B der Zeilen, die feststehen · fehl: Prüfungen mit Fehler je Stoff ·
+  // paar: die zwei Stoffe der Schalen nebeneinander · plaetze: Karten auf den drei Plätzen
+  const zustand = { reihe: 'alkali' };
+  function leerZustand() {
+    Object.assign(zustand, { phase: 'beobachten', stoff: '', gelaufen: {}, wahl: {}, fest: {}, fehl: {}, hinweis: '',
+      paar: [], plaetze: [null, null, null], auswahl: null, fehlOrdnen: 0, geordnet: false, hinweisOrdnen: '',
+      weiterGemeldet: false });
+  }
+  leerZustand();
+
+  function reihe() { return REIHEN[zustand.reihe]; }
+  function wort(i, wert) { return SPALTEN[i].werte.find(w => w[0] === wert)[1]; }
+  function reihenTitel(r) { return REIHEN[r].stoffe.map(s => STOFFE[s].name).join(' · '); }
+  function alleFest() { return reihe().eintragen.every(s => zustand.fest[s]); }
+  function fertig() { return zustand.phase === 'vergleichen' || (zustand.phase === 'ordnen' && zustand.geordnet); }
+  function amAnfang() {
+    return zustand.phase === 'beobachten' && !zustand.stoff && !Object.keys(zustand.gelaufen).length
+        && !Object.keys(zustand.wahl).length && !Object.keys(zustand.fest).length;
+  }
+  // Eintragen geht nur beim gewählten Stoff, nach dem ersten Start seines Versuchs, bis die Zeile feststeht.
+  function eintragbar() {
+    const s = zustand.stoff;
+    return zustand.phase === 'beobachten' && !!s && reihe().eintragen.indexOf(s) >= 0 && !zustand.fest[s] && !!zustand.gelaufen[s];
+  }
+  function vollstaendig(s) { const w = zustand.wahl[s]; return !!w && SPALTEN.every((sp, i) => w[i] !== undefined); }
+  function beobachtung(s) {
+    const w = zustand.wahl[s], b = {};
+    SPALTEN.forEach((sp, i) => { b[sp.id] = w[i]; });
+    b.fehlversuche = zustand.fehl[s] || 0;
+    return b;
+  }
+
+  /* =====================================================================
+     BILD — eine Zeichnung, die allein aus der vergangenen Zeit folgt.
+     Welt: 300 × 300 Einheiten. t < 0: Das Stück hängt noch an der Pinzette.
+     ===================================================================== */
+
+  const WL = 188, BODEN = 277, LINKS = 27, RECHTS = 273;     // Wasserlinie, Boden und Wände innen
+  const HALT = { x: 120, y: 128 };                           // hier hängt das Stück vor dem Versuch
+  const LUPE = { x: 226, y: 70, r: 58, mal: 3 };
+  const FALL = 0.35, SINK = 0.9;                             // Sekunden bis zum Wasser und bis zum Boden
+  const SCHRIFT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+
+  // dauer: Sekunden vom Wasser bis zum Verschwinden · blasen: Bläschen je Sekunde ·
+  // spritzer: jedes wievielte Bläschen ein Tröpfchen über dem Wasser ist (0 = keins) ·
+  // a1, f1, p1, a2, f2: Bahn auf dem Wasser (Weite, Schwingungen je Sekunde, Anfang)
+  const BILDER = {
+    li:   { art: 'schwimmt', dauer: 10,  blasen: 30, spritzer: 0, schmilzt: false, flamme: false, a1: 80, f1: 0.06, p1: -0.4,  a2: 10, f2: 0.23,
+            hell: '#d7dae2', dunkel: '#8d92a3', kante: '#787d8f' },
+    na:   { art: 'schwimmt', dauer: 6,   blasen: 46, spritzer: 3, schmilzt: true,  flamme: false, a1: 80, f1: 0.42, p1: -0.35, a2: 22, f2: 0.95,
+            hell: '#cbcfda', dunkel: '#858b9d', kante: '#70768a' },
+    k:    { art: 'schwimmt', dauer: 3.2, blasen: 62, spritzer: 2, schmilzt: true,  flamme: true,  a1: 80, f1: 0.5,  p1: -0.35, a2: 22, f2: 1.05,
+            hell: '#c4c9d8', dunkel: '#7f869b', kante: '#6b7288' },
+    mg:   { art: 'sinkt', ende: 10, hoch: 2.4 },
+    ca:   { art: 'sinkt', ende: 10, hoch: 6.6, blasen: 18, trueb: true, hell: '#b4b4ab', dunkel: '#77776f', kante: '#5d5d57' },
+    salz: { art: 'salz', dauer: 7.5 }
+  };
+  const FORM = [[-1, -0.45], [-0.45, -1], [0.55, -0.9], [1, -0.15], [0.72, 0.85], [-0.55, 1], [-1, 0.4]];   // Umriss eines Stücks
+  const MG_ORTE = [-8, -2.8, 3.2, 8.4];                        // Stellen auf dem Magnesium, an denen Bläschen wachsen
+  const KORN = [-11, -7.2, -3.6, 0.2, 3.8, 7.4, 11];       // Körnchen
+
+  // Fester „Zufall“: dieselbe Zahl für dasselbe Bläschen, damit das Bild nur von der Zeit abhängt.
+  function zufall(i, k) { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }
+
+  // Gesamtdauer eines Versuchs in Sekunden (höchstens etwa 12).
+  function gesamt(id) {
+    const b = BILDER[id];
+    return b.art === 'schwimmt' ? FALL + b.dauer + 0.7 : b.art === 'salz' ? FALL + SINK + b.dauer + 0.4 : b.ende;
+  }
+
+  // Ort des schwimmenden Stücks auf dem Wasser, tau Sekunden nach dem Eintauchen.
+  function bahn(b, tau) {
+    return HALT.x + b.a1 * (Math.sin(6.2832 * b.f1 * tau + b.p1) - Math.sin(b.p1)) + b.a2 * Math.sin(6.2832 * b.f2 * tau);
+  }
+
+  // Lage des Stücks: x, y, gr (Größe 1 bis 0), rund (0 kantig bis 1 Kugel), tau (Zeit im Wasser, vorher -1).
+  function stueck(id, t) {
+    const b = BILDER[id], oben = b.art === 'schwimmt' ? WL - 1 : WL;
+    if (t < 0) return { x: HALT.x, y: HALT.y, gr: 1, rund: 0, tau: -1 };
+    if (t < FALL) { const u = t / FALL; return { x: HALT.x, y: HALT.y + (oben - HALT.y) * u * u, gr: 1, rund: 0, tau: -1 }; }
+    const tau = t - FALL;
+    if (b.art === 'schwimmt') {
+      const p = Math.min(1, tau / b.dauer);
+      return { x: bahn(b, Math.min(tau, b.dauer)), y: oben + (p < 1 ? 1.3 * Math.sin(6.3 * tau) : 0),
+               gr: Math.sqrt(1 - p), rund: b.schmilzt ? Math.min(1, tau / 0.5) : 0, tau: tau };
+    }
+    const u = Math.min(1, tau / SINK), e = 1 - (1 - u) * (1 - u);
+    const gr = b.trueb ? 1 - 0.15 * Math.min(1, tau / 9.65) : 1;
+    return { x: HALT.x + 5 * Math.sin(u * 4.7) * (1 - u), y: WL + (BODEN - (b.hoch || 2) * gr - WL) * e, gr: gr, rund: 0, tau: tau };
+  }
+
+  // Lage und Größe eines Körnchens. Die Körnchen fallen kurz nacheinander und werden im Wasser kleiner.
+  function korn(k, t) {
+    const b = BILDER.salz, tk = t - 0.04 * k;
+    const x0 = HALT.x + KORN[k] * 0.8, y0 = HALT.y - 2.1 - (k % 2) * 2.9;
+    if (t < 0 || tk < 0) return { x: x0, y: y0, gr: 4 };
+    if (tk < FALL) { const u = tk / FALL; return { x: x0, y: y0 + (WL - y0) * u * u, gr: 4 }; }
+    const tau = tk - FALL, u = Math.min(1, tau / SINK), e = 1 - (1 - u) * (1 - u);
+    const weg = SINK + b.dauer * (0.5 + 0.5 * zufall(k, 9));
+    return { x: x0 + (KORN[k] * 0.2 + 2 * Math.sin(u * 5 + k)) * u, y: WL + (BODEN - 2.1 - WL) * e,
+             gr: 4 * Math.sqrt(Math.max(0, 1 - tau / weg)) };
+  }
+
+  // Mitte der Lupe: das Stück, auch wenn es sich bewegt; danach die Stelle, an der es zuletzt war.
+  function fokus(id, t) {
+    if (!id) return { x: HALT.x, y: WL };
+    if (BILDER[id].art === 'salz') { const m = korn(3, t); return { x: HALT.x, y: m.y - 1 }; }
+    const s = stueck(id, t), b = BILDER[id];
+    return { x: s.x, y: s.y - (b.art === 'schwimmt' && s.tau >= 0 ? (b.flamme ? 10 : 4) : 0) };
+  }
+
+  function kreis(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); }
+
+  function blase(ctx, x, y, r, a) {
+    ctx.globalAlpha = a;
+    kreis(ctx, x, y, r);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill();
+    ctx.strokeStyle = '#eef5ff'; ctx.lineWidth = 0.45; ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  function brocken(ctx, x, y, hw, hh, b, a) {
+    ctx.globalAlpha = a;
+    ctx.beginPath();
+    FORM.forEach((p, i) => { const X = x + p[0] * hw, Y = y + p[1] * hh; if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); });
+    ctx.closePath();
+    const g = ctx.createLinearGradient(x - hw, y - hh, x + hw, y + hh);
+    g.addColorStop(0, b.hell); g.addColorStop(1, b.dunkel);
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = b.kante; ctx.lineWidth = 0.6; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 0.5;       // helle Schnittkante
+    ctx.beginPath(); ctx.moveTo(x - 0.45 * hw, y - hh); ctx.lineTo(x + 0.1 * hw, y - 0.1 * hh); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  function kugel(ctx, x, y, r, b, a) {
+    ctx.globalAlpha = a;
+    const g = ctx.createRadialGradient(x - 0.35 * r, y - 0.4 * r, 0.1 * r, x, y, r);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, b.hell); g.addColorStop(1, b.dunkel);
+    kreis(ctx, x, y, r); ctx.fillStyle = g; ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  // Magnesium: blanker Streifen
+  function streifen(ctx, x, y) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-0.04);
+    const g = ctx.createLinearGradient(0, -2.4, 0, 2.4);
+    g.addColorStop(0, '#f7f9fc'); g.addColorStop(1, '#a8aebd');
+    ctx.fillStyle = g; ctx.fillRect(-11, -2.4, 22, 4.8);
+    ctx.strokeStyle = '#7d8496'; ctx.lineWidth = 0.4; ctx.strokeRect(-11, -2.4, 22, 4.8);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(-8, -1.6, 7, 0.8);
+    ctx.restore();
+  }
+
+  function maleStueck(ctx, id, b, s) {
+    const g = s.gr;
+    if (g <= 0.02) return;
+    if (b.art === 'schwimmt') {
+      if (s.rund < 1) brocken(ctx, s.x, s.y - 1.5 * g, 10.5 * g, 7 * g, b, 1 - s.rund);
+      if (s.rund > 0) kugel(ctx, s.x, s.y - 2 * g, 8 * g, b, s.rund);
+    } else if (id === 'mg') streifen(ctx, s.x, s.y);
+    else brocken(ctx, s.x, s.y, 9.5 * g, 6.6 * g, b, 1);
+  }
+
+  function maleSalz(ctx, t) {
+    for (let k = 0; k < KORN.length; k++) {
+      const m = korn(k, t);
+      if (m.gr < 0.25) continue;
+      ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(k * 0.7);
+      ctx.fillStyle = '#f4f6fa'; ctx.fillRect(-m.gr / 2, -m.gr / 2, m.gr, m.gr);
+      ctx.strokeStyle = '#a9b1c4'; ctx.lineWidth = 0.35; ctx.strokeRect(-m.gr / 2, -m.gr / 2, m.gr, m.gr);
+      ctx.restore();
+    }
+  }
+
+  // Schwimmendes Stück: Bläschen entstehen am Stück und bleiben kurz an der Oberfläche stehen.
+  // Hinter einem schnellen Stück entsteht so eine Spur.
+  function blasenSchwimmt(ctx, b, tau) {
+    const leben = 0.7, n1 = Math.floor(tau * b.blasen), n0 = Math.max(0, Math.floor((tau - leben) * b.blasen) - 1);
+    for (let i = n0; i <= n1; i++) {
+      const geb = (i + zufall(i, 1)) / b.blasen, alter = tau - geb;
+      if (alter < 0 || alter > leben || geb >= b.dauer) continue;
+      const gr = Math.sqrt(1 - geb / b.dauer);
+      if (zufall(i, 7) > 0.35 + 0.65 * gr) continue;                    // kleineres Stück, weniger Gas
+      const tropfen = b.spritzer > 0 && i % b.spritzer === 0;
+      // Jedes zweite Bläschen bleibt am Stück, die übrigen bleiben stehen, wo sie entstanden sind.
+      const x0 = bahn(b, !tropfen && i % 2 ? Math.min(tau, b.dauer) : geb) + (zufall(i, 2) - 0.5) * (22 * gr + 10);
+      const a = Math.min(1, 1.6 * (1 - alter / leben));
+      if (tropfen) {                                                     // Tröpfchen über dem Wasser
+        const v = 50 + 34 * zufall(i, 3), y = WL - 1 - (v * alter - 160 * alter * alter);
+        if (y > WL) continue;
+        ctx.globalAlpha = a; kreis(ctx, x0 + (zufall(i, 4) - 0.5) * 44 * alter, y, 0.8);
+        ctx.fillStyle = '#dfeeff'; ctx.fill(); ctx.globalAlpha = 1;
+      } else {
+        blase(ctx, x0, Math.max(WL - 0.8, WL + 2 + 8 * zufall(i, 3) - 26 * alter), 1 + 1.7 * zufall(i, 4), a);
+      }
+    }
+  }
+
+  // Calcium: stetiger Strom von Bläschen vom Stück bis zur Oberfläche.
+  function blasenStrom(ctx, id, b, tau) {
+    const leben = 1.6, n1 = Math.floor(tau * b.blasen), n0 = Math.max(0, Math.floor((tau - leben) * b.blasen) - 1);
+    for (let i = n0; i <= n1; i++) {
+      const geb = (i + zufall(i, 1)) / b.blasen, alter = tau - geb;
+      if (alter < 0 || alter > leben) continue;
+      const s0 = stueck(id, FALL + geb), y = s0.y - 5.5 - (58 + 26 * zufall(i, 3)) * alter;
+      if (y < WL + 1) continue;
+      blase(ctx, s0.x + (zufall(i, 2) - 0.5) * 17 + 2.2 * Math.sin(alter * 8 + i), y, 1.1 + 1.3 * zufall(i, 4), 1);
+    }
+  }
+
+  // Magnesium: an vier Stellen wächst je ein Bläschen, löst sich und steigt auf.
+  function blasenEinzeln(ctx, s, tau) {
+    MG_ORTE.forEach(function (dx, k) {
+      const zyklus = 3.4 + 1.9 * zufall(k, 5), u = tau - 0.5 * k - 0.3;
+      if (u < 0) return;
+      const ph = u % zyklus, wachsen = zyklus - 1.5;
+      if (ph < wachsen) { const r = 0.4 + 1.7 * ph / wachsen; blase(ctx, s.x + dx, s.y - 2.7 - r, r, 1); return; }
+      const alter = ph - wachsen, y = s.y - 4.8 - 58 * alter;
+      if (y > WL + 1) blase(ctx, s.x + dx + 1.6 * Math.sin(alter * 8 + k), y, 2.1, 1);
+    });
+  }
+
+  // Violette Flamme über dem Kalium; sie wiegt sich langsamer als dreimal je Sekunde.
+  function maleFlamme(ctx, x, y, gr, tau) {
+    const s = (0.5 + 0.5 * gr) * Math.min(1, tau / 0.15);
+    const h = 26 * s * (0.88 + 0.12 * Math.sin(7.5 * tau)), w = 5.2 * s, kipp = 2.6 * s * Math.sin(5 * tau + 1);
+    const hof = ctx.createRadialGradient(x, y - h * 0.4, 1, x, y - h * 0.4, 20 * s + 1);
+    hof.addColorStop(0, 'rgba(176,124,255,0.3)'); hof.addColorStop(1, 'rgba(176,124,255,0)');
+    ctx.fillStyle = hof; kreis(ctx, x, y - h * 0.4, 20 * s + 1); ctx.fill();
+    const g = ctx.createLinearGradient(0, y, 0, y - h);
+    g.addColorStop(0, '#fff4ff'); g.addColorStop(0.3, '#e4c3ff'); g.addColorStop(0.72, '#b07cff'); g.addColorStop(1, 'rgba(150,90,255,0)');
+    ctx.beginPath();
+    ctx.moveTo(x - w, y);
+    ctx.bezierCurveTo(x - w * 1.25, y - h * 0.45, x + kipp - w * 0.2, y - h * 0.75, x + kipp, y - h);
+    ctx.bezierCurveTo(x + kipp + w * 0.2, y - h * 0.75, x + w * 1.25, y - h * 0.45, x + w, y);
+    ctx.quadraticCurveTo(x, y + w * 0.7, x - w, y);
+    ctx.fillStyle = g; ctx.fill();
+  }
+
+  // Pinzette bzw. Spatel: hält das Stück vor dem Versuch und zieht sich danach zurück.
+  function maleHalter(ctx, b, t) {
+    const u = t < 0 ? 0 : Math.min(1, t / 0.45);
+    if (u >= 1) return;
+    ctx.save();
+    ctx.globalAlpha = 1 - u; ctx.translate(-34 * u, -52 * u);
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#9299b0';
+    if (b.art === 'salz') {
+      ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(HALT.x - 82, 18); ctx.lineTo(HALT.x - 13, HALT.y + 1.5); ctx.stroke();
+      ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(HALT.x - 13, HALT.y + 1.5); ctx.lineTo(HALT.x + 12, HALT.y + 1.5); ctx.stroke();
+    } else {
+      const auf = 4 * u, hoch = BILDER.mg === b ? 2 : 5;
+      ctx.lineWidth = 2; ctx.beginPath();
+      ctx.moveTo(HALT.x - 62, -8); ctx.lineTo(HALT.x - 4 - auf, HALT.y - hoch);
+      ctx.moveTo(HALT.x - 50, -8); ctx.lineTo(HALT.x + 4 + auf, HALT.y - hoch);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Tisch, Wasser, Stoff, Bläschen, Flamme, Glasschale, Pinzette. Ohne Scheibe und ohne Lupe:
+  // So wird die Welt einmal normal und einmal vergrößert in die Lupe gezeichnet.
+  function maleWelt(ctx, id, t) {
+    const b = id ? BILDER[id] : null, s = b && b.art !== 'salz' ? stueck(id, t) : null;
+    const tau = b ? (b.art === 'salz' ? t - FALL : s.tau) : -1;
+
+    ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+    ctx.fillStyle = '#1c202c'; ctx.fillRect(-300, 284, 900, 80);
+    ctx.fillStyle = '#394060'; ctx.fillRect(-300, 284, 900, 1.2);
+
+    ctx.beginPath();
+    ctx.moveTo(LINKS, WL); ctx.lineTo(LINKS, 268); ctx.quadraticCurveTo(LINKS, BODEN, 38, BODEN);
+    ctx.lineTo(262, BODEN); ctx.quadraticCurveTo(RECHTS, BODEN, RECHTS, 268); ctx.lineTo(RECHTS, WL); ctx.closePath();
+    ctx.fillStyle = 'rgba(74,158,255,0.2)'; ctx.fill();
+    if (b && b.trueb && tau > 0) {                                       // Calcium: Das Wasser wird langsam trüb.
+      const a = 0.34 * Math.min(1, tau / 9);
+      ctx.save(); ctx.clip();
+      ctx.fillStyle = 'rgba(236,240,244,' + (a * 0.7).toFixed(3) + ')'; ctx.fillRect(LINKS, WL, RECHTS - LINKS, BODEN - WL);
+      const g = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, 30 + 110 * Math.min(1, tau / 9));
+      g.addColorStop(0, 'rgba(240,243,246,' + a.toFixed(3) + ')'); g.addColorStop(1, 'rgba(240,243,246,0)');
+      ctx.fillStyle = g; ctx.fillRect(LINKS, WL, RECHTS - LINKS, BODEN - WL);
+      ctx.restore();
+    }
+    ctx.strokeStyle = 'rgba(170,210,255,0.9)'; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(LINKS, WL); ctx.lineTo(RECHTS, WL); ctx.stroke();
+
+    if (b) {
+      if (b.art === 'salz') maleSalz(ctx, t); else maleStueck(ctx, id, b, s);
+      if (tau >= 0 && b.art === 'schwimmt') {
+        blasenSchwimmt(ctx, b, tau);
+        if (b.flamme && s.gr > 0.02) maleFlamme(ctx, s.x, s.y - 9.2 * s.gr, s.gr, tau);
+        if (b.flamme && tau >= b.dauer && tau < b.dauer + 0.35) {        // am Ende ein kleiner Funke
+          const u = (tau - b.dauer) / 0.35, x = bahn(b, b.dauer), y = WL - 3;
+          ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 0.9; ctx.globalAlpha = 1 - u; ctx.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const w = i * 1.047 + 0.3;
+            ctx.moveTo(x + Math.cos(w) * (1.5 + 3 * u), y + Math.sin(w) * (1.5 + 3 * u));
+            ctx.lineTo(x + Math.cos(w) * (4 + 6 * u), y + Math.sin(w) * (4 + 6 * u));
+          }
+          ctx.stroke(); ctx.globalAlpha = 1;
+        }
+      }
+      if (tau >= 0 && id === 'ca') blasenStrom(ctx, id, b, tau);
+      if (tau >= 0 && id === 'mg') blasenEinzeln(ctx, s, tau);
+    }
+
+    ctx.strokeStyle = 'rgba(196,214,238,0.8)'; ctx.lineWidth = 3.4; ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.moveTo(24.5, 158); ctx.lineTo(24.5, 268); ctx.quadraticCurveTo(24.5, 279.5, 38, 279.5);
+    ctx.lineTo(262, 279.5); ctx.quadraticCurveTo(275.5, 279.5, 275.5, 268); ctx.lineTo(275.5, 158); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(31.5, 166); ctx.lineTo(31.5, 250); ctx.stroke();
+
+    if (b) maleHalter(ctx, b, t);
+  }
+
+  // Schutzscheibe vor der Schale. Die Beschriftung steht nur, wenn sie mindestens 11 px groß sein kann.
+  function maleScheibe(ctx, seite) {
+    ctx.fillStyle = 'rgba(210,228,255,0.045)'; ctx.fillRect(6, 138, 288, 153);
+    ctx.strokeStyle = 'rgba(200,222,255,0.55)'; ctx.lineWidth = 1.3; ctx.strokeRect(6, 138, 288, 153);
+    ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.lineWidth = 5; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.moveTo(250, 141); ctx.lineTo(214, 200); ctx.moveTo(268, 141); ctx.lineTo(246, 177); ctx.stroke();
+    ctx.fillStyle = '#4a5170'; ctx.fillRect(22, 289, 26, 6); ctx.fillRect(252, 289, 26, 6);
+    if (seite >= 250) {
+      const px = Math.max(11, seite / 300 * 9.5);
+      ctx.font = '600 ' + (px * 300 / seite).toFixed(2) + 'px ' + SCHRIFT;
+      ctx.fillStyle = 'rgba(200,222,255,0.85)'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      ctx.fillText('Schutzscheibe', 11, 141.5);
+    }
+  }
+
+  // Zeichnet eine Szene: Welt, Scheibe, Zeiger auf das Stück und die Lupe mit der vergrößerten Welt.
+  function male(sz) {
+    const c = sz.canvas, seite = c.clientWidth;
+    if (!seite) return;
+    if (c.style.height !== seite + 'px') c.style.height = seite + 'px';
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5), px = Math.round(seite * dpr);
+    if (c.width !== px || c.height !== px) { c.width = px; c.height = px; }
+    const ctx = sz.ctx, id = sz.stoff ? STOFFE[sz.stoff].bild : '', t = sz.t, m = px / 300;
+    ctx.setTransform(m, 0, 0, m, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#0d1017'; ctx.fillRect(0, 0, 300, 300);
+    maleWelt(ctx, id, t);
+    maleScheibe(ctx, seite);
+
+    const f = fokus(id, t), rr = LUPE.r / LUPE.mal;
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 0.8; ctx.setLineDash([3, 2.5]);
+    kreis(ctx, f.x, f.y, rr); ctx.stroke();
+    const dx = LUPE.x - f.x, dy = LUPE.y - f.y, d = Math.hypot(dx, dy);
+    if (d > rr + LUPE.r) {
+      ctx.beginPath(); ctx.moveTo(f.x + dx / d * rr, f.y + dy / d * rr);
+      ctx.lineTo(LUPE.x - dx / d * LUPE.r, LUPE.y - dy / d * LUPE.r); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    ctx.save();
+    kreis(ctx, LUPE.x, LUPE.y, LUPE.r); ctx.clip();
+    ctx.fillStyle = '#0d1017'; ctx.fillRect(LUPE.x - LUPE.r, LUPE.y - LUPE.r, 2 * LUPE.r, 2 * LUPE.r);
+    ctx.translate(LUPE.x, LUPE.y); ctx.scale(LUPE.mal, LUPE.mal); ctx.translate(-f.x, -f.y);
+    maleWelt(ctx, id, t);
+    ctx.restore();
+
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#6d7594'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(LUPE.x + 0.788 * LUPE.r, LUPE.y - 0.616 * LUPE.r);
+    ctx.lineTo(LUPE.x + 0.788 * (LUPE.r + 19), LUPE.y - 0.616 * (LUPE.r + 19)); ctx.stroke();
+    ctx.strokeStyle = '#aab1c9'; ctx.lineWidth = 3; kreis(ctx, LUPE.x, LUPE.y, LUPE.r); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(LUPE.x, LUPE.y, LUPE.r - 5, 3.5, 4.5); ctx.stroke();
+  }
+
+  /* ---------- Szenen und Zeitgeber ---------- */
+
+  // start: Zeitpunkt des Starts (null = steht) · t: Zeit im Versuch in Sekunden (-1 = noch nicht gestartet)
+  function szene(id) { const c = $(id); return { canvas: c, ctx: c.getContext('2d'), stoff: '', start: null, t: -1 }; }
+  const A = szene('bildA'), L = szene('bildL'), R = szene('bildR');
+  const SZENEN = [A, L, R];
+  let takt = null;
+
+  function laeuft(sz) { return sz.start !== null; }
+  function maleAlle() { SZENEN.forEach(male); }
+  function halte(sz) { sz.start = null; }
+  function belege(sz, stoff) { sz.start = null; sz.stoff = stoff; sz.t = -1; }
+
+  // Der Versuch läuft über einen Zeitgeber und die vergangene Zeit (nicht über Bildwechsel des
+  // Browsers), damit er auch in einem verdeckten Fenster zu Ende läuft.
+  function tick() {
+    takt = null;
+    const jetzt = performance.now();
+    let offen = false, ende = false;
+    SZENEN.forEach(function (sz) {
+      if (sz.start === null) return;
+      const t = (jetzt - sz.start) / 1000, T = gesamt(STOFFE[sz.stoff].bild);
+      if (t >= T) { sz.t = T; sz.start = null; ende = true; } else { sz.t = t; offen = true; }
+      male(sz);
+    });
+    if (ende) zeichnen();
+    if (offen) takt = setTimeout(tick, ruhig ? 400 : 33);
+  }
+  function starte(liste) {
+    const jetzt = performance.now();
+    liste.forEach(function (sz) { sz.start = jetzt; sz.t = 0; });
+    if (takt === null) takt = setTimeout(tick, 0);
+  }
+
+  /* ---------- Bedienung: beobachten und eintragen ---------- */
+
+  function waehleStoff(s) {
+    if (zustand.phase !== 'beobachten' || s === zustand.stoff) return;
+    belege(A, s);
+    zustand.stoff = s;
+    zustand.hinweis = '';
+    zeichnen();
+  }
+
+  function gib() {
+    const s = zustand.stoff;
+    if (zustand.phase !== 'beobachten' || !s || laeuft(A)) return;
+    zustand.gelaufen[s] = true;
+    starte([A]);
+    zeichnen();
+  }
+
+  function waehleWert(i, wert) {
+    if (!eintragbar()) return;
+    const s = zustand.stoff;
+    if (!zustand.wahl[s]) zustand.wahl[s] = [];
+    zustand.wahl[s][i] = wert;
+    zustand.hinweis = '';             // eine Änderung löscht den Hinweis
+    zeichnen();
+  }
+
+  // Vergleicht die vier Einträge mit dem gezeigten Versuch. Beim ersten Fehler an einem Stoff ein
+  // allgemeiner Hinweis, danach die erste Spalte, die nicht passt. Die passende Angabe fällt nie.
+  function pruefen() {
+    const s = zustand.stoff;
+    if (!eintragbar() || !vollstaendig(s)) return;
+    const S = STOFFE[s], w = zustand.wahl[s];
+    const falsch = SPALTEN.findIndex((sp, i) => w[i] !== S.soll[i]);
+    if (falsch >= 0) {
+      zustand.fehl[s] = (zustand.fehl[s] || 0) + 1;
+      const bei = S.bei.charAt(0).toUpperCase() + S.bei.slice(1);
+      zustand.hinweis = zustand.fehl[s] === 1
+        ? bei + ' passt noch nicht alles zum Versuch. Sieh ihn dir noch einmal an.'
+        : 'Achte ' + S.bei + ' ' + (SPALTEN[falsch].achte || 'darauf, ob ' + S.pron + ' schwimmt oder sinkt') + '.';
+      zeichnen();
+      return;
+    }
+    const b = beobachtung(s);
+    zustand.fest[s] = b;
+    zustand.hinweis = 'Die Beobachtungen passen zum Versuch.';
+    BRUECKE.meilenstein('stoff_eingetragen', { stoff: s, beobachtung: b });
+    if (alleFest()) naechstePhase();
+    zeichnen();
+  }
+
+  // Alle Zeilen stehen fest: zwei Schalen nebeneinander, in den Reihen mit Ordnen dazu die Plätze.
+  function naechstePhase() {
+    const R0 = reihe();
+    SZENEN.forEach(function (sz) { belege(sz, ''); });
+    zustand.phase = R0.ordnen ? 'ordnen' : 'vergleichen';
+    zustand.stoff = '';
+    zustand.hinweisOrdnen = zustand.hinweis;
+    zustand.hinweis = '';
+    zustand.paar = R0.stoffe.length === 2 ? R0.stoffe.slice() : [];
+    belegePaar();
+  }
+
+  /* ---------- Bedienung: zwei Schalen nebeneinander ---------- */
+
+  function belegePaar() {
+    const folge = reihe().stoffe.filter(s => zustand.paar.indexOf(s) >= 0);
+    belege(L, folge[0] || '');
+    belege(R, folge[1] || '');
+  }
+
+  // Zwei Stoffe wählen; ein dritter ersetzt den, der am längsten gewählt ist.
+  function waehlePaar(s) {
+    if (zustand.phase === 'beobachten') return;
+    const i = zustand.paar.indexOf(s);
+    if (i >= 0) zustand.paar.splice(i, 1);
+    else { if (zustand.paar.length === 2) zustand.paar.shift(); zustand.paar.push(s); }
+    belegePaar();
+    zeichnen();
+  }
+
+  function starteBeide() {
+    if (zustand.phase === 'beobachten' || zustand.paar.length < 2 || laeuft(L) || laeuft(R)) return;
+    starte([L, R]);
+    zeichnen();
+  }
+
+  /* ---------- Bedienung: ordnen ---------- */
+
+  let zug = null;              // läuft, solange eine Karte gezogen wird
+  let klickSperre = false;     // nach dem Ziehen zählt das Loslassen nicht als Tipp
+
+  function karteEl(s) { return document.querySelector('button.karte[data-stoff="' + s + '"]'); }
+
+  // Legt die Karte s auf Platz i. Liegt dort schon eine, tauschen die beiden; kam s aus dem Stapel,
+  // geht die andere dorthin zurück.
+  function lege(s, i) {
+    const von = zustand.plaetze.indexOf(s), dort = zustand.plaetze[i];
+    zustand.auswahl = null;
+    if (von === i) return;
+    zustand.plaetze[i] = s;
+    if (von >= 0) zustand.plaetze[von] = dort;
+    zustand.hinweisOrdnen = '';
+  }
+
+  function zurueckLegen(s) {
+    const von = zustand.plaetze.indexOf(s);
+    zustand.auswahl = null;
+    if (von < 0) return;
+    zustand.plaetze[von] = null;
+    zustand.hinweisOrdnen = '';
+  }
+
+  function karteTippen(s) {
+    if (klickSperre || zustand.geordnet) return;
+    const a = zustand.auswahl;
+    if (!a) zustand.auswahl = s;
+    else if (a === s) zustand.auswahl = null;
+    else if (zustand.plaetze.indexOf(s) >= 0) lege(a, zustand.plaetze.indexOf(s));
+    else zustand.auswahl = s;
+    zeichnen();
+  }
+
+  function platzTippen(i) {
+    const s = zustand.auswahl;
+    if (zustand.geordnet || !s) return;
+    lege(s, i);
+    zeichnen();
+    if (!document.activeElement || document.activeElement === document.body || document.activeElement.hidden) karteEl(s).focus();
+  }
+
+  function stapelTippen() {
+    if (zustand.geordnet || !zustand.auswahl) return;
+    zurueckLegen(zustand.auswahl);
+    zeichnen();
+  }
+
+  function zielBei(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el || !el.closest) return null;
+    const p = el.closest('.platz');
+    if (p) return { el: p, platz: Number(p.dataset.platz) };
+    const st = el.closest('#stapel');
+    return st ? { el: st, stapel: true } : null;
+  }
+
+  function zielMarke(ziel) {
+    document.querySelectorAll('.ziel').forEach(function (el) { if (!ziel || el !== ziel.el) el.classList.remove('ziel'); });
+    if (ziel) ziel.el.classList.add('ziel');
+  }
+
+  function zugStart(ev, s) {
+    if (zustand.geordnet || ev.button > 0 || zug) return;
+    zug = { stoff: s, el: ev.currentTarget, x0: ev.clientX, y0: ev.clientY, id: ev.pointerId, geist: null, zieht: false, dx: 0, dy: 0 };
+    try { zug.el.setPointerCapture(ev.pointerId); } catch (f) { /* ältere Browser */ }
+  }
+
+  function zugBewegt(ev) {
+    if (!zug || ev.pointerId !== zug.id) return;
+    if (!zug.zieht) {
+      if (Math.hypot(ev.clientX - zug.x0, ev.clientY - zug.y0) < 8) return;
+      const r = zug.el.getBoundingClientRect(), g = document.createElement('div');
+      g.className = 'geist'; g.setAttribute('aria-hidden', 'true');
+      g.textContent = STOFFE[zug.stoff].name;
+      g.style.width = r.width + 'px'; g.style.height = r.height + 'px';
+      document.body.appendChild(g);
+      zug.geist = g; zug.zieht = true; zug.dx = zug.x0 - r.left; zug.dy = zug.y0 - r.top;
+      zug.el.classList.add('wird-gezogen');
+    }
+    zug.geist.style.left = (ev.clientX - zug.dx) + 'px';
+    zug.geist.style.top = (ev.clientY - zug.dy) + 'px';
+    zielMarke(zielBei(ev.clientX, ev.clientY));
+  }
+
+  function zugEnde(ev, abbruch) {
+    if (!zug || (ev && ev.pointerId !== zug.id)) return;
+    const z = zug;
+    zug = null;
+    try { z.el.releasePointerCapture(z.id); } catch (f) { /* ältere Browser */ }
+    if (!z.zieht) return;                        // nur ein Tipp: Das erledigt das Klick-Ereignis.
+    z.geist.remove();
+    z.el.classList.remove('wird-gezogen');
+    zielMarke(null);
+    klickSperre = true;
+    setTimeout(function () { klickSperre = false; }, 80);
+    if (!abbruch && ev && !zustand.geordnet) {
+      const ziel = zielBei(ev.clientX, ev.clientY);
+      if (ziel && ziel.stapel) zurueckLegen(z.stoff);
+      else if (ziel) lege(z.stoff, ziel.platz);
+    }
+    zustand.auswahl = null;
+    zeichnen();
+  }
+
+  // Beim ersten Fehler ein allgemeiner Hinweis, danach das erste Paar in der falschen Reihenfolge.
+  // Die Namen stehen alphabetisch, damit der Satz die Reihenfolge nicht verrät.
+  function pruefeOrdnung() {
+    const p = zustand.plaetze;
+    if (zustand.phase !== 'ordnen' || zustand.geordnet || p.some(s => !s)) return;
+    let paar = null;
+    for (let i = 0; i < 2 && !paar; i++) if (STOFFE[p[i]].heftig > STOFFE[p[i + 1]].heftig) paar = [p[i], p[i + 1]];
+    zustand.auswahl = null;
+    if (!paar) {
+      zustand.geordnet = true;
+      zustand.hinweisOrdnen = 'Die Reihenfolge passt zu den Beobachtungen.';
+    } else {
+      zustand.fehlOrdnen++;
+      const n = paar.map(s => STOFFE[s].name).sort((a, b) => a.localeCompare(b, 'de'));
+      zustand.hinweisOrdnen = zustand.fehlOrdnen === 1
+        ? 'Die Reihenfolge passt noch nicht. Sieh dir zwei Proben nebeneinander an.'
+        : 'Vergleiche ' + n[0] + ' und ' + n[1] + ' noch einmal nebeneinander.';
+    }
+    zeichnen();
+  }
+
+  /* ---------- Weiter, Zurücksetzen, Reihe ---------- */
+
+  function fertigDaten() {
+    const stoffe = {}, rang = {};
+    reihe().eintragen.forEach(function (s) { stoffe[s] = zustand.fest[s]; });
+    if (reihe().ordnen) zustand.plaetze.forEach(function (s, i) { rang[s] = i + 1; });
+    return { reihe: zustand.reihe, stoffe: stoffe, rang: rang, fehler_ordnen: zustand.fehlOrdnen };
+  }
+
+  // „Weiter“ gibt es nur mit der Brücke: Das Spiel wartet auf diese Meldung und schließt die Sim.
+  function weiter() {
+    if (!BRUECKE.aktiv || !fertig() || zustand.weiterGemeldet) return;
+    zustand.weiterGemeldet = true;
+    BRUECKE.meilenstein('reihe_fertig', fertigDaten());
+    zeichnen();
+  }
+
+  function leeren() {
+    zugEnde(null, true);
+    SZENEN.forEach(function (sz) { belege(sz, ''); });
+    leerZustand();
+  }
+
+  // Stellt den Anfang der aktuellen Reihe wieder her; die Meilensteine können danach erneut eintreten.
+  function zuruecksetzen() {
+    leeren();
+    zeichnen();
+    zeige($('versuchKarte'));
+  }
+
+  function setzeReihe(r) {
+    if (!Object.prototype.hasOwnProperty.call(REIHEN, r) || r === zustand.reihe) return;
+    zustand.reihe = r;
+    leeren();
+    baueReihe();
+    zeichnen();
+  }
+
+  /* ---------- Aufbau ---------- */
+
+  // Einmal: die vier Auswahlzeilen und die drei Plätze.
+  function baueFest() {
+    $('zeilen').innerHTML = SPALTEN.map((sp, i) =>
+      '<div class="zeile"><span class="zeile-name" id="zn' + i + '">' + sp.name + '</span>'
+      + '<div class="optionen" role="group" aria-labelledby="zn' + i + '">'
+      + sp.werte.map(w => '<button type="button" class="opt" data-spalte="' + i + '" data-wert="' + w[0] + '" aria-pressed="false">' + w[1] + '</button>').join('')
+      + '</div></div>').join('');
+    $('plaetze').innerHTML = PLATZ_NAME.map((n, i) =>
+      '<div class="platz" data-platz="' + i + '"><button type="button" class="platz-frei" aria-label="' + n + ', frei"></button></div>').join('');
+  }
+
+  // Je Reihe: Tasten der Stoffe, Tasten für die zwei Schalen, Karten.
+  function baueReihe() {
+    const st = reihe().stoffe;
+    document.querySelectorAll('button.karte').forEach(function (k) { k.remove(); });
+    $('stoffwahl').innerHTML = st.map(s => '<button type="button" class="taste" data-stoff="' + s + '" aria-pressed="false">' + STOFFE[s].name + '</button>').join('');
+    $('paarwahl').innerHTML = st.map(s => '<button type="button" class="taste" data-stoff="' + s + '" aria-pressed="false">' + STOFFE[s].name + '</button>').join('');
+    if (!reihe().ordnen) return;
+    st.forEach(function (s) {
+      const k = document.createElement('button');
+      k.type = 'button'; k.className = 'karte'; k.dataset.stoff = s; k.textContent = STOFFE[s].name;
+      k.addEventListener('pointerdown', function (ev) { zugStart(ev, s); });
+      k.addEventListener('pointermove', zugBewegt);
+      k.addEventListener('pointerup', function (ev) { zugEnde(ev, false); });
+      k.addEventListener('pointercancel', function (ev) { zugEnde(ev, true); });
+      k.addEventListener('click', function () { karteTippen(s); });
+      k.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+      $('stapel').appendChild(k);
+    });
+  }
+
+  /* ---------- Darstellung ---------- */
+
+  // Zeile unter den Auswahlzeilen: Hinweis der Prüfung, sonst ein Satz zum Stand. Mit Führung
+  // steht der nächste Schritt im Kasten; die Zeile zeigt dann nur Hinweise.
+  function statusText() {
+    const s = zustand.stoff, F = FUEHRUNG.an();
+    if (zustand.hinweis) return [zustand.hinweis, false];
+    if (!s) return [F ? '' : 'Wähle zuerst einen Stoff.', true];
+    const S = STOFFE[s];
+    if (reihe().gegeben.indexOf(s) >= 0) return [S.nom + ' ist zum Vergleich schon eingetragen.', true];
+    if (zustand.fest[s]) return [S.nom + ' steht schon in der Tabelle.', true];
+    if (!zustand.gelaufen[s]) return [F ? '' : 'Gib ' + S.akk + ' zuerst in das Wasser.', true];
+    return [F ? '' : 'Was hast du ' + S.bei + ' gesehen?', true];
+  }
+
+  function gedrueckt(el, an) { el.classList.toggle('aktiv', an); el.setAttribute('aria-pressed', an ? 'true' : 'false'); }
+
+  // Karten stehen im Stapel oder auf einem Platz; die Karten selbst bleiben dieselben Elemente.
+  function kartenZeichnen() {
+    const aktiv = document.activeElement;
+    reihe().stoffe.forEach(function (s, i) {
+      const el = karteEl(s);
+      if (!el) return;
+      const p = zustand.plaetze.indexOf(s);
+      const ort = p >= 0 ? document.querySelector('.platz[data-platz="' + p + '"]') : $('stapel');
+      if (el.parentNode !== ort) ort.appendChild(el);
+      el.style.gridColumn = p >= 0 ? '' : String(i + 1);
+      el.classList.toggle('gewaehlt', zustand.auswahl === s);
+      el.classList.toggle('fest', zustand.geordnet);
+      el.setAttribute('aria-pressed', zustand.auswahl === s ? 'true' : 'false');
+      el.setAttribute('aria-label', STOFFE[s].name + (p >= 0 ? ', ' + PLATZ_NAME[p] : ', noch nicht gelegt'));
+    });
+    // Im Stapel liegen die Karten in der Reihenfolge der Reihe (auch für die Tabulatortaste).
+    const imStapel = reihe().stoffe.filter(s => zustand.plaetze.indexOf(s) < 0 && karteEl(s));
+    const liegt = Array.prototype.map.call($('stapel').children, k => k.dataset.stoff);
+    if (liegt.join() !== imStapel.join()) imStapel.forEach(function (s) { $('stapel').appendChild(karteEl(s)); });
+    document.querySelectorAll('.platz').forEach(function (pl, i) {
+      pl.querySelector('.platz-frei').hidden = !!zustand.plaetze[i];
+      pl.classList.toggle('belegt', !!zustand.plaetze[i]);
+    });
+    if (aktiv && aktiv !== document.activeElement && aktiv.classList && aktiv.classList.contains('karte')) aktiv.focus();
+  }
+
+  // Die Tabelle füllt sich nie von allein: Eine Zeile zeigt erst etwas, wenn sie feststeht
+  // (Ausnahme: die Zeile, die zum Vergleich vorgegeben ist).
+  function tabelleZeichnen() {
+    const R0 = reihe();
+    $('tabelle').innerHTML = R0.stoffe.map(function (s) {
+      const S = STOFFE[s], geg = R0.gegeben.indexOf(s) >= 0;
+      const b = zustand.fest[s] || null, zusatz = b && S.zusatz;
+      const akt = zustand.phase === 'beobachten' && zustand.stoff === s;
+      let z = '<tr class="' + (akt ? 'current-row' : '') + (zusatz ? ' mit-zusatz' : '') + '"><td><span class="row-indicator"></span>' + S.name
+            + (geg ? '<span class="vermerk">zum Vergleich</span>' : '') + '</td>'
+            + SPALTEN.map((sp, i) => '<td>' + (b ? wort(i, b[sp.id]) : geg ? wort(i, S.soll[i]) : '') + '</td>').join('') + '</tr>';
+      if (zusatz) z += '<tr class="zusatz' + (akt ? ' current-row' : '') + '"><td></td><td colspan="4">' + S.zusatz + '</td></tr>';
+      return z;
+    }).join('');
+  }
+
+  function zeichnen() {
+    const R0 = reihe(), ph = zustand.phase, s = zustand.stoff, beob = ph === 'beobachten';
+
+    document.querySelectorAll('#reihenwahl button').forEach(function (b) { gedrueckt(b, b.dataset.reihe === zustand.reihe); });
+    $('versuchKarte').hidden = !beob;
+    $('vergleichKarte').hidden = beob;
+    $('eintragKarte').hidden = !beob;
+    $('ordnenKarte').hidden = ph !== 'ordnen';
+    $('abschlussKarte').hidden = ph !== 'vergleichen';
+
+    // eine Schale
+    document.querySelectorAll('#stoffwahl button').forEach(function (b) {
+      gedrueckt(b, b.dataset.stoff === s);
+      b.classList.toggle('erledigt', !!zustand.fest[b.dataset.stoff]);
+    });
+    const l = laeuft(A);
+    $('tasteStart').disabled = !s || l;
+    $('tasteStart').textContent = l ? 'Versuch läuft …' : (s && zustand.gelaufen[s] ? 'Noch einmal' : 'In das Wasser geben');
+
+    // Einträge: beim festen und beim vorgegebenen Stoff stehen die Angaben der Tabelle
+    const kann = eintragbar();
+    const w = !s ? [] : zustand.fest[s] ? SPALTEN.map(sp => zustand.fest[s][sp.id])
+            : R0.gegeben.indexOf(s) >= 0 ? STOFFE[s].soll : (zustand.wahl[s] || []);
+    document.querySelectorAll('#zeilen button.opt').forEach(function (b) {
+      b.disabled = !kann;
+      b.setAttribute('aria-pressed', w[Number(b.dataset.spalte)] === Number(b.dataset.wert) ? 'true' : 'false');
+    });
+    $('tastePruefen').disabled = !kann || !vollstaendig(s);
+    const st = statusText(), h = $('hinweis');
+    if (h.textContent !== st[0]) h.textContent = st[0];
+    h.classList.toggle('still', st[1]);
+
+    // zwei Schalen
+    $('paarwahl').hidden = R0.stoffe.length < 3;
+    document.querySelectorAll('#paarwahl button').forEach(function (b) { gedrueckt(b, zustand.paar.indexOf(b.dataset.stoff) >= 0); });
+    $('nameL').textContent = L.stoff ? STOFFE[L.stoff].name : '';
+    $('nameR').textContent = R.stoff ? STOFFE[R.stoff].name : '';
+    const lb = laeuft(L) || laeuft(R);
+    $('tasteBeide').disabled = zustand.paar.length < 2 || lb;
+    $('tasteBeide').textContent = lb ? 'Versuche laufen …' : 'Gleichzeitig starten';
+
+    // ordnen
+    kartenZeichnen();
+    $('tastePruefenOrdnen').disabled = zustand.geordnet || zustand.plaetze.some(p => !p);
+    [$('hinweisOrdnen'), $('hinweisAbschluss')].forEach(function (el) {
+      if (el.textContent !== zustand.hinweisOrdnen) el.textContent = zustand.hinweisOrdnen;
+    });
+
+    // Weiter (nur mit Brücke), andere Reihe (nur ohne Spiel), Zurücksetzen
+    const f = fertig();
+    $('tasteWeiter').hidden = !(BRUECKE.aktiv && f);
+    $('tasteWeiter').disabled = zustand.weiterGemeldet;
+    const andere = WAEHLBAR.filter(r => r !== zustand.reihe)[0];
+    const zeigeAndere = !BRUECKE.aktiv && f && WAEHLBAR.indexOf(zustand.reihe) >= 0;
+    $('tasteAndere').hidden = !zeigeAndere;
+    $('tasteAndere').textContent = zeigeAndere ? 'Andere Reihe: ' + reihenTitel(andere) : '';
+    $('tasteZurueck').disabled = amAnfang();
+
+    tabelleZeichnen();
+    maleAlle();
+    BRUECKE.melde();
+    FUEHRUNG.zeichne();
+  }
+
+  // Ohne Führung: rollt eine Karte ins Bild, wenn sie nicht ganz zu sehen ist (schmale Fenster).
+  function zeige(el) {
+    if (FUEHRUNG.an()) return;
+    const r = el.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) {
+      try { el.scrollIntoView({ block: 'start', behavior: ruhig ? 'auto' : 'smooth' }); } catch (f) { /* ältere Browser */ }
+    }
+  }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'wasserprobe', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    const beob = zustand.phase === 'beobachten', s = beob ? zustand.stoff : '';
+    return { reihe: zustand.reihe, phase: zustand.phase, stoff: s,
+             eingetragen: reihe().eintragen.filter(x => zustand.fest[x]),
+             fehlversuche: beob ? (s ? zustand.fehl[s] || 0 : 0) : zustand.fehlOrdnen,
+             geordnet: zustand.geordnet };
+  });
+
+  /* =====================================================================
+     FUEHRUNG — Beschreibung im Dateikopf.
+     Der nächste Schritt folgt aus dem Zustand: { teil, text, blink: [Taste] }.
+     Ohne fuehrung=1 und ohne Vorgabe aus dem Spiel entsteht kein Element und
+     nichts blinkt.
+     ===================================================================== */
+  var FUEHRUNG = (function () {
+    var ROLL_MS = 2000;   // erst beobachten, dann rollen
+    var an = false, kasten = null, teilEl = null, textEl = null, blinkend = [];
+    var zeigerUnten = false, rollZiel = null, rollFaellig = false, rollZeit = null, ersterSchritt = true;
+    var rollMarke = '';
+    var parameter = false;
+    try { parameter = /[?&]fuehrung=1(&|$)/.test(window.location.search); } catch (f) { parameter = false; }
+
+    function baue() {
+      kasten = document.createElement('div');
+      kasten.className = 'fuehrung-kasten';
+      kasten.setAttribute('role', 'status');
+      kasten.setAttribute('aria-live', 'polite');
+      teilEl = document.createElement('span');
+      teilEl.className = 'fuehrung-teil';
+      textEl = document.createElement('span');
+      textEl.className = 'fuehrung-text';
+      kasten.appendChild(teilEl);
+      kasten.appendChild(textEl);
+      var sim = document.querySelector('main.sim');
+      sim.parentNode.insertBefore(kasten, $('reihenwahl'));
+      // Die Seite rollt erst zur blinkenden Taste, wenn kein Finger mehr zieht.
+      window.addEventListener('pointerdown', function () { zeigerUnten = true; }, true);
+      function los() { zeigerUnten = false; rolle(); }
+      window.addEventListener('pointerup', los, true);
+      window.addEventListener('pointercancel', los, true);
+      window.addEventListener('resize', hoehe);
+    }
+
+    function hoehe() { if (an) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
+
+    function rolle() {
+      if (!rollZiel || !rollFaellig || zeigerUnten) return;
+      var ziel = rollZiel.closest('[data-roll]') || rollZiel;
+      rollZiel = null;
+      var r = ziel.getBoundingClientRect();
+      if (r.top >= kasten.getBoundingClientRect().bottom && r.bottom <= window.innerHeight) return;
+      try { ziel.scrollIntoView({ block: 'nearest', behavior: ruhig ? 'auto' : 'smooth' }); } catch (f) { /* ältere Browser */ }
+    }
+
+    // Plant das Rollen zur blinkenden Taste neu; ohne Taste entfällt es (sonst rollt die Seite vom Versuch weg).
+    function plane(ziel) {
+      rollZiel = ziel;
+      rollFaellig = false;
+      clearTimeout(rollZeit);
+      if (!ziel) return;
+      rollZeit = setTimeout(function () { rollFaellig = true; rolle(); }, ersterSchritt ? 400 : ROLL_MS);
+      ersterSchritt = false;
+    }
+
+    function schritt() {
+      const R0 = reihe(), n = R0.eintragen.length;
+      if (zustand.phase === 'beobachten') {
+        const offen = R0.eintragen.filter(s => !zustand.fest[s]), akt = zustand.stoff;
+        const dran = akt && offen.indexOf(akt) >= 0 ? akt : offen[0], S = STOFFE[dran];
+        const teil = 'Beobachten · ' + (n - offen.length + 1) + ' von ' + n;
+        if (akt === dran && zustand.gelaufen[dran]) {
+          // Beim Eintragen blinkt nichts: Das würde die Einträge verraten.
+          return { teil: teil, blink: [], marke: 'eintragen:' + dran,
+                   text: 'Was hast du gesehen? Trage es ein und tippe auf „Prüfen“.' };
+        }
+        const taste = akt === dran ? $('tasteStart') : document.querySelector('#stoffwahl button[data-stoff="' + dran + '"]');
+        return { teil: teil, blink: [taste], marke: 'wahl:' + dran + ':' + (akt === dran),
+                 text: (offen.length === n ? 'Wähle ' : 'Wähle als Nächstes ') + S.akk + '. Gib ' + S.pron + ' dann in das Wasser.' };
+      }
+      if (zustand.phase === 'ordnen' && !zustand.geordnet) {
+        return { teil: 'Ordnen', blink: [], marke: 'ordnen',
+                 text: 'Vergleiche zwei Proben nebeneinander. Ordne sie dann nach der Heftigkeit.' };
+      }
+      const mitWeiter = BRUECKE.aktiv;
+      return { teil: 'Fertig', blink: mitWeiter && !zustand.weiterGemeldet ? [$('tasteWeiter')] : [], marke: 'fertig',
+               text: (R0.ordnen ? 'Sieh dir Reihenfolge und Tabelle noch einmal an.' : 'Vergleiche die beiden Zeilen der Tabelle.')
+                     + (mitWeiter ? ' Tippe dann auf „Weiter“.' : '') };
+    }
+
+    function zeichne() {
+      if (!an) return;
+      var s = schritt();
+      if (teilEl.textContent !== s.teil) teilEl.textContent = s.teil;
+      if (textEl.textContent !== s.text) textEl.textContent = s.text;
+      hoehe();
+      var neu = s.blink;
+      blinkend.forEach(function (t) { if (neu.indexOf(t) < 0) t.classList.remove('blinkt'); });
+      neu.forEach(function (t) { if (blinkend.indexOf(t) < 0) t.classList.add('blinkt'); });
+      blinkend = neu;
+      // Bei jedem neuen Schritt: warten, dann einmal zur blinkenden Taste rollen, falls sie verdeckt ist.
+      if (s.marke !== rollMarke) { rollMarke = s.marke; plane(neu[0] || null); }
+    }
+
+    function setze(wert) {
+      if (wert === an) return;
+      an = wert;
+      document.body.classList.toggle('fuehrung-an', an);
+      if (an) {
+        if (!kasten) baue();
+        kasten.hidden = false;
+        ersterSchritt = true;
+      } else {
+        kasten.hidden = true;
+        blinkend.forEach(function (t) { t.classList.remove('blinkt'); });
+        blinkend = [];
+        rollZiel = null;
+        rollMarke = '';
+        clearTimeout(rollZeit);
+      }
+      zeichnen();
+    }
+
+    return {
+      an: function () { return an; },
+      zeichne: zeichne,
+      setze: setze,
+      start: function () { if (parameter) setze(true); }
+    };
+  })();
+
+  BRUECKE.vorgabe('reihe', function (w) { if (typeof w === 'string') setzeReihe(w); });
+  BRUECKE.vorgabe('fuehrung', function (w) { if (w === true || w === false) FUEHRUNG.setze(w); });
+
+  /* ---------- Ereignisse ---------- */
+
+  // Die Reihe aus der Adresse: nur die beiden Reihen mit Taste.
+  (function () {
+    let m = null;
+    try { m = /[?&]reihe=([a-z]+)(&|$)/.exec(window.location.search); } catch (f) { m = null; }
+    if (m && WAEHLBAR.indexOf(m[1]) >= 0) zustand.reihe = m[1];
+  })();
+
+  // Die Auswahl der Reihe gibt es nur ohne Spiel.
+  if (!BRUECKE.aktiv) {
+    const wahl = $('reihenwahl');
+    wahl.innerHTML = WAEHLBAR.map(r => '<button type="button" class="taste" data-reihe="' + r + '" aria-pressed="false">' + reihenTitel(r) + '</button>').join('');
+    wahl.hidden = false;
+    wahl.addEventListener('click', function (ev) {
+      const b = ev.target.closest('button[data-reihe]');
+      if (b) setzeReihe(b.dataset.reihe);
+    });
+  }
+
+  baueFest();
+  baueReihe();
+
+  $('stoffwahl').addEventListener('click', function (ev) {
+    const b = ev.target.closest('button[data-stoff]');
+    if (b) waehleStoff(b.dataset.stoff);
+  });
+  $('paarwahl').addEventListener('click', function (ev) {
+    const b = ev.target.closest('button[data-stoff]');
+    if (b) waehlePaar(b.dataset.stoff);
+  });
+  $('zeilen').addEventListener('click', function (ev) {
+    const b = ev.target.closest('button.opt');
+    if (b && !b.disabled) waehleWert(Number(b.dataset.spalte), Number(b.dataset.wert));
+  });
+  $('plaetze').addEventListener('click', function (ev) {
+    const b = ev.target.closest('button.platz-frei');
+    if (b) platzTippen(Number(b.parentNode.dataset.platz));
+  });
+  $('stapel').addEventListener('click', function (ev) { if (ev.target === $('stapel')) stapelTippen(); });
+
+  $('tasteStart').addEventListener('click', gib);
+  $('tasteBeide').addEventListener('click', starteBeide);
+  $('tastePruefen').addEventListener('click', pruefen);
+  $('tastePruefenOrdnen').addEventListener('click', pruefeOrdnung);
+  $('tasteWeiter').addEventListener('click', weiter);
+  $('tasteAndere').addEventListener('click', function () { setzeReihe(WAEHLBAR.filter(r => r !== zustand.reihe)[0]); });
+  $('tasteZurueck').addEventListener('click', zuruecksetzen);
+
+  window.addEventListener('resize', maleAlle);
+  if (window.ResizeObserver) {
+    const beobachter = new ResizeObserver(maleAlle);
+    SZENEN.forEach(function (sz) { beobachter.observe(sz.canvas); });
+  }
+
+  zeichnen();
+  BRUECKE.start();
+  FUEHRUNG.start();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
