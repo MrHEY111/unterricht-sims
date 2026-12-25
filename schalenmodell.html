@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: schalenmodell
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "schalenmodell", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "schalenmodell", typ: "zustand",
+    daten: { aufgabe, ordnungszahl, gesetzt, k, l, m, n, eingetragen } }
+      bei Änderung, höchstens 4 je Sekunde.
+      aufgabe       "raster" | "gase" (Grundfassung | Vertiefung)
+      ordnungszahl  0 bis 20 (gewähltes Element; 0 = keins gewählt)
+      gesetzt       Zahl der Elektronen, die schon auf einer Schale sitzen
+      k, l, m, n    Elektronen je Schale
+      eingetragen   Zahl der gefüllten Felder (Grundfassung: Felder im Raster;
+                    Vertiefung: Zeilen der Tabelle)
+  Ein Atom A hat immer diese Form, bis auf symbol nur Zahlen:
+      { symbol, ordnungszahl, k, l, m, n, aussen, hauptgruppe }
+      aussen       Elektronen auf der äußersten besetzten Schale
+      hauptgruppe  Spalte im Raster, 1 bis 8 (Helium: 8)
+  { bruecke: 1, sim: "schalenmodell", typ: "meilenstein", id: "atom_fertig", daten: A }
+      Ein Feld ist neu gefüllt: Alle Elektronen sitzen, und die äußerste besetzte Schale wurde
+      angetippt. Wird ein schon gefülltes Feld noch einmal bearbeitet, kommt keine neue Meldung.
+  { bruecke: 1, sim: "schalenmodell", typ: "meilenstein", id: "messung_voll",
+    daten: { atome: { li: A, na: A, ... }, liste: [ A, ... ] } }
+      Grundfassung: Alle verlangten Elemente sind eingetragen (Vorgabe elemente; mit Führung gilt
+      ohne Vorgabe die Standardliste). Folgt direkt auf das letzte atom_fertig. Ohne Führung und
+      ohne Vorgabe elemente ist nichts verlangt, die Meldung kommt dann nicht.
+      atome enthält alle gefüllten Felder unter dem Symbol in Kleinbuchstaben (feste Punktpfade
+      für das Spiel, z. B. atome.li.aussen, atome.cl.hauptgruppe). liste enthält dieselben Atome
+      nach der Ordnungszahl geordnet.
+  { bruecke: 1, sim: "schalenmodell", typ: "meilenstein", id: "gase_voll", daten: wie messung_voll }
+      Dasselbe für die Vertiefung (aufgabe "gase").
+  Die Sim meldet nur, was gesetzt und eingetragen wurde, keine Deutung.
+  Die Taste „Zurücksetzen“ stellt den Anfang wieder her (kein Element gewählt, kein Elektron
+  gesetzt, Raster bzw. Tabelle leer, „Schale auffüllen“ wieder gesperrt). Bis dahin tritt jeder
+  Meilenstein einmal ein. Nach „Zurücksetzen“ können die Meilensteine erneut eintreten; sie
+  werden dann erneut gemeldet. Die Vorgaben des Spiels (fuehrung, aufgabe, elemente) bleiben
+  erhalten; die Taste blinkt nie.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false, aufgabe: "raster" | "gase",
+                                         elemente: [ "Li", "Na", ... ] } }
+      fuehrung schaltet die Führung ein oder aus.
+      aufgabe wählt Grundfassung ("raster") oder Vertiefung ("gase"); ein Wechsel beginnt von vorn.
+      elemente nennt die Elemente, die verlangt werden (Symbole, Groß- und Kleinschreibung egal).
+      Standard mit Führung: Grundfassung [ "Li", "Na", "K", "Mg", "Cl" ], Vertiefung
+      [ "He", "Ne", "Ar", "Na" ]. In der Vertiefung zählen nur He, F, Ne, Na und Ar; bleibt von
+      der Liste nichts übrig, gilt der Standard. Alle Schlüssel sind einzeln möglich.
+      Unbekannte Schlüssel und ungültige Werte werden übergangen (auch merksaetze: Die Sim hat
+      keine Karte „Was ich jetzt weiß“).
+
+FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
+  Eingeschaltet durch die Vorgabe fuehrung: true oder, auch ohne Spiel, durch den
+  URL-Parameter fuehrung=1. Ein Kasten über der Sim nennt den nächsten Schritt, und es blinkt
+  immer genau ein Ziel (bei reduzierter Bewegung leuchtet es). Der Schritt ergibt sich aus dem
+  Zustand, für jedes verlangte Element der Reihe nach:
+  Schritt 1: Element wählen (das Feld blinkt).
+  Schritt 2: Elektronen einsetzen (die offene Schale blinkt; ab dem zweiten Atom blinkt
+             stattdessen „Schale auffüllen“).
+  Schritt 3: äußerste besetzte Schale antippen (sie blinkt).
+  Danach: „Alle Atome stehen im Raster. Vergleiche die Spalten.“ bzw. in der Vertiefung
+  „Alle Atome stehen in der Tabelle. Vergleiche die Zeilen.“
+  Die Zeile mit der Bedienung unter der Überschrift ist mit Führung ausgeblendet. Die Führung
+  nennt den Zusammenhang nicht und fragt keine Vermutung ab. Ohne Führung zeigt die Sim nichts
+  davon.
+  In niedrigen Fenstern (ab 700 px Breite, bis 700 px Höhe) passen Atom, Tasten und Raster
+  zusammen unter den Kasten. In schmalen Fenstern stehen Atom und Raster untereinander; die
+  Seite rollt dann zum blinkenden Ziel und am Ende zum Raster bzw. zur Tabelle.
+
+VERTIEFUNG (standardmäßig ausgeblendet)
+  Anker #gase oder Vorgabe aufgabe: "gase". Auswahl aus Helium, Fluor, Neon, Natrium und Argon,
+  dazu eine Tabelle mit Besetzung, Außenelektronen und Verhalten (als Beobachtung). Ziel der
+  Vertiefung: „Ich kann die Reaktionsträgheit der Edelgase mit der vollen Außenschale
+  begründen.“ Den Schluss zieht man außerhalb der Sim; die Wörter „voll“, „Edelgas“ und
+  „stabil“ kommen in der Vertiefung nicht vor. Ohne Anker und Vorgabe gleicht die Sim Element
+  für Element der Grundfassung.
+
+FACHLICHE FESTLEGUNGEN
+  Ziel der Grundfassung: „Ich kann die Elektronen der Elemente 1 bis 20 auf Schalen verteilen
+  und aus den Außenelektronen die Hauptgruppe ablesen.“
+  Vereinfachte Besetzung 2/8/8 für die Elemente 1 bis 20. Fachlich fasst die M-Schale bis zu
+  18 Elektronen, für diese 20 Elemente stimmt die Verteilung aber. Kalium 2/8/8/1,
+  Calcium 2/8/8/2.
+  Größen sind nicht maßstäblich, der Kern ist viel zu groß gezeichnet.
+  Helium steht in Spalte VIII und hat zwei Außenelektronen.
+  Zeichenregel: K-Schale beide Elektronen oben nebeneinander. Alle weiteren Schalen haben vier
+  Plätze (oben, rechts, unten, links): erst einzeln im Uhrzeigersinn, dann paarweise in
+  derselben Reihenfolge. Den Platz bestimmt die Zeichenregel, nicht die Bedienung.
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atome im Schalenmodell – Chemie</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --muted: #7b82a0;
+    --blue: #4a9eff;
+    --blue-dim: #1e3a5f;
+    --yellow: #f5c842;
+    --rot: #ff5f52;
+    --ring: #6b7391;
+    --radius: 12px;
+    --mini: 46px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 12px 16px 40px;
+  }
+
+  button { font: inherit; color: inherit; touch-action: manipulation; }
+
+  .seite {
+    width: 100%;
+    max-width: 1060px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* KOPF */
+  .kopf { text-align: center; }
+
+  .label-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--blue);
+    background: var(--blue-dim);
+    border: 1px solid var(--blue);
+    padding: 3px 10px;
+    border-radius: 4px;
+    margin-bottom: 4px;
+  }
+
+  h1 { font-size: 21px; font-weight: 600; line-height: 1.25; }
+  .subtitle { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+
+  .hint {
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.5;
+    margin-top: 4px;
+  }
+
+  /* SIM-FLÄCHE: ab 700 px Breite stehen Atom und Raster nebeneinander */
+  .sim {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  @media (min-width: 700px) {
+    .sim { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); align-items: start; }
+  }
+
+  /* Großes Fenster (iPad quer): größere Atome im Raster */
+  @media (min-width: 1000px) and (min-height: 701px) {
+    :root { --mini: 56px; }
+  }
+
+  .spalte { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .card[hidden] { display: none; }
+
+  /* ATOM */
+  .atomkarte { padding: 8px 10px 8px; display: flex; flex-direction: column; gap: 4px; }
+
+  .regel {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 5px 9px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface2);
+    font-size: 13px;
+    line-height: 1.4;
+    text-wrap: balance;
+  }
+  .regel-marke {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--blue);
+    flex-shrink: 0;
+  }
+
+  svg#atom {
+    width: 100%;
+    height: auto;
+    /* Atom und Tasten bleiben zusammen im Fenster (iPad quer mit Browserleisten). */
+    max-height: min(420px, calc(100vh - 340px));
+    min-height: 200px;
+    display: block;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  svg#atom text { font-family: var(--font); }
+
+  .schale { cursor: pointer; outline: none; }
+  .schale[hidden] { display: none; }
+  .schale .treffer { fill: none; stroke: transparent; stroke-width: 38; pointer-events: stroke; }
+  .schale .ring { fill: none; stroke: var(--ring); stroke-width: 2; pointer-events: none; }
+  .schale:focus-visible .ring { stroke: var(--blue); stroke-width: 3; }
+  .schalen-name { fill: var(--muted); font-size: 14px; pointer-events: none; }
+  .schalen-name[hidden] { display: none; }
+
+  .kern-kreis { fill: #3a4060; stroke: var(--ring); stroke-width: 1.5; }
+  .kern-zahl { fill: var(--text); font-size: 15px; font-weight: 700; pointer-events: none; }
+
+  .elektron { fill: var(--blue); pointer-events: none; }
+  .elektron.aussen { fill: var(--rot); }
+  .elektron.neu { animation: erscheinen 0.22s ease-out; transform-box: fill-box; transform-origin: center; }
+  @keyframes erscheinen { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: scale(1); } }
+
+  .vorrat { font-size: 15px; font-weight: 600; line-height: 1.4; text-align: center; }
+  .vorrat.leer { color: var(--muted); font-weight: 500; }
+  .hinweis { font-size: 13px; line-height: 1.4; min-height: 1.4em; text-align: center; color: var(--yellow); }
+
+  /* TASTEN */
+  .taste {
+    min-height: 44px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.2s, background 0.2s, transform 0.1s;
+  }
+  .taste:active:not(:disabled) { transform: scale(0.97); }
+  .taste:disabled { opacity: 0.42; cursor: default; }
+  .taste small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+  .taste small[hidden] { display: none; }
+  .tasten-zeile { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; }
+  .ruecksetz-zeile { display: flex; justify-content: flex-end; }
+  .taste.zurueck { padding: 6px 18px; }
+
+  /* RASTER */
+  .wahl { padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .raster-titel {
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .raster { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+  .raster.fuenf { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .kopfzelle {
+    text-align: center;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+    padding-bottom: 1px;
+  }
+
+  .feld {
+    min-width: 0;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    padding: 3px 2px 3px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .feld.aktiv { border-color: var(--blue); background: rgba(74,158,255,0.16); }
+  .feld-kopf { display: flex; align-items: baseline; justify-content: center; gap: 3px; line-height: 1.15; }
+  .feld-nr { font-family: var(--mono); font-size: 9.5px; color: var(--muted); }
+  .feld-symbol { font-size: 13px; font-weight: 700; }
+  .feld-atom { display: block; width: 100%; max-width: var(--mini); aspect-ratio: 1 / 1; }
+  .feld-atom svg { display: block; width: 100%; height: 100%; }
+  .feld-atom .ring { fill: none; stroke: var(--ring); stroke-width: 1.2; }
+  .feld-atom .kern { fill: #59607a; }
+  .feld-aussen { font-size: 12.5px; font-weight: 700; line-height: 1.1; min-height: 1.1em; color: var(--rot); font-variant-numeric: tabular-nums; }
+  .feld.frisch { animation: feld-puls 0.7s ease-out; }
+  @keyframes feld-puls {
+    0% { box-shadow: 0 0 0 0 rgba(255,95,82,0.7); }
+    100% { box-shadow: 0 0 0 9px rgba(255,95,82,0); }
+  }
+
+  .legende { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+  .legende span { display: inline-flex; align-items: center; gap: 5px; }
+  .legende i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .legende i.rot { background: var(--rot); }
+  .legende i.blau { background: var(--blue); }
+
+  /* TABELLE (Vertiefung) */
+  .table-wrap { overflow-x: auto; }
+  .table-header {
+    padding: 9px 12px 7px;
+    font-size: 11.5px; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    padding: 6px 8px; text-align: left; font-size: 11px; font-family: var(--mono); font-weight: 500;
+    letter-spacing: 0.02em; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface2);
+  }
+  tbody tr.current-row { background: rgba(245,200,66,0.07); }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td { padding: 6px 8px; font-size: 13px; line-height: 1.35; vertical-align: top; }
+  td:first-child { white-space: nowrap; }
+  th:nth-child(2), th:nth-child(3) { width: 1%; }
+  td.zahl-zelle, th.zahl-zelle { text-align: right; font-variant-numeric: tabular-nums; }
+  td.aussen-zelle { color: var(--rot); font-weight: 700; }
+  td.noch-nichts { color: var(--muted); }
+  .row-indicator {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--yellow);
+    margin-right: 6px; vertical-align: middle; opacity: 0;
+  }
+  tbody tr.current-row .row-indicator { opacity: 1; }
+
+  /* FÜHRUNG (nur mit fuehrung=1 oder der Vorgabe aus dem Spiel) */
+  .fuehrung-kasten {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 14px;
+    background: #2b2817;
+    border: 1.5px solid var(--yellow);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  .fuehrung-kasten[hidden] { display: none; }
+  .fuehrung-teil { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
+  .fuehrung-text { font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); }
+
+  .taste.blinkt, .feld.blinkt {
+    border-color: var(--yellow) !important;
+    animation: fuehrung-blink 1.1s ease-in-out infinite;
+  }
+  @keyframes fuehrung-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6); }
+  }
+  .schale.blinkt .ring { stroke: var(--yellow); animation: ring-blink 1.1s ease-in-out infinite; }
+  @keyframes ring-blink {
+    0%, 100% { stroke-width: 2.5; stroke-opacity: 0.6; }
+    50% { stroke-width: 7; stroke-opacity: 1; }
+  }
+
+  /* Mit Führung: Der Kasten ersetzt die Bedienzeile; Karten rollen unter den Kasten, nicht dahinter. */
+  .fuehrung-an .hint { display: none; }
+  .fuehrung-an [data-roll] { scroll-margin: calc(var(--fuehrung-hoehe, 70px) + 20px) 0 16px; }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knapper Kopf, kleineres Atom, kleinere Felder. */
+  @media (min-width: 700px) and (max-height: 700px) {
+    body { padding-top: 8px; }
+    .seite { gap: 8px; }
+    .label-tag { display: none; }
+    h1 { font-size: 18px; }
+    .subtitle { font-size: 12.5px; margin-top: 0; }
+    .sim { gap: 10px; }
+    svg#atom { max-height: calc(100vh - 322px); min-height: 200px; }
+    :root { --mini: 36px; }
+    .fuehrung-kasten { padding: 8px 14px; }
+    .fuehrung-an .sim > .spalte:first-child {
+      position: -webkit-sticky;
+      position: sticky;
+      top: calc(var(--fuehrung-hoehe, 62px) + 16px);
+    }
+  }
+
+  @media (min-width: 700px) and (max-width: 999px) and (max-height: 700px) {
+    body { padding-left: 10px; padding-right: 10px; }
+  }
+
+  @media (max-width: 699px) {
+    body { padding-left: 12px; padding-right: 12px; }
+    .wahl { padding: 6px; }
+    .raster { gap: 2px; }
+    .feld-symbol { font-size: 12.5px; }
+  }
+
+  @media (max-width: 520px) {
+    h1 { font-size: 19px; }
+    .feld { padding-left: 1px; padding-right: 1px; border-radius: 6px; }
+    td, th { padding-left: 6px !important; padding-right: 6px !important; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+    .elektron.neu, .feld.frisch { animation: none; }
+    .taste.blinkt, .feld.blinkt { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7); }
+    .schale.blinkt .ring { animation: none; stroke-width: 5; }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="kopf">
+  <div class="label-tag">Chemie · Atombau</div>
+  <h1>Atome im Schalenmodell</h1>
+  <p class="subtitle" id="untertitel">Wie sind die Elektronen auf die Schalen verteilt?</p>
+  <p class="hint" id="bedienzeile"></p>
+</header>
+
+<main class="sim">
+  <div class="spalte" id="spalteAtom" data-roll>
+    <section class="card atomkarte" id="atomKarte">
+      <p class="regel"><span class="regel-marke">Regel</span><span>Von innen nach außen. K&nbsp;höchstens&nbsp;2, L&nbsp;höchstens&nbsp;8, M&nbsp;höchstens&nbsp;8.</span></p>
+      <svg id="atom" viewBox="-152 -152 304 304" role="group" aria-label="Atom im Schalenmodell: Kern in der Mitte, darum die Schalen zum Antippen"></svg>
+      <p class="vorrat" id="vorrat" aria-live="polite"></p>
+      <p class="hinweis" id="hinweis" role="status" aria-live="polite"></p>
+    </section>
+    <div class="tasten-zeile">
+      <button type="button" class="taste" id="tasteAuffuellen">Schale auffüllen<small id="auffuellenSperre">🔒 frei ab dem zweiten Atom</small></button>
+      <button type="button" class="taste" id="tasteWegnehmen">Zurück</button>
+    </div>
+  </div>
+
+  <div class="spalte">
+    <!-- GRUNDFASSUNG: Raster wie im Periodensystem, zugleich Auswahl und Dokumentation -->
+    <section class="card wahl" id="rasterKarte" data-roll>
+      <div class="raster-titel">Hauptgruppe</div>
+      <div class="raster" id="raster"></div>
+      <p class="legende"><span><i class="rot"></i>Außenelektronen, darunter ihre Zahl</span><span><i class="blau"></i>übrige Elektronen</span></p>
+    </section>
+
+    <!-- VERTIEFUNG (nur mit #gase oder der Vorgabe aus dem Spiel): Auswahl -->
+    <section class="card wahl" id="gaseKarte" data-roll hidden>
+      <div class="raster-titel">Auswahl</div>
+      <div class="raster fuenf" id="gaseWahl"></div>
+    </section>
+
+    <div class="ruecksetz-zeile">
+      <button type="button" class="taste zurueck" id="tasteZurueck">Zurücksetzen</button>
+    </div>
+
+    <!-- VERTIEFUNG: Tabelle -->
+    <section class="card table-wrap" id="gaseTabelleKarte" data-roll hidden>
+      <div class="table-header">Tabelle – jedes fertige Atom wird eingetragen</div>
+      <table>
+        <thead>
+          <tr><th>Element</th><th>Besetzung</th><th class="zahl-zelle">Außen&shy;elektronen</th><th>Verhalten</th></tr>
+        </thead>
+        <tbody id="gaseTabelle"></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+
+</div>
+
+<script>
+  // Ordnungszahl, Symbol, Name, Spalte (Hauptgruppe 1 bis 8), Zeile im Raster
+  const ELEMENTE = [
+    [1, 'H', 'Wasserstoff', 1, 1], [2, 'He', 'Helium', 8, 1],
+    [3, 'Li', 'Lithium', 1, 2], [4, 'Be', 'Beryllium', 2, 2], [5, 'B', 'Bor', 3, 2], [6, 'C', 'Kohlenstoff', 4, 2],
+    [7, 'N', 'Stickstoff', 5, 2], [8, 'O', 'Sauerstoff', 6, 2], [9, 'F', 'Fluor', 7, 2], [10, 'Ne', 'Neon', 8, 2],
+    [11, 'Na', 'Natrium', 1, 3], [12, 'Mg', 'Magnesium', 2, 3], [13, 'Al', 'Aluminium', 3, 3], [14, 'Si', 'Silicium', 4, 3],
+    [15, 'P', 'Phosphor', 5, 3], [16, 'S', 'Schwefel', 6, 3], [17, 'Cl', 'Chlor', 7, 3], [18, 'Ar', 'Argon', 8, 3],
+    [19, 'K', 'Kalium', 1, 4], [20, 'Ca', 'Calcium', 2, 4]
+  ].map(e => ({ z: e[0], symbol: e[1], name: e[2], spalte: e[3], zeile: e[4] }));
+  const NACH_Z = {}, NACH_SYMBOL = {};
+  ELEMENTE.forEach(e => { NACH_Z[e.z] = e; NACH_SYMBOL[e.symbol.toLowerCase()] = e; });
+
+  const ROEMISCH = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+  const SCHALEN = ['K', 'L', 'M', 'N'];
+  const PLATZ = [2, 8, 8, 2];                       // vereinfachte Besetzung, s. Dateikopf
+  const GASE = ['He', 'F', 'Ne', 'Na', 'Ar'];       // Auswahl der Vertiefung
+  const VERHALTEN = {
+    He: 'reagiert praktisch nicht', Ne: 'reagiert praktisch nicht', Ar: 'reagiert praktisch nicht',
+    F: 'reagiert sehr heftig', Na: 'reagiert heftig'
+  };
+  const STANDARD = { raster: ['Li', 'Na', 'K', 'Mg', 'Cl'], gase: ['He', 'Ne', 'Ar', 'Na'] };
+
+  // Maße des großen Atoms und der kleinen Atome im Raster (Einheiten der jeweiligen Zeichnung)
+  const GROSS = { radien: [54, 92, 130, 168], e: 8, d: 9.5 };
+  const KLEIN = { radien: [13, 24, 35, 46], e: 3.6, d: 4.2 };
+  const ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const zustand = { aufgabe: 'raster', z: 0, gesetzt: [], fertig: false };
+  const eingetragen = {};          // Symbol → Atom A (gefüllte Felder)
+  const gemeldet = { voll: false };
+  let vorgabeElemente = null;      // Vorgabe elemente (Symbole) oder null
+  let verlangtAlt = '';
+  let hinweisText = '';
+  let neuJe = null;                // frisch gesetzte Elektronen je Schale (für das Erscheinen)
+  let frischesFeld = 0, rollZeitgeber = null;
+
+  const $ = id => document.getElementById(id);
+  const svg = $('atom');
+
+  /* ---------- Regeln ---------- */
+
+  function element() { return NACH_Z[zustand.z] || null; }
+  function gase() { return zustand.aufgabe === 'gase'; }
+  function schalenZahl() { return zustand.z >= 19 ? 4 : 3; }
+  function besetzung() { const b = [0, 0, 0, 0]; zustand.gesetzt.forEach(s => { b[s]++; }); return b; }
+  function vorrat() { return zustand.z - zustand.gesetzt.length; }
+  function anzahlEingetragen() { return Object.keys(eingetragen).length; }
+  function auffuellenFrei() { return anzahlEingetragen() >= 1; }
+
+  // Innerste Schale, auf der noch Platz ist (dorthin gehört das nächste Elektron).
+  function offeneSchale(b) {
+    for (let i = 0; i < schalenZahl(); i++) if (b[i] < PLATZ[i]) return i;
+    return -1;
+  }
+  function aeussere(b) {
+    for (let i = 3; i >= 0; i--) if (b[i] > 0) return i;
+    return -1;
+  }
+
+  // Plätze der Elektronen einer Schale nach der Zeichenregel, in der Reihenfolge des Einsetzens.
+  function plaetze(schale, anzahl, g) {
+    const r = g.radien[schale], d = g.d, aus = [];
+    if (schale === 0) {
+      if (anzahl === 1) aus.push([0, -r]);
+      if (anzahl >= 2) aus.push([-d, -r], [d, -r]);
+      return aus;
+    }
+    const ORT = [[0, -1], [1, 0], [0, 1], [-1, 0]];   // oben, rechts, unten, links
+    for (let j = 0; j < anzahl; j++) {
+      const p = j % 4, o = ORT[p];
+      const seite = anzahl > p + 4 ? (j < 4 ? -1 : 1) : 0;   // zwei an diesem Platz: nebeneinander
+      aus.push([o[0] * r + (o[0] === 0 ? seite * d : 0), o[1] * r + (o[1] === 0 ? seite * d : 0)]);
+    }
+    return aus;
+  }
+
+  function atomObjekt() {
+    const e = element(), b = besetzung();
+    return { symbol: e.symbol, ordnungszahl: e.z, k: b[0], l: b[1], m: b[2], n: b[3],
+             aussen: b[aeussere(b)], hauptgruppe: e.spalte };
+  }
+
+  // Verlangte Elemente: Vorgabe des Spiels, sonst mit Führung die Standardliste, sonst keine.
+  function verlangt() {
+    if (vorgabeElemente) {
+      const v = vorgabeElemente.filter(s => !gase() || GASE.indexOf(s) >= 0);
+      if (v.length) return v;
+    }
+    return FUEHRUNG.an() ? STANDARD[zustand.aufgabe] : [];
+  }
+
+  function gesamtDaten() {
+    const liste = Object.keys(eingetragen).map(s => eingetragen[s]).sort((a, b) => a.ordnungszahl - b.ordnungszahl);
+    const atome = {};
+    liste.forEach(a => { atome[a.symbol.toLowerCase()] = a; });
+    return { atome: atome, liste: liste };
+  }
+
+  // Meldet „alle verlangten Elemente eingetragen“ (je Durchgang und Liste einmal).
+  function pruefeVoll() {
+    const v = verlangt(), jetzt = zustand.aufgabe + ':' + v.join(',');
+    if (jetzt !== verlangtAlt) { verlangtAlt = jetzt; gemeldet.voll = false; }
+    if (gemeldet.voll || !v.length || !v.every(s => eingetragen[s])) return;
+    gemeldet.voll = true;
+    BRUECKE.meilenstein(gase() ? 'gase_voll' : 'messung_voll', gesamtDaten());
+  }
+
+  /* ---------- Bedienung ---------- */
+
+  function sage(text) { hinweisText = text; zeichnen(); }
+
+  function waehle(z) {
+    const e = NACH_Z[z];
+    if (!e || (gase() && GASE.indexOf(e.symbol) < 0)) return;
+    zustand.z = z; zustand.gesetzt = []; zustand.fertig = false;
+    hinweisText = '';
+    zeichnen();
+    zeige($('atomKarte'), 'start', 0);
+  }
+
+  function schaleTippen(i) {
+    if (!element()) { sage(gase() ? 'Wähle zuerst ein Element.' : 'Wähle zuerst ein Element im Raster.'); return; }
+    if (zustand.fertig) { sage(gase() ? 'Das Atom steht schon in der Tabelle.' : 'Das Atom steht schon im Raster.'); return; }
+    const b = besetzung();
+    if (vorrat() > 0) {
+      const offen = offeneSchale(b);
+      if (i > offen) {
+        // In der Vertiefung kommt das Wort „voll“ nicht vor (s. Dateikopf).
+        sage(gase() ? 'Auf der ' + SCHALEN[offen] + '-Schale ist noch Platz.'
+                    : 'Die ' + SCHALEN[offen] + '-Schale ist noch nicht voll.');
+      } else if (i < offen) {
+        sage('Auf die ' + SCHALEN[i] + '-Schale passt keins mehr.');
+      } else {
+        setze(1);
+      }
+      return;
+    }
+    if (i === aeussere(b)) fertigstellen();
+    else if (b[i] > 0) sage('Weiter außen sitzen noch Elektronen.');
+    else sage('Auf dieser Schale sitzt kein Elektron.');
+  }
+
+  // Setzt bis zu „anzahl“ Elektronen auf die gerade offene Schale.
+  function setze(anzahl) {
+    if (!element() || zustand.fertig) return;
+    const b = besetzung(), s = offeneSchale(b);
+    if (s < 0) return;
+    const n = Math.min(anzahl, PLATZ[s] - b[s], vorrat());
+    if (n <= 0) return;
+    for (let i = 0; i < n; i++) zustand.gesetzt.push(s);
+    neuJe = [0, 0, 0, 0]; neuJe[s] = n;
+    hinweisText = '';
+    zeichnen();
+  }
+
+  function auffuellen() {
+    if (!auffuellenFrei()) return;
+    setze(8);
+  }
+
+  function wegnehmen() {
+    if (zustand.fertig || !zustand.gesetzt.length) return;
+    zustand.gesetzt.pop();
+    hinweisText = '';
+    zeichnen();
+  }
+
+  function fertigstellen() {
+    const a = atomObjekt(), neu = !eingetragen[a.symbol];
+    zustand.fertig = true;
+    eingetragen[a.symbol] = a;
+    hinweisText = '';
+    frischesFeld = a.ordnungszahl;
+    if (neu) BRUECKE.meilenstein('atom_fertig', a);
+    zeichnen();
+    zeige(gase() ? $('gaseTabelleKarte') : $('rasterKarte'), 'nearest', 700);
+  }
+
+  /* ---------- Zurücksetzen und Aufgabe ---------- */
+
+  function amAnfang() { return zustand.z === 0 && !anzahlEingetragen(); }
+
+  function leeren() {
+    clearTimeout(rollZeitgeber);
+    zustand.z = 0; zustand.gesetzt = []; zustand.fertig = false;
+    Object.keys(eingetragen).forEach(s => { delete eingetragen[s]; });
+    gemeldet.voll = false;
+    hinweisText = ''; neuJe = null; frischesFeld = 0;
+  }
+
+  // Stellt den Zustand nach dem Laden wieder her; die Meilensteine können danach erneut eintreten.
+  function zuruecksetzen() {
+    leeren();
+    zeichnen();
+    zeige($('atomKarte'), 'start', 0);
+  }
+
+  function setzeAufgabe(a) {
+    if (a === zustand.aufgabe) return;
+    zustand.aufgabe = a;
+    leeren();
+    zeichnen();
+  }
+
+  /* ---------- Darstellung ---------- */
+
+  function elektronenSvg(b, g, rotSchale, neu) {
+    let s = '';
+    b.forEach((n, i) => {
+      plaetze(i, n, g).forEach((p, j) => {
+        const klasse = 'elektron' + (i === rotSchale ? ' aussen' : '') + (neu && j >= n - neu[i] ? ' neu' : '');
+        s += '<circle class="' + klasse + '" cx="' + p[0] + '" cy="' + p[1] + '" r="' + g.e + '"/>';
+      });
+    });
+    return s;
+  }
+
+  // Kleines Atom für das Raster: nur besetzte Schalen, Außenelektronen rot, übrige blau.
+  function miniAtom(a) {
+    const b = [a.k, a.l, a.m, a.n];
+    const schalen = aeussere(b) + 1;
+    const halb = KLEIN.radien[b[3] > 0 ? 3 : 2] + KLEIN.e + 2;
+    let s = '<svg viewBox="' + (-halb) + ' ' + (-halb) + ' ' + (2 * halb) + ' ' + (2 * halb) + '" aria-hidden="true" focusable="false">';
+    for (let i = 0; i < schalen; i++) s += '<circle class="ring" r="' + KLEIN.radien[i] + '"/>';
+    return s + '<circle class="kern" r="5"/>' + elektronenSvg(b, KLEIN, schalen - 1, null) + '</svg>';
+  }
+
+  function atomBauen() {
+    let s = '';
+    GROSS.radien.forEach((r, i) => {
+      s += '<g class="schale" data-schale="' + i + '" role="button" tabindex="0" aria-label="' + SCHALEN[i] + '-Schale">'
+         + '<circle class="treffer" r="' + r + '"/><circle class="ring" r="' + r + '"/></g>';
+    });
+    GROSS.radien.forEach((r, i) => {
+      const a = (r + 12) * Math.SQRT1_2;
+      s += '<text class="schalen-name" data-name="' + i + '" x="' + (-a).toFixed(1) + '" y="' + (a + 5).toFixed(1) + '" text-anchor="middle">' + SCHALEN[i] + '</text>';
+    });
+    s += '<g id="elektronen"></g>';
+    s += '<circle class="kern-kreis" r="24"/><text class="kern-zahl" id="kernZahl" y="5.5" text-anchor="middle"></text>';
+    svg.innerHTML = s;
+  }
+
+  function feldHtml(e) {
+    return '<button type="button" class="feld" data-z="' + e.z + '">'
+         + '<span class="feld-kopf"><span class="feld-nr">' + e.z + '</span><span class="feld-symbol">' + e.symbol + '</span></span>'
+         + '<span class="feld-atom"></span><span class="feld-aussen"></span></button>';
+  }
+
+  function rasterBauen() {
+    let s = ROEMISCH.map(r => '<div class="kopfzelle">' + r + '</div>').join('');
+    for (let zeile = 1; zeile <= 4; zeile++) {
+      for (let spalte = 1; spalte <= 8; spalte++) {
+        const e = ELEMENTE.find(x => x.zeile === zeile && x.spalte === spalte);
+        s += e ? feldHtml(e) : '<div></div>';
+      }
+    }
+    $('raster').innerHTML = s;
+    $('gaseWahl').innerHTML = GASE.map(sym => feldHtml(NACH_SYMBOL[sym.toLowerCase()])).join('');
+  }
+
+  function felderZeichnen() {
+    document.querySelectorAll('button.feld').forEach(f => {
+      const e = NACH_Z[f.dataset.z], a = eingetragen[e.symbol];
+      const gewaehlt = zustand.z === e.z;
+      f.classList.toggle('aktiv', gewaehlt);
+      f.setAttribute('aria-pressed', gewaehlt);
+      const stand = a ? 'voll' : 'leer';
+      if (f.dataset.stand !== stand) {
+        f.dataset.stand = stand;
+        if (!a) f.classList.remove('frisch');
+        f.querySelector('.feld-atom').innerHTML = a ? miniAtom(a) : '';
+        f.querySelector('.feld-aussen').textContent = a ? String(a.aussen) : '';
+        f.setAttribute('aria-label', e.name + ', Ordnungszahl ' + e.z
+          + (a ? ', eingetragen, Außenelektronen: ' + a.aussen : ''));
+      }
+      if (frischesFeld === e.z && a && !ruhig) {
+        f.classList.remove('frisch');
+        void f.offsetWidth;
+        f.classList.add('frisch');
+      }
+    });
+    frischesFeld = 0;
+  }
+
+  function tabelleZeichnen() {
+    const tb = $('gaseTabelle');
+    if (!gase()) { tb.innerHTML = ''; return; }
+    const zeilen = GASE.map(s => eingetragen[s]).filter(Boolean).sort((a, b) => a.ordnungszahl - b.ordnungszahl);
+    if (!zeilen.length) {
+      tb.innerHTML = '<tr><td colspan="4" class="noch-nichts">Noch keine Einträge – wähle ein Element.</td></tr>';
+      return;
+    }
+    tb.innerHTML = zeilen.map(a => {
+      const e = NACH_Z[a.ordnungszahl];
+      const besetzt = [a.k, a.l, a.m, a.n].filter(n => n > 0).join('/');
+      return '<tr class="' + (zustand.z === e.z ? 'current-row' : '') + '">'
+        + '<td><span class="row-indicator"></span>' + e.name + ' (' + e.symbol + ')</td>'
+        + '<td>' + besetzt + '</td><td class="zahl-zelle aussen-zelle">' + a.aussen + '</td>'
+        + '<td>' + VERHALTEN[e.symbol] + '</td></tr>';
+    }).join('');
+  }
+
+  function zeichnen() {
+    const e = element(), b = besetzung(), rest = vorrat(), vier = schalenZahl() === 4, g = gase();
+
+    // Grundfassung oder Vertiefung
+    $('rasterKarte').hidden = g;
+    $('gaseKarte').hidden = !g;
+    $('gaseTabelleKarte').hidden = !g;
+    $('untertitel').textContent = g ? 'Vier Gase und ihre Nachbarn' : 'Wie sind die Elektronen auf die Schalen verteilt?';
+    $('bedienzeile').textContent = 'Element antippen → Elektronen einsetzen (Tipp auf eine Schale) → äußerste besetzte Schale antippen. '
+      + (g ? 'Erst dann erscheint das Atom in der Tabelle.' : 'Erst dann erscheint das Atom im Raster.');
+
+    // Atom
+    const halb = GROSS.radien[vier ? 3 : 2] + GROSS.e + 14;
+    svg.setAttribute('viewBox', (-halb) + ' ' + (-halb) + ' ' + (2 * halb) + ' ' + (2 * halb));
+    svg.querySelector('.schale[data-schale="3"]').toggleAttribute('hidden', !vier);
+    svg.querySelector('[data-name="3"]').toggleAttribute('hidden', !vier);
+    $('kernZahl').textContent = e ? e.z + '+' : '';
+    $('elektronen').innerHTML = elektronenSvg(b, GROSS, zustand.fertig ? aeussere(b) : -1, neuJe);
+    neuJe = null;
+
+    // Vorrat und Hinweis
+    const v = $('vorrat');
+    v.classList.toggle('leer', !e);
+    v.textContent = e ? e.name + ' (' + e.symbol + ') · noch ' + rest + (rest === 1 ? ' Elektron' : ' Elektronen')
+                      : (g ? 'Wähle ein Element aus der Auswahl.' : 'Wähle ein Element im Raster.');
+    if ($('hinweis').textContent !== hinweisText) $('hinweis').textContent = hinweisText;
+
+    // Tasten
+    const frei = auffuellenFrei();
+    $('tasteAuffuellen').disabled = !frei || !e || zustand.fertig || rest === 0;
+    $('auffuellenSperre').hidden = frei;
+    $('tasteWegnehmen').disabled = zustand.fertig || !zustand.gesetzt.length;
+    $('tasteZurueck').disabled = amAnfang();
+
+    felderZeichnen();
+    tabelleZeichnen();
+
+    pruefeVoll();
+    BRUECKE.melde();
+    FUEHRUNG.zeichne();
+  }
+
+  // Ohne Führung: rollt eine Karte ins Bild, wenn sie nicht ganz zu sehen ist (schmale Fenster).
+  // Mit Führung rollt nur die Führung, und zwar zum blinkenden Ziel.
+  function zeige(el, block, nachMs) {
+    clearTimeout(rollZeitgeber);
+    if (FUEHRUNG.an()) return;
+    rollZeitgeber = setTimeout(function () {
+      const r = el.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) {
+        try { el.scrollIntoView({ block: block, behavior: ruhig ? 'auto' : 'smooth' }); } catch (f) { /* ältere Browser */ }
+      }
+    }, nachMs);
+  }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'schalenmodell', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    const b = besetzung();
+    return { aufgabe: zustand.aufgabe, ordnungszahl: zustand.z, gesetzt: zustand.gesetzt.length,
+             k: b[0], l: b[1], m: b[2], n: b[3], eingetragen: anzahlEingetragen() };
+  });
+
+  /* =====================================================================
+     FUEHRUNG — Beschreibung im Dateikopf.
+     Der nächste Schritt folgt aus dem Zustand: { teil, text, blink: [Ziel] }.
+     Ohne fuehrung=1 und ohne Vorgabe aus dem Spiel entsteht kein Element und
+     nichts blinkt.
+     ===================================================================== */
+  var FUEHRUNG = (function () {
+    var ROLL_MS = 900;    // kurz warten, bevor die Seite zum blinkenden Ziel rollt
+    var an = false, kasten = null, teilEl = null, textEl = null, blinkend = [];
+    var zeigerUnten = false, rollZiel = null, rollFaellig = false, rollZeit = null, ersterSchritt = true;
+    var amEnde = false;
+    var parameter = false;
+    try { parameter = /[?&]fuehrung=1(&|$)/.test(window.location.search); } catch (f) { parameter = false; }
+
+    function baue() {
+      kasten = document.createElement('div');
+      kasten.className = 'fuehrung-kasten';
+      kasten.setAttribute('role', 'status');
+      kasten.setAttribute('aria-live', 'polite');
+      teilEl = document.createElement('span');
+      teilEl.className = 'fuehrung-teil';
+      textEl = document.createElement('span');
+      textEl.className = 'fuehrung-text';
+      kasten.appendChild(teilEl);
+      kasten.appendChild(textEl);
+      var sim = document.querySelector('main.sim');
+      sim.parentNode.insertBefore(kasten, sim);
+      // Die Seite rollt erst zum blinkenden Ziel, wenn kein Finger mehr zieht.
+      window.addEventListener('pointerdown', function () { zeigerUnten = true; }, true);
+      function los() { zeigerUnten = false; rolle(); }
+      window.addEventListener('pointerup', los, true);
+      window.addEventListener('pointercancel', los, true);
+      window.addEventListener('resize', hoehe);
+    }
+
+    function hoehe() { if (an) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
+
+    function rolle() {
+      if (!rollZiel || !rollFaellig || zeigerUnten) return;
+      var ziel = rollZiel.closest('[data-roll]') || rollZiel;
+      rollZiel = null;
+      var r = ziel.getBoundingClientRect();
+      if (r.top >= kasten.getBoundingClientRect().bottom && r.bottom <= window.innerHeight) return;
+      try { ziel.scrollIntoView({ block: 'nearest', behavior: ruhig ? 'auto' : 'smooth' }); } catch (f) { /* ältere Browser */ }
+    }
+
+    function plane(ziel) {
+      rollZiel = ziel;
+      rollFaellig = false;
+      clearTimeout(rollZeit);
+      rollZeit = setTimeout(function () { rollFaellig = true; rolle(); }, ersterSchritt ? 400 : ROLL_MS);
+      ersterSchritt = false;
+    }
+
+    function schritt() {
+      const g = gase(), v = verlangt(), offen = v.filter(s => !eingetragen[s]);
+      if (!offen.length) {
+        return { teil: 'Fertig', blink: [],
+                 text: g ? 'Alle Atome stehen in der Tabelle. Vergleiche die Zeilen.'
+                         : 'Alle Atome stehen im Raster. Vergleiche die Spalten.' };
+      }
+      const e = element();
+      const dran = e && !zustand.fertig && offen.indexOf(e.symbol) >= 0 ? e : null;
+      const ziel = dran || NACH_SYMBOL[offen[0].toLowerCase()];
+      const teil = 'Atom ' + (v.length - offen.length + 1) + ' von ' + v.length + ' · ' + ziel.name;
+      if (!dran) {
+        const feld = document.querySelector('#' + (g ? 'gaseKarte' : 'rasterKarte') + ' button.feld[data-z="' + ziel.z + '"]');
+        const name = ziel.name + ' (' + ziel.symbol + ')';
+        return { teil: teil, blink: [feld],
+                 text: offen.length === v.length
+                   ? 'Wähle ' + name + '. Die Ordnungszahl sagt dir, wie viele Elektronen das Atom hat.'
+                   : 'Wähle als Nächstes ' + name + '.' };
+      }
+      const b = besetzung();
+      const schale = i => svg.querySelector('g.schale[data-schale="' + i + '"]');
+      if (vorrat() > 0) {
+        if (auffuellenFrei()) {
+          return { teil: teil, text: 'Setz die Elektronen ein. Tippe dazu auf „Schale auffüllen“.', blink: [$('tasteAuffuellen')] };
+        }
+        return { teil: teil, text: 'Setz die Elektronen ein. Tippe dazu auf eine Schale.', blink: [schale(offeneSchale(b))] };
+      }
+      return { teil: teil, text: 'Alle Elektronen sitzen. Tippe auf die äußerste besetzte Schale.', blink: [schale(aeussere(b))] };
+    }
+
+    function zeichne() {
+      if (!an) return;
+      var s = schritt();
+      if (teilEl.textContent !== s.teil) teilEl.textContent = s.teil;
+      if (textEl.textContent !== s.text) textEl.textContent = s.text;
+      hoehe();
+      var neu = s.blink;
+      blinkend.forEach(function (t) { if (neu.indexOf(t) < 0) t.classList.remove('blinkt'); });
+      neu.forEach(function (t) { if (blinkend.indexOf(t) < 0) t.classList.add('blinkt'); });
+      blinkend = neu;
+      // Nach jeder Änderung: kurz warten, dann zum blinkenden Ziel rollen (falls verdeckt).
+      // Am Ende einmal zum Raster bzw. zur Tabelle, damit der Vergleich im Bild steht.
+      if (neu.length) { amEnde = false; plane(neu[0]); }
+      else if (!amEnde) { amEnde = true; plane(gase() ? $('gaseTabelleKarte') : $('rasterKarte')); }
+    }
+
+    function setze(wert) {
+      if (wert === an) return;
+      an = wert;
+      document.body.classList.toggle('fuehrung-an', an);
+      if (an) {
+        if (!kasten) baue();
+        kasten.hidden = false;
+        ersterSchritt = true;
+      } else {
+        kasten.hidden = true;
+        blinkend.forEach(function (t) { t.classList.remove('blinkt'); });
+        blinkend = [];
+        rollZiel = null;
+        amEnde = false;
+        clearTimeout(rollZeit);
+      }
+      zeichnen();
+    }
+
+    return {
+      an: function () { return an; },
+      zeichne: zeichne,
+      setze: setze,
+      start: function () { if (parameter) setze(true); }
+    };
+  })();
+
+  BRUECKE.vorgabe('aufgabe', function (w) { if (w === 'raster' || w === 'gase') setzeAufgabe(w); });
+
+  BRUECKE.vorgabe('elemente', function (w) {
+    if (!Array.isArray(w)) return;
+    const liste = [];
+    w.forEach(function (s) {
+      const e = typeof s === 'string' ? NACH_SYMBOL[s.trim().toLowerCase()] : null;
+      if (e && liste.indexOf(e.symbol) < 0) liste.push(e.symbol);
+    });
+    if (!liste.length) return;
+    vorgabeElemente = liste;
+    zeichnen();
+  });
+
+  BRUECKE.vorgabe('fuehrung', function (w) { if (w === true || w === false) FUEHRUNG.setze(w); });
+
+  /* ---------- Ereignisse ---------- */
+
+  atomBauen();
+  rasterBauen();
+
+  svg.querySelectorAll('g.schale').forEach(function (gr) {
+    const i = Number(gr.dataset.schale);
+    gr.addEventListener('click', function () { schaleTippen(i); });
+    gr.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); schaleTippen(i); }
+    });
+  });
+
+  document.querySelectorAll('button.feld').forEach(function (f) {
+    f.addEventListener('click', function () { waehle(Number(f.dataset.z)); });
+  });
+
+  $('tasteAuffuellen').addEventListener('click', auffuellen);
+  $('tasteWegnehmen').addEventListener('click', wegnehmen);
+  $('tasteZurueck').addEventListener('click', zuruecksetzen);
+
+  // Vertiefung per Anker; sie bleibt bis zum Neuladen an.
+  function ankerPruefen() { if (window.location.hash === '#gase') setzeAufgabe('gase'); }
+  window.addEventListener('hashchange', ankerPruefen);
+
+  ankerPruefen();
+  zeichnen();
+  BRUECKE.start();
+  FUEHRUNG.start();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
