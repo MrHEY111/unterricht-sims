@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: ionenbildung
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "ionenbildung", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "ionenbildung", typ: "zustand",
+    daten: { teil, na: { s1, s2, s3, s4 }, cl: { s1, s2, s3, s4 }, eingetragen, fehlversuche } }
+      bei Änderung, höchstens 4 je Sekunde.
+      teil          "verschieben" | "natrium" | "chlor" (Teil 1, 2, 3)
+      na, cl        Elektronen je Schale beim Natrium und beim Chlor, von innen gezählt
+                    (Anfang 2/8/1/0 und 2/8/7/0; die Summe ist immer 28)
+      eingetragen   Zahl der Tabellenzeilen, die geprüft feststehen, ohne die gegebenen (0 bis 4)
+      fehlversuche  Prüfungen mit Fehler im aktuellen Teil; beginnt mit jedem Teil neu bei 0.
+                    Jeder Fehlversuch wird sofort gemeldet, das Spiel zählt selbst mit.
+  { bruecke: 1, sim: "ionenbildung", typ: "meilenstein", id: "elektron_gewechselt",
+    daten: { na: { s1, s2, s3, s4 }, cl: { s1, s2, s3, s4 }, gewechselt: 1, fehlversuche, mit_mehr } }
+      beim Tipp auf „Ladung bestimmen“ (Ende von Teil 1). Die Verteilung ist dann geprüft:
+      Natrium 2/8/0/0, Chlor 2/8/8/0, ein Elektron hat gewechselt.
+      fehlversuche  Prüfungen mit Fehler in Teil 1 (Lücke innen oder Außenschale nicht voll)
+      mit_mehr      wie oft eine Verteilung geprüft wurde, bei der beide Außenschalen voll sind,
+                    aber mehr als ein Elektron gewechselt hat (zählt nicht als Fehlversuch)
+  { bruecke: 1, sim: "ionenbildung", typ: "meilenstein", id: "ladungen_bestimmt",
+    daten: { na_ion: T, neon: T, cl_ion: T, argon: T, fehlversuche_na, fehlversuche_cl } }
+      beim Tipp auf „Weiter“ am Ende von Teil 3. Darauf wartet das Spiel.
+      T = { kern, elektronen, ladung }, alles Zahlen, die Ladung mit Vorzeichen (1, -1, 0).
+      Gemeldet werden die eingetragenen und geprüften Werte der vier Zeilen.
+      fehlversuche_na, fehlversuche_cl   Prüfungen mit Fehler in Teil 2 und in Teil 3
+      Die Taste „Weiter“ gibt es nur im Spiel. Nach dem Tipp ist sie gesperrt; ein zweiter Tipp
+      meldet nichts.
+  Die Sim meldet nur, was verschoben, eingetragen und geprüft wurde, keine Deutung.
+  Die Taste „Zurücksetzen“ führt aus jedem Zustand an den Anfang von Teil 1 zurück (auch mit
+  einem gewählten Elektron): Verteilung 2/8/1 und 2/8/7, Tabelle leer, Zähler auf 0. Danach
+  können beide Meilensteine erneut eintreten; sie werden dann erneut gemeldet. Die Vorgabe des
+  Spiels bleibt erhalten, die Führung beginnt wieder bei Schritt 1; die Taste blinkt nie.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false } }
+      fuehrung schaltet die Führung ein oder aus. Unbekannte Schlüssel und ungültige Werte
+      werden übergangen (auch merksaetze: Die Sim hat keine Karte „Was ich jetzt weiß“).
+
+FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
+  Eingeschaltet durch die Vorgabe fuehrung: true oder, auch ohne Spiel, durch den
+  URL-Parameter fuehrung=1. Ein Kasten über der Sim nennt den nächsten Schritt; es blinkt
+  höchstens eine Taste (bei reduzierter Bewegung leuchtet sie). Der Schritt ergibt sich aus
+  dem Zustand:
+  Schritt 1: Elektronen verschieben und „Prüfen“ antippen. Es blinkt nichts.
+  Schritt 2: Die Verteilung ist geprüft; „Ladung bestimmen“ blinkt.
+  Schritt 3: In den Bildern zählen und eintragen (es blinkt nichts). Sind alle sechs Felder
+             ausgefüllt, blinkt „Prüfen“.
+  Schritt 4: Die Zeilen stehen fest; „Weiter mit Chlor“ blinkt.
+  Schritt 5: wie Schritt 3, für Chlor.
+  Schritt 6: Fertig. Im Spiel blinkt „Weiter“, bis es angetippt ist.
+  Nach einer Prüfung mit Fehler blinkt nichts, bis etwas geändert wurde. Die Hinweise der
+  Prüfung stehen am Bild oder an der Tabelle, nicht im Kasten. Die Führung nennt weder die
+  Verteilung noch eine Zahl der Tabelle und fragt keine Vermutung ab. Die Zeile mit der
+  Bedienung unter der Überschrift ist mit Führung ausgeblendet. In niedrigen Fenstern (ab
+  700 px Breite, bis 760 px Höhe) steht die Überschrift in der ersten Zeile des Kastens, und
+  die Seite passt samt Fußzeile ohne Rollen in ein Fenster von 816 × 570.
+
+BEDIENUNG UND PRUEFUNG
+  Teil 1, Elektronen verschieben: Neben jedem Atom stehen vier Tasten, je Schale eine, mit der
+  Zahl der Elektronen. Der erste Tipp wählt ein Elektron dieser Schale (es ist markiert), der
+  zweite Tipp setzt es auf die dann gewählte Schale. Ein Tipp auf den Ring wirkt wie die Taste,
+  noch ein Tipp auf dieselbe Schale legt das Elektron zurück. Verschieben lässt sich frei, in
+  beide Richtungen und auch innerhalb eines Atoms; blockiert wird nur an der Obergrenze
+  2 / 8 / 8 / 8. Es geht kein Elektron verloren, und keins kommt dazu. Alle Elektronen haben
+  dieselbe Farbe, eine Gesamtzahl oder Ladung wird nicht angezeigt.
+  „Prüfen“ ist frei, sobald die Verteilung vom Anfang abweicht und kein Elektron gewählt ist.
+  Geprüft wird in dieser Reihenfolge (Funktion bewerte):
+    a  Lücke innen: Eine Schale hat noch Platz, weiter außen sitzen Elektronen.
+    b  Die Außenschale ist nicht voll.
+    c  Beide Außenschalen sind voll, aber mehr als ein Elektron hat gewechselt
+       (kein Fehlversuch: Die Regel auf dem Schirm ist eingehalten).
+    d  Natrium 2/8, Chlor 2/8/8. Die Elektronen liegen dann fest.
+  Von den 277 102 möglichen Verteilungen haben genau vier keine Lücke und zwei volle
+  Außenschalen (Natrium | Chlor): 2/8 | 2/8/8 · 2/8/8 | 2/8 · 2 | 2/8/8/8 · 2/8/8/8 | 2.
+  Teil 2 und 3, Ladung bestimmen und vergleichen: drei Schalenbilder (Atom, geladenes Teilchen,
+  Edelgas-Atom) und eine Tabelle. Gegeben sind nur die Zeilen der beiden Atome aus Teil 1. Feld
+  antippen, dann einen Wert antippen; die Tabelle füllt sich nie von allein. „Prüfen“ ist frei,
+  wenn die sechs Felder des Teils ausgefüllt sind, und prüft erst die Zahlen beim Kern, dann
+  die Elektronen, dann die Ladungen. Erst nach bestandener Prüfung erscheinen die Zeichen
+  hinter den Namen und die Vergleichsfrage am Bild.
+  In allen Teilen wird der Hinweis beim zweiten Fehler derselben Art genauer (er nennt dann
+  das Teilchen und die Schale bzw. die Zeile). Wie viele Elektronen wohin gehören und welche
+  Zahl in ein Feld gehört, nennt die Sim nie. Keine Wertung in Zahlen. Das ist Rückmeldung zur
+  Anwendung der Regel auf dem Schirm und zum Zählen, keine Vermutung über einen offenen Ausgang.
+
+FACHLICHE FESTLEGUNGEN
+  Ziel: „Ich kann mit der Edelgasregel erklären, wie aus Atomen Ionen werden, und Atom und Ion
+  unterscheiden.“
+  Gezeigt ist ein einzelnes Chlor-Atom. Chlorgas besteht aus Molekülen mit zwei Atomen, das ist
+  hier weggelassen.
+  Größen sind nicht maßstäblich, der Kern ist viel zu groß gezeichnet. In Wirklichkeit ist das
+  Natrium-Ion kleiner als das Natrium-Atom, das Chlorid-Ion größer als das Chlor-Atom.
+  Vereinfachte Besetzung 2/8/8 für die Elemente 1 bis 20. Fachlich fasst die 3. Schale bis zu
+  18 Elektronen.
+  Sieben Elektronen in die andere Richtung (vom Chlor zum Natrium) ergäben ebenfalls zwei volle
+  Außenschalen. Dazu kommt es nicht, weil jedes weitere Elektron schwerer abzulösen ist, denn
+  das Teilchen ist dann schon positiv geladen. Die Sim nennt den Grund nicht.
+  Die Edelgasregel ist eine Regel aus Beobachtungen. Sie sagt, welche Teilchen entstehen, nicht,
+  warum die Reaktion abläuft.
+  Im Kern stehen „positive Ladungen“; die Schalen heißen 1. bis 4. Schale, von innen gezählt.
+  In Teil 1 sind immer vier Schalen zu sehen, damit das Bild nicht verrät, ob die 4. Schale
+  gebraucht wird. Die Wörter für die geladenen Teilchen kommen in Teil 1 nicht vor; Bilder und
+  Tabelle von Teil 2 und 3 entstehen erst mit dem Tipp auf „Ladung bestimmen“.
+  Zeichenregel: 1. Schale beide Elektronen oben nebeneinander. Alle weiteren Schalen haben
+  vier Plätze (oben, rechts, unten, links): erst einzeln im Uhrzeigersinn, dann paarweise in
+  derselben Reihenfolge. Den Platz bestimmt die Zeichenregel, nicht die Bedienung; nimmt man
+  ein Elektron weg, ordnen sich die übrigen nach der Regel.
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Natrium und Chlor im Schalenmodell – Chemie</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --muted: #7b82a0;
+    --leise: #b5bbd3;
+    --blue: #4a9eff;
+    --blue-dim: #1e3a5f;
+    --yellow: #f5c842;
+    --rot: #ff5f52;
+    --ring: #6b7391;
+    --radius: 12px;
+    --atom-max: 340px;
+    --bild-max: 230px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 12px 16px 40px;
+  }
+
+  button { font: inherit; color: inherit; touch-action: manipulation; }
+
+  .seite {
+    width: 100%;
+    max-width: 1060px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* KOPF */
+  .kopf { text-align: center; }
+
+  .label-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--blue);
+    background: var(--blue-dim);
+    border: 1px solid var(--blue);
+    padding: 3px 10px;
+    border-radius: 4px;
+    margin-bottom: 4px;
+  }
+
+  h1 { font-size: 21px; font-weight: 600; line-height: 1.25; }
+  .subtitle { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+
+  .hint {
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.5;
+    margin-top: 4px;
+  }
+
+  .sim { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    min-width: 0;
+  }
+
+  /* KASTEN: Regel (Teil 1) und Begriff (Teil 2 und 3) */
+  .regel {
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface2);
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+  .regel strong { color: var(--blue); font-weight: 600; }
+  .regel-zusatz { display: block; color: var(--leise); font-size: 12.5px; }
+
+  /* TEIL 1: zwei Atome, je vier Tasten */
+  .schiebekarte { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .atome { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .atomblock { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+  .atomfigur { flex: 0 1 var(--atom-max); min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .atomname { font-size: 15px; font-weight: 600; line-height: 1.2; }
+  .schalentasten { flex: 0 0 112px; display: flex; flex-direction: column; gap: 4px; }
+
+  @media (min-width: 700px) {
+    .atome { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    /* Die Atome stehen innen nebeneinander, die Tasten außen. */
+    .atomblock { justify-content: flex-start; }
+    .atomblock[data-atom="na"] { flex-direction: row-reverse; }
+  }
+
+  svg.atom, svg.atombild {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    display: block;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  svg.atom { touch-action: manipulation; }
+  svg text { font-family: var(--font); }
+
+  .ring { fill: none; stroke: var(--ring); stroke-width: 2; pointer-events: none; }
+  .schale { cursor: pointer; outline: none; }
+  .schale .treffer { fill: none; stroke: transparent; stroke-width: 38; pointer-events: stroke; }
+  .schale:focus-visible .ring { stroke: var(--blue); stroke-width: 3; }
+  .schale.gewaehlt .ring { stroke: var(--yellow); stroke-width: 3; }
+  .schale.fest { cursor: default; }
+  .schalen-name { fill: #9aa1bd; font-size: 19px; font-weight: 600; pointer-events: none; }
+
+  .kern-kreis { fill: #3a4060; stroke: var(--ring); stroke-width: 1.5; pointer-events: none; }
+  .kern-zahl { fill: var(--text); font-size: 19px; font-weight: 700; pointer-events: none; }
+  .atombild .kern-zahl { font-size: 17px; }
+
+  .elektron { fill: var(--blue); pointer-events: none; }
+  .elektron.aussen { fill: var(--rot); }
+  .elektron.gewaehlt { fill: var(--yellow); stroke: #fff; stroke-width: 2; }
+  .elektron.neu { animation: erscheinen 0.25s ease-out; transform-box: fill-box; transform-origin: center; }
+  @keyframes erscheinen { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: scale(1); } }
+  .halo {
+    fill: none; stroke: var(--yellow); stroke-width: 3; pointer-events: none;
+    transform-box: fill-box; transform-origin: center;
+    animation: halo-puls 1s ease-in-out infinite;
+  }
+  @keyframes halo-puls { 0%, 100% { opacity: 0.95; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.3); } }
+
+  .schaltaste {
+    min-height: 44px;
+    padding: 4px 9px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    font-size: 13.5px;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .schaltaste span { white-space: pre; }
+  .schaltaste b { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 1ch; text-align: left; }
+  .schaltaste[aria-pressed="true"] { border-color: var(--yellow); background: rgba(245,200,66,0.16); }
+  .schaltaste:focus-visible, .feld:focus-visible, .taste:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .schaltaste:disabled { opacity: 0.6; cursor: default; }
+
+  .bildzeile { font-size: 12px; line-height: 1.35; color: var(--muted); text-align: center; }
+  .hinweis { font-size: 13.5px; line-height: 1.4; min-height: 1.4em; text-align: center; color: var(--yellow); text-wrap: balance; }
+  .hinweis.leise { color: var(--leise); }
+
+  /* TASTEN */
+  .tastenzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .taste {
+    min-height: 44px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: border-color 0.2s, background 0.2s, transform 0.1s;
+  }
+  .taste[hidden] { display: none; }
+  .taste:active:not(:disabled) { transform: scale(0.97); }
+  .taste:disabled { opacity: 0.42; cursor: default; }
+  .taste.pruefen, .taste.weiter { border-color: var(--blue); background: rgba(74,158,255,0.14); font-weight: 600; }
+  .taste.pruefen:disabled, .taste.weiter:disabled { border-color: var(--border); background: var(--surface2); }
+  .taste.zurueck { margin-left: auto; }
+
+  /* TEIL 2 UND 3: drei Schalenbilder */
+  .bildkarte { padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .bilder { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .teilchen { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+  .teilchen svg { max-width: var(--bild-max); }
+  .teilchen figcaption { font-size: 13.5px; font-weight: 600; line-height: 1.25; text-align: center; }
+  .legende { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; font-size: 12px; color: var(--muted); line-height: 1.35; }
+  .legende span { display: inline-flex; align-items: center; gap: 5px; }
+  .legende i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .legende i.rot { background: var(--rot); }
+  .legende i.blau { background: var(--blue); }
+  .frage { font-size: 14.5px; font-weight: 600; line-height: 1.35; text-align: center; text-wrap: balance; }
+  .frage:empty { display: none; }
+
+  /* TABELLE mit Feldern zum Antippen, daneben die Werte */
+  .tabkarte {
+    padding: 10px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "begriff" "tabelle" "werte" "hinweis" "tasten";
+    gap: 8px;
+  }
+  .tabkarte > .begriff { grid-area: begriff; }
+  .tabkarte > .table-wrap { grid-area: tabelle; min-width: 0; }
+  .tabkarte > .werte { grid-area: werte; }
+  .tabkarte > .hinweis { grid-area: hinweis; }
+  .tabkarte > .tastenzeile { grid-area: tasten; }
+
+  @media (min-width: 700px) {
+    .tabkarte {
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr auto;
+      grid-template-areas: "tabelle begriff" "tabelle werte" "tabelle hinweis" "tabelle tasten";
+      gap: 8px 12px;
+    }
+    .tabkarte > .hinweis { align-self: center; }
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    padding: 5px 6px; text-align: center; font-size: 11.5px; font-weight: 500; line-height: 1.25;
+    color: var(--leise); border-bottom: 1px solid var(--border); background: var(--surface2);
+  }
+  thead th:first-child { text-align: left; border-top-left-radius: 8px; }
+  thead th:last-child { border-top-right-radius: 8px; }
+  tbody th { padding: 4px 6px; text-align: left; font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+  tbody td { padding: 2px 4px; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  thead th:nth-child(2) { width: 27%; }
+  thead th:nth-child(3), thead th:nth-child(4) { width: 20%; }
+  tbody tr:not(:last-child) > * { border-bottom: 1px solid var(--border); }
+  .vermerk { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+  .feld {
+    width: 100%;
+    min-width: 44px;
+    min-height: 44px;
+    display: block;
+    border-radius: 8px;
+    border: 1.5px dashed var(--ring);
+    background: var(--surface2);
+    font-size: 16px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .feld.gefuellt { border-style: solid; border-color: var(--border); }
+  .feld[aria-pressed="true"] { border: 2px solid var(--yellow); background: rgba(245,200,66,0.14); }
+
+  .werte { display: flex; flex-direction: column; gap: 4px; min-height: 66px; }
+  .werte[hidden] { display: none; }
+  .werte-text { font-size: 12.5px; line-height: 1.4; color: var(--leise); }
+  .wertetasten { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 6px; }
+  .taste.wert { padding: 4px 2px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .taste.wert[aria-pressed="true"] { border-color: var(--blue); background: rgba(74,158,255,0.22); }
+
+  /* FÜHRUNG (nur mit fuehrung=1 oder der Vorgabe aus dem Spiel) */
+  .fuehrung-kasten {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 14px;
+    background: #2b2817;
+    border: 1.5px solid var(--yellow);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  .fuehrung-kasten[hidden] { display: none; }
+  .fuehrung-teil { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
+  .fuehrung-text { font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); }
+
+  .taste.blinkt {
+    border-color: var(--yellow) !important;
+    animation: fuehrung-blink 1.1s ease-in-out infinite;
+  }
+  @keyframes fuehrung-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6); }
+  }
+
+  /* Mit Führung: Der Kasten ersetzt die Bedienzeile; Karten rollen unter den Kasten, nicht dahinter. */
+  .fuehrung-an .hint { display: none; }
+  .fuehrung-an [data-roll], .fuehrung-an .taste { scroll-margin: calc(var(--fuehrung-hoehe, 70px) + 20px) 0 16px; }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knapper Kopf, Bilder im Verhältnis zur Höhe,
+     dichtere Zeilen. In jedem Teil passt alles zusammen ins Fenster. */
+  @media (min-width: 700px) and (max-height: 760px) {
+    :root {
+      --atom-max: clamp(220px, calc(100vh - 330px), 340px);
+      --bild-max: clamp(140px, calc(100vh - 446px), 230px);
+    }
+    body { padding-top: 8px; }
+    .seite { gap: 8px; }
+    .label-tag { display: none; }
+    h1 { font-size: 18px; }
+    .subtitle { font-size: 12.5px; margin-top: 0; }
+    .hint { margin-top: 0; }
+    .sim { gap: 6px; }
+    .schiebekarte { padding: 6px 10px; gap: 4px; }
+    .regel { padding: 4px 9px; font-size: 12.5px; line-height: 1.4; }
+    .regel-zusatz { font-size: 12px; }
+    .atomname { font-size: 14px; }
+    .hinweis { font-size: 12.5px; }
+    .bildkarte { padding: 6px 10px; gap: 3px; }
+    .teilchen figcaption { font-size: 12.5px; }
+    .legende { font-size: 11.5px; }
+    .frage { font-size: 13.5px; }
+    .tabkarte { padding: 6px 10px; gap: 4px 12px; }
+    thead th { padding: 3px 6px; font-size: 11px; }
+    tbody th { padding: 2px 6px; font-size: 12.5px; line-height: 1.2; }
+    tbody td { padding: 1px 4px; font-size: 14px; }
+    .werte { min-height: 62px; gap: 2px; }
+    .werte-text { font-size: 12px; }
+    .fuehrung-kasten { padding: 8px 14px; }
+    /* Mit Führung steht die Überschrift in der ersten Zeile des Kastens, und die Seite passt samt
+       Fußzeile ohne Rollen in das Fenster der Einblendung (816 × 570). */
+    body.fuehrung-an { padding-top: 6px; padding-bottom: 2px; }
+    .fuehrung-an { --atom-max: clamp(220px, calc(100vh - 300px), 340px); --bild-max: clamp(140px, calc(100vh - 414px), 230px); }
+    .fuehrung-an .seite { gap: 6px; }
+    .fuehrung-an .kopf { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .fuehrung-an .fuehrung-kasten { padding: 6px 12px; top: 6px; gap: 2px; }
+    .fuehrung-an .fuehrung-teil::before { content: "Natrium und Chlor im Schalenmodell · "; }
+  }
+
+  @media (min-width: 700px) and (max-width: 999px) and (max-height: 760px) {
+    body { padding-left: 10px; padding-right: 10px; }
+  }
+
+  @media (max-width: 699px) {
+    body { padding-left: 12px; padding-right: 12px; }
+    .schiebekarte, .bildkarte, .tabkarte { padding: 8px; }
+  }
+
+  /* Schmal: zwei Bilder oben, das dritte darunter, damit die Zahl im Kern lesbar bleibt. */
+  @media (max-width: 519px) {
+    h1 { font-size: 19px; }
+    /* Das Atom ist hier kleiner gezeichnet, die Schrift darin dafür größer. */
+    .atom .schalen-name, .atom .kern-zahl { font-size: 22px; }
+    .atom .kern-zahl { transform: translateY(1px); }
+    .bilder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .teilchen:nth-child(3) { grid-column: 1 / -1; }
+    .teilchen:nth-child(3) svg { max-width: min(var(--bild-max), calc(50% - 4px)); }
+    thead th, tbody th { padding-left: 4px; padding-right: 4px; }
+    tbody td { padding-left: 2px; padding-right: 2px; }
+    .taste { padding-left: 10px; padding-right: 10px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+    .elektron.neu, .halo { animation: none; }
+    .taste.blinkt { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7); }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="kopf">
+  <div class="label-tag">Chemie · Atombau</div>
+  <h1>Natrium und Chlor im Schalenmodell</h1>
+  <p class="subtitle" id="untertitel"></p>
+  <p class="hint" id="bedienzeile"></p>
+</header>
+
+<!-- Der Inhalt entsteht je Teil im Skript: Teil 1 (Elektronen verschieben), danach Bilder und Tabelle. -->
+<main class="sim" id="sim" data-roll></main>
+
+</div>
+
+<script>
+  const SCHALEN = ['1. Schale', '2. Schale', '3. Schale', '4. Schale'];   // von innen gezählt
+  const OBERGRENZE = [2, 8, 8, 8];                  // mehr lässt sich je Schale nicht setzen
+  const GRENZHINWEIS = [
+    'Auf die 1. Schale passen höchstens 2 Elektronen.',
+    'Auf die 2. Schale passen höchstens 8 Elektronen.',
+    'Bei den Elementen 1 bis 20 sitzen auf der 3. Schale höchstens 8 Elektronen.',
+    'Mehr als 8 Elektronen lassen sich hier nicht setzen.'
+  ];
+  const ATOME = { na: { name: 'Natrium', kern: 11 }, cl: { name: 'Chlor', kern: 17 } };
+  const START = { na: [2, 8, 1, 0], cl: [2, 8, 7, 0] };
+  const ZIEL = { na: [2, 8, 0, 0], cl: [2, 8, 8, 0] };
+
+  // Teilchen der Teile 2 und 3: Kern und Besetzung bestimmen das Bild; die Tabelle wird damit geprüft.
+  const TEILCHEN = {
+    na_atom: { name: 'Natrium-Atom', kern: 11, b: [2, 8, 1], teil: 'natrium', gegeben: true },
+    na_ion:  { name: 'Natrium-Ion', zeichen: 'Na⁺', kern: 11, b: [2, 8], teil: 'natrium', geladen: true },
+    neon:    { name: 'Neon-Atom', kern: 10, b: [2, 8], teil: 'natrium' },
+    cl_atom: { name: 'Chlor-Atom', kern: 17, b: [2, 8, 7], teil: 'chlor', gegeben: true },
+    cl_ion:  { name: 'Chlorid-Ion', zeichen: 'Cl⁻', kern: 17, b: [2, 8, 8], teil: 'chlor', geladen: true },
+    argon:   { name: 'Argon-Atom', kern: 18, b: [2, 8, 8], teil: 'chlor' }
+  };
+  const TEILE = { natrium: ['na_atom', 'na_ion', 'neon'], chlor: ['cl_atom', 'cl_ion', 'argon'] };
+  const SPALTEN = ['kern', 'elektronen', 'ladung'];          // in dieser Reihenfolge wird geprüft
+  const SPALTENNAME = { kern: 'positive Ladungen im Kern', elektronen: 'Elektronen', ladung: 'Ladung' };
+  const ZAHLEN = [10, 11, 17, 18];
+  const LADUNGEN = [-2, -1, 0, 1, 2];
+  const TEILNAME = {
+    verschieben: 'Teil 1 von 3 · Elektronen verschieben',
+    natrium: 'Teil 2 von 3 · Natrium vergleichen',
+    chlor: 'Teil 3 von 3 · Chlor vergleichen'
+  };
+  const FRAGE = {
+    natrium: 'Vergleiche Natrium-Ion und Neon-Atom. Was ist gleich, was ist verschieden?',
+    chlor: 'Vergleiche Chlorid-Ion und Argon-Atom. Was ist gleich, was ist verschieden?'
+  };
+  const ERSTER_HINWEIS = {
+    kern: 'Eine Zahl beim Kern passt noch nicht. Lies sie im Bild ab.',
+    elektronen: 'Eine Zahl der Elektronen passt noch nicht. Zähle auf allen Schalen.',
+    ladung: 'Eine Ladung passt noch nicht. Vergleiche die Ladungen im Kern mit den Elektronen.'
+  };
+
+  // Maße der großen Atome (Teil 1) und der Schalenbilder (Teil 2 und 3), in Einheiten der Zeichnung
+  const GROSS = { radien: [54, 92, 130, 168], e: 8, d: 9.5 };
+  const MITTEL = { radien: [40, 68, 96], e: 7.5, d: 9 };
+  const ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function leereWerte() { return { kern: null, elektronen: null, ladung: null }; }
+  function anfang() {
+    return {
+      teil: 'verschieben',
+      na: START.na.slice(), cl: START.cl.slice(),
+      hand: null,                       // gewähltes Elektron: { atom, schale }
+      gewechselt: false,                // Fall d geprüft, die Elektronen liegen fest
+      fehl: { a: 0, b: 0 },             // Teil 1: Prüfungen mit Fehler, je Art gezählt
+      mitMehr: 0,                       // Teil 1: Prüfungen mit Fall c
+      werte: { na_ion: leereWerte(), neon: leereWerte(), cl_ion: leereWerte(), argon: leereWerte() },
+      feld: null,                       // gewähltes Feld der Tabelle: { zeile, spalte }
+      fest: { natrium: false, chlor: false },
+      fehlTab: { natrium: { kern: 0, elektronen: 0, ladung: 0 }, chlor: { kern: 0, elektronen: 0, ladung: 0 } },
+      seitFehler: false,                // nach einer Prüfung mit Fehler wurde noch nichts geändert
+      weiterGemeldet: false
+    };
+  }
+  const zustand = anfang();
+  let hinweisText = '';
+  let neu = null;                       // frisch gesetztes Elektron { atom, schale } (für das Erscheinen)
+  let aufbau = '';                      // welcher Teil gerade in der Seite steht: 'verschieben' | 'vergleich'
+  let rollZeitgeber = null;
+
+  const $ = id => document.getElementById(id);
+  const sim = $('sim');
+  const tasteZurueck = document.createElement('button');
+  tasteZurueck.type = 'button';
+  tasteZurueck.className = 'taste zurueck';
+  tasteZurueck.id = 'tasteZurueck';
+  tasteZurueck.textContent = 'Zurücksetzen';
+
+  /* ---------- Regeln ---------- */
+
+  function gleich(a, b) { return a.length === b.length && a.every((x, i) => x === b[i]); }
+  function summe(b) { return b.reduce((s, x) => s + x, 0); }
+  function aeussere(b) {
+    for (let i = b.length - 1; i >= 0; i--) if (b[i] > 0) return i;
+    return -1;
+  }
+  // Innerste Schale mit Platz, wenn weiter außen Elektronen sitzen; sonst -1.
+  function luecke(b) {
+    const au = aeussere(b);
+    for (let i = 0; i < au; i++) if (b[i] < OBERGRENZE[i]) return i;
+    return -1;
+  }
+  function aussenVoll(b) {
+    const au = aeussere(b);
+    return au >= 0 && b[au] === OBERGRENZE[au];
+  }
+  // Prüfung von Teil 1 für zwei Verteilungen (je vier Zahlen). Reihenfolge a, b, c, d; bei a und b
+  // zuerst Natrium, bei a die innerste Schale mit Platz.
+  function bewerte(na, cl) {
+    const ln = luecke(na), lc = luecke(cl);
+    if (ln >= 0) return { fall: 'a', atom: 'na', schale: ln };
+    if (lc >= 0) return { fall: 'a', atom: 'cl', schale: lc };
+    if (!aussenVoll(na)) return { fall: 'b', atom: 'na' };
+    if (!aussenVoll(cl)) return { fall: 'b', atom: 'cl' };
+    if (gleich(na, ZIEL.na) && gleich(cl, ZIEL.cl)) return { fall: 'd' };
+    return { fall: 'c' };
+  }
+
+  function amStart() { return gleich(zustand.na, START.na) && gleich(zustand.cl, START.cl); }
+  function amAnfang() {
+    return zustand.teil === 'verschieben' && amStart() && !zustand.hand && !zustand.gewechselt
+        && zustand.fehl.a + zustand.fehl.b + zustand.mitMehr === 0;
+  }
+
+  // Was nach dem Bild in der Zeile eines Teilchens steht.
+  function soll(k) {
+    const t = TEILCHEN[k], e = summe(t.b);
+    return { kern: t.kern, elektronen: e, ladung: t.kern - e };
+  }
+  function offeneZeilen(teil) { return TEILE[teil].filter(k => !TEILCHEN[k].gegeben); }
+  function alleGefuellt(teil) {
+    return offeneZeilen(teil).every(k => SPALTEN.every(sp => zustand.werte[k][sp] !== null));
+  }
+  function fehlversuche() {
+    if (zustand.teil === 'verschieben') return zustand.fehl.a + zustand.fehl.b;
+    const f = zustand.fehlTab[zustand.teil];
+    return f.kern + f.elektronen + f.ladung;
+  }
+  function fehlversucheTab(teil) { const f = zustand.fehlTab[teil]; return f.kern + f.elektronen + f.ladung; }
+  function festeZeilen() { return (zustand.fest.natrium ? 2 : 0) + (zustand.fest.chlor ? 2 : 0); }
+  function schalenObjekt(b) { return { s1: b[0], s2: b[1], s3: b[2], s4: b[3] }; }
+
+  function ladungText(v) { return v === 0 ? '0' : Math.abs(v) + (v > 0 ? '+' : '−'); }
+  function wertText(spalte, v) { return spalte === 'ladung' ? ladungText(v) : String(v); }
+  // Das Zeichen steht erst hinter dem Namen, wenn die Zeilen des Teils geprüft feststehen.
+  function nameVon(k) {
+    const t = TEILCHEN[k];
+    return t.name + (t.zeichen && zustand.fest[t.teil] ? ' (' + t.zeichen + ')' : '');
+  }
+
+  // Plätze der Elektronen einer Schale nach der Zeichenregel, in der Reihenfolge des Einsetzens.
+  function plaetze(schale, anzahl, g) {
+    const r = g.radien[schale], d = g.d, aus = [];
+    if (schale === 0) {
+      if (anzahl === 1) aus.push([0, -r]);
+      if (anzahl >= 2) aus.push([-d, -r], [d, -r]);
+      return aus;
+    }
+    const ORT = [[0, -1], [1, 0], [0, 1], [-1, 0]];   // oben, rechts, unten, links
+    for (let j = 0; j < anzahl; j++) {
+      const p = j % 4, o = ORT[p];
+      const seite = anzahl > p + 4 ? (j < 4 ? -1 : 1) : 0;   // zwei an diesem Platz: nebeneinander
+      aus.push([o[0] * r + (o[0] === 0 ? seite * d : 0), o[1] * r + (o[1] === 0 ? seite * d : 0)]);
+    }
+    return aus;
+  }
+
+  /* ---------- Bedienung Teil 1 ---------- */
+
+  function sage(text) { hinweisText = text; zeichnen(); }
+
+  // Erster Tipp wählt ein Elektron der Schale, der zweite setzt es auf die dann gewählte Schale.
+  // Noch ein Tipp auf dieselbe Schale legt es zurück. Blockiert wird nur an der Obergrenze.
+  function schaleTippen(a, i) {
+    if (zustand.teil !== 'verschieben' || zustand.gewechselt || !ATOME[a]) return;
+    const b = zustand[a], h = zustand.hand;
+    if (!h) {
+      if (b[i] === 0) { sage('Auf dieser Schale sitzt kein Elektron.'); return; }
+      zustand.hand = { atom: a, schale: i };
+      sage('');
+      return;
+    }
+    if (h.atom === a && h.schale === i) { zustand.hand = null; sage(''); return; }
+    if (b[i] >= OBERGRENZE[i]) { sage(GRENZHINWEIS[i]); return; }
+    zustand[h.atom][h.schale]--;
+    b[i]++;
+    zustand.hand = null;
+    neu = { atom: a, schale: i };
+    sage('');
+  }
+
+  // Der zweite Hinweis derselben Art nennt Teilchen und Schale; wie viele Elektronen wohin
+  // gehören, nennt er nie. Fall c zählt nicht als Fehlversuch.
+  function pruefeVerteilung() {
+    if (zustand.gewechselt || zustand.hand || amStart()) return;
+    const e = bewerte(zustand.na, zustand.cl);
+    if (e.fall === 'a') {
+      zustand.fehl.a++;
+      sage(zustand.fehl.a === 1
+        ? 'In einem Atom ist innen noch Platz, weiter außen sitzen aber schon Elektronen.'
+        : 'Sieh dir beim ' + ATOME[e.atom].name + ' die ' + SCHALEN[e.schale] + ' an.');
+    } else if (e.fall === 'b') {
+      zustand.fehl.b++;
+      sage(zustand.fehl.b === 1
+        ? 'Noch haben nicht beide Teilchen eine volle Außenschale.'
+        : 'Zähle beim ' + ATOME[e.atom].name + ' die Elektronen auf der äußersten besetzten Schale.');
+    } else if (e.fall === 'c') {
+      zustand.mitMehr++;
+      sage('Beide Außenschalen sind voll. Es geht aber auch mit weniger Elektronen.');
+    } else {
+      zustand.gewechselt = true;
+      sage('Beide Außenschalen sind voll.');
+    }
+  }
+
+  function ladungBestimmen() {
+    if (zustand.teil !== 'verschieben' || !zustand.gewechselt) return;
+    BRUECKE.meilenstein('elektron_gewechselt', {
+      na: schalenObjekt(zustand.na), cl: schalenObjekt(zustand.cl), gewechselt: 1,
+      fehlversuche: zustand.fehl.a + zustand.fehl.b, mit_mehr: zustand.mitMehr
+    });
+    zustand.teil = 'natrium';
+    hinweisText = '';
+    zeichnen();
+    nachOben();
+  }
+
+  /* ---------- Bedienung Teil 2 und 3 ---------- */
+
+  function feldTippen(zeile, spalte) {
+    const t = TEILCHEN[zeile];
+    if (!t || t.gegeben || t.teil !== zustand.teil || zustand.fest[t.teil] || SPALTEN.indexOf(spalte) < 0) return;
+    zustand.feld = { zeile: zeile, spalte: spalte };     // bleibt gewählt, bis ein anderes Feld angetippt wird
+    zeichnen();
+  }
+
+  // Ein neuer Wert ersetzt den alten; jede Änderung löscht den Hinweis der Prüfung.
+  function setzeWert(v) {
+    const f = zustand.feld;
+    if (!f || zustand.fest[zustand.teil]) return;
+    if ((f.spalte === 'ladung' ? LADUNGEN : ZAHLEN).indexOf(v) < 0) return;
+    zustand.werte[f.zeile][f.spalte] = v;
+    zustand.seitFehler = false;
+    sage('');
+  }
+
+  // Erst die Zahlen beim Kern, dann die Elektronen, dann die Ladungen. Der zweite Hinweis
+  // derselben Art nennt die Zeile, nie die Zahl.
+  function pruefeTabelle() {
+    const teil = zustand.teil;
+    if (teil === 'verschieben' || zustand.fest[teil] || !alleGefuellt(teil)) return;
+    const zeilen = offeneZeilen(teil);
+    for (let s = 0; s < SPALTEN.length; s++) {
+      const sp = SPALTEN[s];
+      const k = zeilen.find(z => zustand.werte[z][sp] !== soll(z)[sp]);
+      if (!k) continue;
+      const n = ++zustand.fehlTab[teil][sp], name = TEILCHEN[k].name;
+      zustand.seitFehler = true;
+      if (n === 1) sage(ERSTER_HINWEIS[sp]);
+      else if (sp === 'kern') sage('Sieh dir beim ' + name + ' den Kern noch einmal an.');
+      else if (sp === 'elektronen') sage('Zähle beim ' + name + ' die Elektronen noch einmal.');
+      else sage(TEILCHEN[k].geladen
+        ? 'Hat das ' + name + ' mehr positive Ladungen oder mehr Elektronen?'
+        : 'Vergleiche beim ' + name + ' die positiven Ladungen im Kern mit den Elektronen.');
+      return;
+    }
+    zustand.fest[teil] = true;
+    zustand.feld = null;
+    zustand.seitFehler = false;
+    sage('Alle Angaben passen zu den Bildern.');
+  }
+
+  function pruefen() { if (zustand.teil === 'verschieben') pruefeVerteilung(); else pruefeTabelle(); }
+
+  function zeilenDaten(k) { const w = zustand.werte[k]; return { kern: w.kern, elektronen: w.elektronen, ladung: w.ladung }; }
+
+  // „Weiter mit Chlor“ führt zu Teil 3. „Weiter“ am Ende gibt es nur im Spiel: Es meldet einmal.
+  function weiter() {
+    if (zustand.teil === 'natrium' && zustand.fest.natrium) {
+      zustand.teil = 'chlor';
+      zustand.feld = null;
+      zustand.seitFehler = false;
+      hinweisText = '';
+      zeichnen();
+      nachOben();
+      return;
+    }
+    if (zustand.teil === 'chlor' && zustand.fest.chlor && BRUECKE.aktiv && !zustand.weiterGemeldet) {
+      zustand.weiterGemeldet = true;
+      BRUECKE.meilenstein('ladungen_bestimmt', {
+        na_ion: zeilenDaten('na_ion'), neon: zeilenDaten('neon'),
+        cl_ion: zeilenDaten('cl_ion'), argon: zeilenDaten('argon'),
+        fehlversuche_na: fehlversucheTab('natrium'), fehlversuche_cl: fehlversucheTab('chlor')
+      });
+      zeichnen();
+    }
+  }
+
+  // Stellt den Zustand nach dem Laden wieder her; die Meilensteine können danach erneut eintreten.
+  function zuruecksetzen() {
+    Object.assign(zustand, anfang());
+    hinweisText = '';
+    neu = null;
+    zeichnen();
+    nachOben();
+  }
+
+  /* ---------- Darstellung ---------- */
+
+  // rotSchale: Schale mit roten Elektronen (-1: alle gleich) · neuSchale: Schale, deren letztes
+  // Elektron gerade gesetzt wurde · markiert: Schale, deren letztes Elektron gewählt ist
+  function elektronenSvg(b, g, rotSchale, neuSchale, markiert) {
+    let s = '', halo = '';
+    b.forEach((n, i) => {
+      plaetze(i, n, g).forEach((p, j) => {
+        const letztes = j === n - 1, gew = markiert === i && letztes;
+        const klasse = 'elektron' + (i === rotSchale ? ' aussen' : '') + (neuSchale === i && letztes ? ' neu' : '') + (gew ? ' gewaehlt' : '');
+        s += '<circle class="' + klasse + '" cx="' + p[0] + '" cy="' + p[1] + '" r="' + g.e + '"/>';
+        if (gew) halo = '<circle class="halo" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (g.e + 6) + '"/>';
+      });
+    });
+    return s + halo;
+  }
+
+  function atomblockHtml(a) {
+    const A = ATOME[a];
+    let s = '';
+    GROSS.radien.forEach((r, i) => {
+      s += '<g class="schale" data-atom="' + a + '" data-schale="' + i + '" role="button" tabindex="0" aria-label="' + A.name + ', ' + SCHALEN[i] + '">'
+         + '<circle class="treffer" r="' + r + '"/><circle class="ring" r="' + r + '"/></g>';
+    });
+    // An den Ringen genügt die Ziffer.
+    GROSS.radien.forEach((r, i) => {
+      const w = (r + 12) * Math.SQRT1_2;
+      s += '<text class="schalen-name" x="' + (-w).toFixed(1) + '" y="' + (w + 6).toFixed(1) + '" text-anchor="middle" aria-hidden="true">' + (i + 1) + '</text>';
+    });
+    s += '<g class="elektronen"></g><circle class="kern-kreis" r="24"/>'
+       + '<text class="kern-zahl" y="6.5" text-anchor="middle">' + A.kern + '+</text>';
+    const tasten = SCHALEN.map((name, i) =>
+      '<button type="button" class="schaltaste" data-atom="' + a + '" data-schale="' + i + '" aria-pressed="false">'
+      + '<span>' + name + ' · </span><b></b></button>').join('');
+    return '<div class="atomblock" data-atom="' + a + '">'
+         + '<div class="atomfigur"><div class="atomname">' + A.name + '</div>'
+         + '<svg class="atom" data-atom="' + a + '" viewBox="-188 -188 376 376" role="group" aria-label="' + A.name
+         + ' im Schalenmodell: Kern ' + A.kern + '+, vier Schalen zum Antippen">' + s + '</svg></div>'
+         + '<div class="schalentasten" role="group" aria-label="' + A.name + ': Schalen">' + tasten + '</div></div>';
+  }
+
+  function baueVerschieben() {
+    aufbau = 'verschieben';
+    sim.innerHTML =
+        '<section class="card schiebekarte" id="schiebeKarte">'
+      + '<p class="regel"><strong>Edelgasregel:</strong> Edelgase haben eine volle Außenschale und reagieren praktisch nicht. '
+      + 'Reagiert Natrium mit Chlor, entstehen Teilchen mit voller Außenschale.'
+      + '<span class="regel-zusatz">Voll heißt bei den Elementen 1&nbsp;bis&nbsp;20: 1.&nbsp;Schale&nbsp;2, 2.&nbsp;und 3.&nbsp;Schale 8&nbsp;Elektronen.</span></p>'
+      + '<div class="atome">' + atomblockHtml('na') + atomblockHtml('cl') + '</div>'
+      + '<p class="bildzeile">Gezeigt ist je ein einzelnes Atom, nicht maßstäblich.</p>'
+      + '<p class="hinweis" id="hinweis" role="status" aria-live="polite"></p>'
+      + '<div class="tastenzeile"><button type="button" class="taste pruefen" id="tastePruefen">Prüfen</button>'
+      + '<button type="button" class="taste weiter" id="tasteLadung" hidden>Ladung bestimmen</button></div>'
+      + '</section>';
+    sim.querySelector('.tastenzeile').appendChild(tasteZurueck);
+  }
+
+  function zeichneVerschieben() {
+    const h = zustand.hand, fest = zustand.gewechselt;
+    ['na', 'cl'].forEach(a => {
+      const b = zustand[a], block = sim.querySelector('.atomblock[data-atom="' + a + '"]');
+      const inHand = h && h.atom === a ? h.schale : -1;
+      block.querySelector('.elektronen').innerHTML =
+        elektronenSvg(b, GROSS, -1, neu && neu.atom === a ? neu.schale : -1, inHand);
+      block.querySelectorAll('g.schale').forEach(g => {
+        const i = Number(g.dataset.schale);
+        g.classList.toggle('gewaehlt', inHand === i);
+        g.classList.toggle('fest', fest);
+        g.setAttribute('tabindex', fest ? '-1' : '0');
+        if (fest) g.setAttribute('aria-disabled', 'true'); else g.removeAttribute('aria-disabled');
+      });
+      block.querySelectorAll('button.schaltaste').forEach(t => {
+        const i = Number(t.dataset.schale), zahl = t.querySelector('b');
+        if (zahl.textContent !== String(b[i])) zahl.textContent = b[i];
+        t.setAttribute('aria-pressed', inHand === i);
+        t.setAttribute('aria-label', ATOME[a].name + ', ' + SCHALEN[i] + ', ' + b[i] + (b[i] === 1 ? ' Elektron' : ' Elektronen'));
+        t.disabled = fest;
+      });
+    });
+    neu = null;
+
+    // Hinweis der Prüfung, sonst ein Satz zur Bedienung
+    const hin = $('hinweis');
+    const text = hinweisText || (fest ? '' : h ? 'Ein Elektron ist gewählt. Tippe auf die Schale, auf die es soll.'
+                                               : 'Tippe eine Schale an: Ein Elektron ist dann gewählt.');
+    hin.classList.toggle('leise', !hinweisText);
+    if (hin.textContent !== text) hin.textContent = text;
+
+    $('tastePruefen').hidden = fest;
+    $('tastePruefen').disabled = fest || !!h || amStart();
+    $('tasteLadung').hidden = !fest;
+  }
+
+  function bildSvg(k) {
+    const t = TEILCHEN[k];
+    let s = '';
+    t.b.forEach((n, i) => { s += '<circle class="ring" r="' + MITTEL.radien[i] + '"/>'; });
+    return s + elektronenSvg(t.b, MITTEL, t.b.length - 1, -1, -1)
+         + '<circle class="kern-kreis" r="20"/><text class="kern-zahl" y="6" text-anchor="middle">' + t.kern + '+</text>';
+  }
+
+  function baueVergleich() {
+    aufbau = 'vergleich';
+    sim.innerHTML =
+        '<section class="card bildkarte" id="bildKarte">'
+      + '<div class="bilder" id="bilder"></div>'
+      + '<p class="legende"><span><i class="rot"></i>Außenelektronen</span><span><i class="blau"></i>übrige Elektronen</span><span>Bilder nicht maßstäblich</span></p>'
+      + '<p class="frage" id="frage"></p>'
+      + '</section>'
+      + '<section class="card tabkarte" id="tabKarte">'
+      + '<p class="regel begriff">Ein Ion ist ein geladenes Teilchen.</p>'
+      + '<div class="table-wrap"><table>'
+      + '<thead><tr><th scope="col">Teilchen</th><th scope="col">positive Ladungen im Kern</th><th scope="col">Elektronen</th><th scope="col">Ladung</th></tr></thead>'
+      + '<tbody id="tabelle"></tbody></table></div>'
+      + '<div class="werte" id="werte"></div>'
+      + '<p class="hinweis" id="hinweis" role="status" aria-live="polite"></p>'
+      + '<div class="tastenzeile"><button type="button" class="taste pruefen" id="tastePruefen">Prüfen</button>'
+      + '<button type="button" class="taste weiter" id="tasteWeiter" hidden>Weiter mit Chlor</button></div>'
+      + '</section>';
+    sim.querySelector('.tastenzeile').appendChild(tasteZurueck);
+  }
+
+  function zeileHtml(k) {
+    const t = TEILCHEN[k], offen = !t.gegeben && !zustand.fest[t.teil];
+    const w = t.gegeben ? soll(k) : zustand.werte[k];
+    let s = '<tr data-zeile="' + k + '"><th scope="row">' + nameVon(k)
+          + (t.gegeben ? '<span class="vermerk">gegeben</span>' : '') + '</th>';
+    SPALTEN.forEach(sp => {
+      s += offen
+        ? '<td><button type="button" class="feld" data-zeile="' + k + '" data-spalte="' + sp + '" aria-pressed="false"></button></td>'
+        : '<td>' + wertText(sp, w[sp]) + '</td>';
+    });
+    return s + '</tr>';
+  }
+
+  function zeichneVergleich() {
+    const teil = zustand.teil, fest = zustand.fest[teil];
+
+    // Bilder: Atom, geladenes Teilchen, Edelgas-Atom; nur besetzte Schalen, Außenelektronen rot
+    const bilder = $('bilder');
+    if (bilder.dataset.teil !== teil) {
+      bilder.dataset.teil = teil;
+      bilder.innerHTML = TEILE[teil].map(k =>
+        '<figure class="teilchen" data-teilchen="' + k + '"><svg class="atombild" viewBox="-107 -107 214 214" role="img" aria-label="'
+        + TEILCHEN[k].name + ' im Schalenmodell">' + bildSvg(k) + '</svg><figcaption></figcaption></figure>').join('');
+    }
+    bilder.querySelectorAll('.teilchen').forEach(f => {
+      const c = f.querySelector('figcaption'), n = nameVon(f.dataset.teilchen);
+      if (c.textContent !== n) c.textContent = n;
+    });
+    const frage = fest ? FRAGE[teil] : '';
+    if ($('frage').textContent !== frage) $('frage').textContent = frage;
+
+    // Tabelle: Zeilen der früheren Teile stehen fest; offene Zeilen haben Felder zum Antippen
+    const tb = $('tabelle'), stand = teil + ':' + zustand.fest.natrium + ':' + zustand.fest.chlor;
+    if (tb.dataset.stand !== stand) {
+      tb.dataset.stand = stand;
+      tb.innerHTML = (teil === 'chlor' ? TEILE.natrium : []).concat(TEILE[teil]).map(zeileHtml).join('');
+    }
+    const fd = zustand.feld;
+    tb.querySelectorAll('button.feld').forEach(f => {
+      const k = f.dataset.zeile, sp = f.dataset.spalte, w = zustand.werte[k][sp];
+      const text = w === null ? '' : wertText(sp, w);
+      if (f.textContent !== text) f.textContent = text;
+      f.classList.toggle('gefuellt', w !== null);
+      f.setAttribute('aria-pressed', !!fd && fd.zeile === k && fd.spalte === sp);
+      f.setAttribute('aria-label', TEILCHEN[k].name + ', ' + SPALTENNAME[sp] + ': ' + (w === null ? 'leer' : text));
+    });
+
+    // Werte zum Antippen: Zahlen für Kern und Elektronen, Ladungen für die Ladung
+    const werte = $('werte');
+    werte.hidden = fest;
+    if (!fest) {
+      const art = fd ? (fd.spalte === 'ladung' ? 'ladung' : 'zahl') : 'keins';
+      if (werte.dataset.art !== art) {
+        werte.dataset.art = art;
+        werte.innerHTML = '<p class="werte-text" id="werteText"></p>' + (art === 'keins' ? '' :
+          '<div class="wertetasten" role="group" aria-label="Werte zum Antippen">'
+          + (art === 'ladung' ? LADUNGEN : ZAHLEN).map(v =>
+              '<button type="button" class="taste wert" data-wert="' + v + '" aria-pressed="false">'
+              + (art === 'ladung' ? ladungText(v) : v) + '</button>').join('') + '</div>');
+      }
+      const wt = fd ? TEILCHEN[fd.zeile].name + ' · ' + SPALTENNAME[fd.spalte] + ':'
+                    : 'Tippe ein Feld der Tabelle an, dann einen Wert.';
+      if ($('werteText').textContent !== wt) $('werteText').textContent = wt;
+      const akt = fd ? zustand.werte[fd.zeile][fd.spalte] : null;
+      werte.querySelectorAll('button.wert').forEach(b => {
+        b.setAttribute('aria-pressed', akt !== null && Number(b.dataset.wert) === akt);
+      });
+    } else {
+      werte.dataset.art = '';
+      werte.innerHTML = '';
+    }
+
+    const hin = $('hinweis');
+    hin.classList.remove('leise');
+    if (hin.textContent !== hinweisText) hin.textContent = hinweisText;
+
+    $('tastePruefen').hidden = fest;
+    $('tastePruefen').disabled = fest || !alleGefuellt(teil);
+    const w = $('tasteWeiter');
+    if (teil === 'natrium') {
+      w.textContent = 'Weiter mit Chlor';
+      w.hidden = !fest;
+      w.disabled = false;
+    } else {
+      w.textContent = 'Weiter';
+      w.hidden = !(fest && BRUECKE.aktiv);      // ohne Spiel gibt es am Ende kein „Weiter“
+      w.disabled = zustand.weiterGemeldet;
+    }
+  }
+
+  function zeichnen() {
+    const v = zustand.teil === 'verschieben';
+    if (v && aufbau !== 'verschieben') baueVerschieben();
+    if (!v && aufbau !== 'vergleich') baueVergleich();
+    $('untertitel').textContent = TEILNAME[zustand.teil];
+    $('bedienzeile').textContent = v
+      ? 'Schale antippen (Taste oder Ring): Ein Elektron ist gewählt. Zweite Schale antippen: Es wechselt dorthin. Dann „Prüfen“.'
+      : 'In den Bildern zählen → Feld der Tabelle antippen → Wert antippen → „Prüfen“. Die Tabelle füllt sich nur durch deine Einträge.';
+    if (v) zeichneVerschieben(); else zeichneVergleich();
+    tasteZurueck.disabled = amAnfang();
+    BRUECKE.melde();
+    FUEHRUNG.zeichne();
+  }
+
+  // Nach einem Teilwechsel und nach „Zurücksetzen“ steht die Seite wieder oben (nur wenn sie rollt).
+  function nachOben() {
+    clearTimeout(rollZeitgeber);
+    rollZeitgeber = setTimeout(function () {
+      if (window.scrollY <= 0) return;
+      try { window.scrollTo({ top: 0, behavior: ruhig ? 'auto' : 'smooth' }); } catch (f) { window.scrollTo(0, 0); }
+    }, 0);
+  }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'ionenbildung', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    return { teil: zustand.teil, na: schalenObjekt(zustand.na), cl: schalenObjekt(zustand.cl),
+             eingetragen: festeZeilen(), fehlversuche: fehlversuche() };
+  });
+
+  /* =====================================================================
+     FUEHRUNG — Beschreibung im Dateikopf.
+     Der nächste Schritt folgt aus dem Zustand: { teil, text, blink: [Taste] }.
+     Ohne fuehrung=1 und ohne Vorgabe aus dem Spiel entsteht kein Element und
+     nichts blinkt.
+     ===================================================================== */
+  var FUEHRUNG = (function () {
+    var ROLL_MS = 2000;   // erst ansehen, dann rollen
+    var an = false, kasten = null, teilEl = null, textEl = null, blinkend = [];
+    var zeigerUnten = false, rollZiel = null, rollFaellig = false, rollZeit = null, ersterSchritt = true;
+    var rollMarke = '';
+    var parameter = false;
+    try { parameter = /[?&]fuehrung=1(&|$)/.test(window.location.search); } catch (f) { parameter = false; }
+
+    function baue() {
+      kasten = document.createElement('div');
+      kasten.className = 'fuehrung-kasten';
+      kasten.setAttribute('role', 'status');
+      kasten.setAttribute('aria-live', 'polite');
+      teilEl = document.createElement('span');
+      teilEl.className = 'fuehrung-teil';
+      textEl = document.createElement('span');
+      textEl.className = 'fuehrung-text';
+      kasten.appendChild(teilEl);
+      kasten.appendChild(textEl);
+      sim.parentNode.insertBefore(kasten, sim);
+      // Die Seite rollt erst zur blinkenden Taste, wenn kein Finger mehr zieht.
+      window.addEventListener('pointerdown', function () { zeigerUnten = true; }, true);
+      function los() { zeigerUnten = false; rolle(); }
+      window.addEventListener('pointerup', los, true);
+      window.addEventListener('pointercancel', los, true);
+      window.addEventListener('resize', hoehe);
+    }
+
+    function hoehe() { if (an) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
+
+    function rolle() {
+      if (!rollZiel || !rollFaellig || zeigerUnten) return;
+      var ziel = rollZiel;
+      rollZiel = null;
+      if (!ziel.isConnected) return;
+      var r = ziel.getBoundingClientRect();
+      if (r.top >= kasten.getBoundingClientRect().bottom && r.bottom <= window.innerHeight) return;
+      try { ziel.scrollIntoView({ block: 'nearest', behavior: ruhig ? 'auto' : 'smooth' }); } catch (f) { /* ältere Browser */ }
+    }
+
+    // Plant das Rollen zur blinkenden Taste neu; ohne Taste entfällt es.
+    function plane(ziel) {
+      rollZiel = ziel;
+      rollFaellig = false;
+      clearTimeout(rollZeit);
+      if (!ziel) return;
+      rollZeit = setTimeout(function () { rollFaellig = true; rolle(); }, ersterSchritt ? 400 : ROLL_MS);
+      ersterSchritt = false;
+    }
+
+    function schritt() {
+      const t = zustand.teil;
+      if (t === 'verschieben') {
+        // Beim Verschieben blinkt nichts: Das würde die Verteilung verraten.
+        if (!zustand.gewechselt) {
+          return { teil: TEILNAME[t], blink: [], marke: 'verschieben',
+                   text: 'Verschiebe Elektronen, bis die Regel passt. Tippe dann auf „Prüfen“.' };
+        }
+        return { teil: TEILNAME[t], blink: [$('tasteLadung')], marke: 'gewechselt',
+                 text: 'Beide Außenschalen sind voll. Tippe auf „Ladung bestimmen“.' };
+      }
+      if (!zustand.fest[t]) {
+        // Nach einer Prüfung mit Fehler blinkt nichts, bis etwas geändert wurde.
+        if (alleGefuellt(t) && !zustand.seitFehler) {
+          return { teil: TEILNAME[t], blink: [$('tastePruefen')], marke: t + ':voll', text: 'Tippe auf „Prüfen“.' };
+        }
+        return { teil: TEILNAME[t], blink: [], marke: t + ':eintragen',
+                 text: 'Zähle in den Bildern und trage die Zahlen ein. Bestimme dann die Ladung.' };
+      }
+      if (t === 'natrium') {
+        return { teil: TEILNAME[t], blink: [$('tasteWeiter')], marke: 'natrium:fest',
+                 text: 'Vergleiche Natrium-Ion und Neon-Atom. Tippe dann auf „Weiter mit Chlor“.' };
+      }
+      const mitWeiter = BRUECKE.aktiv;
+      return { teil: 'Fertig', blink: mitWeiter && !zustand.weiterGemeldet ? [$('tasteWeiter')] : [], marke: 'fertig',
+               text: 'Vergleiche Chlorid-Ion und Argon-Atom.' + (mitWeiter ? ' Tippe dann auf „Weiter“.' : '') };
+    }
+
+    function zeichne() {
+      if (!an) return;
+      var s = schritt();
+      if (teilEl.textContent !== s.teil) teilEl.textContent = s.teil;
+      if (textEl.textContent !== s.text) textEl.textContent = s.text;
+      hoehe();
+      var neuB = s.blink.filter(Boolean);
+      blinkend.forEach(function (t) { if (neuB.indexOf(t) < 0) t.classList.remove('blinkt'); });
+      neuB.forEach(function (t) { if (blinkend.indexOf(t) < 0) t.classList.add('blinkt'); });
+      blinkend = neuB;
+      // Bei jedem neuen Schritt: warten, dann einmal zur blinkenden Taste rollen, falls sie verdeckt ist.
+      if (s.marke !== rollMarke) { rollMarke = s.marke; plane(neuB[0] || null); }
+    }
+
+    function setze(wert) {
+      if (wert === an) return;
+      an = wert;
+      document.body.classList.toggle('fuehrung-an', an);
+      if (an) {
+        if (!kasten) baue();
+        kasten.hidden = false;
+        ersterSchritt = true;
+      } else {
+        kasten.hidden = true;
+        blinkend.forEach(function (t) { t.classList.remove('blinkt'); });
+        blinkend = [];
+        rollZiel = null;
+        rollMarke = '';
+        clearTimeout(rollZeit);
+      }
+      zeichnen();
+    }
+
+    return {
+      an: function () { return an; },
+      zeichne: zeichne,
+      setze: setze,
+      start: function () { if (parameter) setze(true); }
+    };
+  })();
+
+  BRUECKE.vorgabe('fuehrung', function (w) { if (w === true || w === false) FUEHRUNG.setze(w); });
+
+  /* ---------- Ereignisse ---------- */
+
+  sim.addEventListener('click', function (ev) {
+    const z = ev.target.closest('[data-schale]');
+    if (z) { schaleTippen(z.dataset.atom, Number(z.dataset.schale)); return; }
+    const f = ev.target.closest('button.feld');
+    if (f) { feldTippen(f.dataset.zeile, f.dataset.spalte); return; }
+    const w = ev.target.closest('button.wert');
+    if (w) { setzeWert(Number(w.dataset.wert)); return; }
+    const t = ev.target.closest('button[id]');
+    if (!t) return;
+    if (t.id === 'tastePruefen') pruefen();
+    else if (t.id === 'tasteLadung') ladungBestimmen();
+    else if (t.id === 'tasteWeiter') weiter();
+    else if (t.id === 'tasteZurueck') zuruecksetzen();
+  });
+
+  // Ringe mit der Tastatur: Eingabe- und Leertaste wirken wie ein Tipp.
+  sim.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    const g = ev.target.closest ? ev.target.closest('g.schale') : null;
+    if (!g) return;
+    ev.preventDefault();
+    schaleTippen(g.dataset.atom, Number(g.dataset.schale));
+  });
+
+  zeichnen();
+  BRUECKE.start();
+  FUEHRUNG.start();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
