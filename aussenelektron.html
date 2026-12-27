@@ -81,7 +81,7 @@
   .griff .hof { fill: rgba(214,39,40,0.16); }
   .griff:focus-visible .hof { stroke: var(--e-rot); stroke-width: 2; }
 
-  .legende { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; font-size: 13.5px; color: var(--muted); }
+  .legende { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 10px; font-size: 13.5px; color: var(--muted); }
   .legende span { display: inline-flex; align-items: center; gap: 7px; }
   .legende span[hidden] { display: none; }
   .legende svg { width: 26px; height: 18px; flex-shrink: 0; background: var(--blatt); border-radius: 4px; }
@@ -153,6 +153,7 @@
     <svg class="bild" id="bild-alkalimetalle" viewBox="0 0 712 448" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Schalenmodelle von Lithium, Natrium und Kalium im selben Maßstab"></svg>
     <div class="legende">
       <span><svg viewBox="0 0 26 18"><circle cx="13" cy="9" r="7" fill="url(#schraffur)" stroke="#111"/></svg>Kern</span>
+      <span><svg viewBox="0 0 26 18"><text x="13" y="14.5" text-anchor="middle" class="schale-name">1</text></svg>1. Schale</span>
       <span><svg viewBox="0 0 26 18"><circle cx="13" cy="9" r="5.5" class="e-blau"/></svg>Elektron</span>
       <span><svg viewBox="0 0 26 18"><circle cx="13" cy="9" r="5.5" class="e-rot"/></svg>Außenelektron</span>
       <span><svg viewBox="0 0 26 18"><path d="M3 7h11V3l9 6-9 6v-4H3z" fill="#f08c00"/></svg>So stark zieht der Kern das Elektron an</span>
@@ -186,6 +187,7 @@
     <svg class="bild" id="bild-halogene" viewBox="0 0 712 448" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Schalenmodelle der Halogene im selben Maßstab"></svg>
     <div class="legende">
       <span><svg viewBox="0 0 26 18"><circle cx="13" cy="9" r="7" fill="url(#schraffur)" stroke="#111"/></svg>Kern</span>
+      <span><svg viewBox="0 0 26 18"><text x="13" y="14.5" text-anchor="middle" class="schale-name">1</text></svg>1. Schale</span>
       <span><svg viewBox="0 0 26 18"><circle cx="13" cy="9" r="5.5" class="e-blau"/></svg>Elektron</span>
       <span><svg viewBox="0 0 26 18"><circle cx="13" cy="9" r="5.5" class="e-rot"/></svg>freies Elektron</span>
       <span><svg viewBox="0 0 26 18"><path d="M3 7h11V3l9 6-9 6v-4H3z" fill="#f08c00"/></svg>So stark zieht der Kern das Elektron an</span>
@@ -226,7 +228,6 @@
   var U = 40;                                  // Bildpunkte je Längeneinheit
   var KERN_Y = 6.3 * U;                        // alle Kerne auf einer Höhe
   var RADIEN = [1.0, 1.75, 2.5, 3.25, 4.0];
-  var NAMEN = ['K', 'L', 'M', 'N'];
   var KERN_R = 0.32, E_R = 0.14, PAAR = 0.17;
   var OBEN = 6.0, UNTEN = -4.0;                // Ziehbereich senkrecht (vom Kern aus)
   var R_REF = 1.75;                            // Bezugsabstand: hier ist der Pfeil am größten
@@ -269,7 +270,7 @@
     return e;
   }
 
-  /* Plätze: K-Schale beide nebeneinander oben; sonst oben, rechts, unten, links —
+  /* Plätze: 1. Schale beide nebeneinander oben; sonst oben, rechts, unten, links —
      erst einzeln im Uhrzeigersinn, dann je ein zweites daneben. */
   function plaetze(schale, n) {
     var r = RADIEN[schale], pos = [];
@@ -308,10 +309,8 @@
         var g = el('g', { transform: 'translate(' + A.x * U + ' ' + KERN_Y + ')' }, gruppe), i;
         for (i = 0; i < A.schalen; i++) {
           el('circle', { r: RADIEN[i] * U, 'class': 'schale' + (!A.innen && i < A.schalen - 1 ? ' grau' : '') }, g);
-          if (A.innen) {
-            var d = (RADIEN[i] + 0.3) * U * Math.SQRT1_2;
-            el('text', { x: -d, y: d + 5, 'text-anchor': 'middle', 'class': 'schale-name' }, g).textContent = NAMEN[i];
-          }
+          var d = (RADIEN[i] + 0.3) * U * Math.SQRT1_2;      // Nummer der Schale, von innen gezählt
+          el('text', { x: -d, y: d + 5, 'text-anchor': 'middle', 'class': 'schale-name' }, g).textContent = i + 1;
         }
         el('circle', { r: KERN_R * U, fill: 'url(#schraffur)', stroke: '#111', 'stroke-width': 1.5 }, g);
         (A.innen || []).forEach(function (n, i) {
