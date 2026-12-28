@@ -10,39 +10,34 @@ Sim an Spiel (postMessage an das einbettende Fenster)
   { bruecke: 1, sim: "kernanziehung", typ: "zustand",
     daten: { phase, atom, gemessen, fehlversuche } }
       bei Änderung, höchstens 4 je Sekunde.
-      phase         "messen" | "zaehlen" | "herleiten" | "verbinden" | "begruenden" | "fertig"
-                    messen      am Kraftmesser ziehen, Messwert ablesen und eintragen, Atom für Atom
-                    zaehlen     alle drei Atome nebeneinander: Zahlen am Atom eintragen
-                    herleiten   mit der Edelgasregel wählen, was mit den Elektronen geschieht
-                    verbinden   das Atom antippen, das sein Außenelektron am leichtesten abgibt
-                    begruenden  die drei Lücken der Begründungskette mit Karten belegen
-                    fertig      die Kette stimmt und steht hervorgehoben da
-                    Von messen bis verbinden wechselt die Phase erst mit dem Tipp auf die Taste
-                    für den nächsten Schritt, von begruenden zu fertig mit der Prüfung, die passt.
+      phase         "messen" | "zaehlen" | "fertig"
+                    messen   am Kraftmesser ziehen, Messwert ablesen und eintragen, Atom für Atom
+                    zaehlen  alle drei Atome nebeneinander: Zahlen am Atom eintragen
+                    fertig   alle drei Atome mit ihren Ergebnissen
+                    Von messen zu zaehlen wechselt die Phase mit dem Tipp auf „Weiter mit allen
+                    drei Atomen“, von zaehlen zu fertig mit der Prüfung, die passt.
       atom          Kurzname des Atoms, das gerade gemessen wird; "" in allen anderen Phasen
       gemessen      Zahl der Messwerte, die feststehen (0 bis 3)
       fehlversuche  Prüfungen mit Fehler beim aktuellen Schritt. Die Zählung beginnt mit jedem
-                    Messwert und in jeder weiteren Phase neu bei 0; am Ende steht 0.
+                    Messwert und beim Zählen neu bei 0; am Ende steht 0.
                     Jeder Fehlversuch wird sofort gemeldet, das Spiel zählt selbst mit.
   Kurznamen der Atome: li, na, k
   { bruecke: 1, sim: "kernanziehung", typ: "meilenstein", id: "atom_gemessen",
     daten: { atom, messwert, fehlversuche } }
       Ein Messwert steht fest: Der eingetragene Wert passt zur Anzeige des Kraftmessers.
-  { bruecke: 1, sim: "kernanziehung", typ: "meilenstein", id: "begruendet",
-    daten: { atome: { li: A, na: A, k: A }, fehler_messen, fehler_zaehlen, fehler_herleiten,
-             fehler_verbinden, fehler_begruenden } }
-      Beim Tipp auf „Weiter“ nach der fertigen Kette. Die Taste gibt es nur mit der Brücke und
+  { bruecke: 1, sim: "kernanziehung", typ: "meilenstein", id: "werte_fertig",
+    daten: { atome: { li: A, na: A, k: A }, fehler_messen, fehler_zaehlen } }
+      Beim Tipp auf „Weiter“ auf dem letzten Schirm. Die Taste gibt es nur mit der Brücke und
       erst in der Phase fertig. Darauf wartet das Spiel.
       atome enthält die drei Atome unter ihrem Kurznamen (feste Punktpfade, z. B.
       atome.k.schalen). Die Angaben A, nur Zahlen: { messwert, schalen, aussen }
-      fehler_…: Prüfungen mit Fehler je Schritt (fehler_messen über alle drei Atome gezählt;
-      fehler_verbinden: Tipps auf ein Atom, das nicht passt).
+      fehler_…: Prüfungen mit Fehler je Schritt (fehler_messen über alle drei Atome gezählt).
       Nach dem Tipp ist „Weiter“ gesperrt; ein zweiter Tipp meldet nichts.
-  Die Sim meldet nur, was gemessen, eingetragen, gewählt und geprüft wurde.
+  Die Sim meldet nur, was gemessen, eingetragen und geprüft wurde.
   Die Taste „Zurücksetzen“ stellt aus jedem Zustand den Anfang von Schritt 1 wieder her, auch
-  mitten im Ziehen und mit halb belegter Kette: Lithium, Kraftmesser auf 0, Tabelle leer,
-  Karten neu gemischt. Danach können die Meilensteine erneut eintreten; sie werden dann
-  erneut gemeldet. Die Vorgabe des Spiels (fuehrung) bleibt erhalten; die Taste blinkt nie.
+  mitten im Ziehen: Lithium, Kraftmesser auf 0, Tabelle leer. Danach können die Meilensteine
+  erneut eintreten; sie werden dann erneut gemeldet. Die Vorgabe des Spiels (fuehrung) bleibt
+  erhalten; die Taste blinkt nie.
 
 Spiel an Sim
   { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false } }
@@ -67,35 +62,12 @@ ABLAUF (ein Auftrag auf einmal)
                 „Weiter mit allen drei Atomen“.
   2 zaehlen     „Die Messwerte sind verschieden. Woran liegt das? Zähle an jedem Atom.“
                 Unter jedem Atom: Schalen (1 bis 5) und Außenelektronen (1 · 2 · 3 · 7 · 8).
-                Ein „Prüfen“ für alle Atome.
-  3 herleiten   „Was geschieht bei der Reaktion mit den Elektronen? Nutze die Edelgasregel.“
-                Die Regel steht groß unter der Auftragszeile, darunter die drei Atome und die
-                Auswahl: „Jedes Atom gibt 1 Elektron ab.“ · „Jedes Atom nimmt 1 Elektron auf.“ ·
-                „Jedes Atom nimmt 7 Elektronen auf.“, dann „Prüfen“.
-  4 verbinden   „Welches Atom gibt sein Außenelektron am leichtesten ab? Tippe es an.“
-                Die drei Atome mit ihren Messwerten sind Tasten; der Tipp wird sofort geprüft.
-                Passt er (Kalium), erscheint bei jedem Atom „In Wasser:“ Lithium „am
-                schwächsten“ · Natrium „heftiger“ · Kalium „am heftigsten“. Diese
-                Beobachtungen stehen vorher nirgends im Dokument.
-  5 begruenden  „Warum reagiert Kalium heftiger als Lithium? Ergänze die drei Lücken.“
-                Links Lithium und Kalium im selben Maßstab mit Messwert und Beobachtung,
-                rechts die Kette aus fünf Feldern mit Pfeilen nach unten:
-                  „Kalium hat mehr Schalen als Lithium.“               (steht da)
-                  „Sein Außenelektron ist weiter vom Kern entfernt.“   (Lücke)
-                  „Der Kern zieht es schwächer an.“                    (Lücke)
-                  „Kalium gibt es leichter ab.“                        (Lücke)
-                  „Deshalb reagiert Kalium heftiger.“                  (steht da)
-                Darunter sechs Karten: die drei passenden und „Der Kern zieht es stärker an.“ ·
-                „Kalium hat mehr Außenelektronen.“ · „Kalium ist schwerer.“ Die Karten sind bei
-                jedem Laden und nach „Zurücksetzen“ neu gemischt; nie stehen die drei
-                passenden in der Reihenfolge der Kette. „Prüfen“ ist frei, sobald alle drei
-                Lücken belegt sind. Genau eine Belegung passt.
-    fertig      Die Kette steht hervorgehoben da, die Karten sind fort: „Lies die Kette von oben
-                nach unten vor.“ Mit der Brücke folgt „Tippe dann auf „Weiter“.“ „Weiter“ gibt
-                es erst, wenn die Kette stimmt, und nur mit der Brücke. Ohne Spiel bleibt nur
-                „Zurücksetzen“.
-  Nach den Schritten 2, 3 und 4 steht in der Auftragszeile „Tippe auf „Weiter“.“, die Taste
-  „Weiter“ führt zum nächsten Schritt.
+                Ein „Prüfen“ für alle Atome. Passt alles, steht der letzte Schirm sofort da.
+    fertig      „Das sind deine Ergebnisse. Vergleiche die Atome.“ Mit der Brücke folgt „Tippe
+                dann auf „Weiter“.“ Die drei Atome stehen im selben Maßstab wie beim Zählen,
+                darunter der Name und drei Zeilen: Messwert (10 · 5 · 3), Schalen (2 · 3 · 4),
+                Außenelektronen (1 · 1 · 1). „Weiter“ gibt es nur mit der Brücke. Ohne Spiel
+                bleiben die Ergebnisse stehen, dazu „Zurücksetzen“.
   Die Tabelle (Atom, Kraftmesser) steht nur beim Messen. Ab dem Zählen stehen die Messwerte
   an den Atomen.
 
@@ -125,43 +97,17 @@ BEDIENUNG UND PRUEFUNG
   Zählen: beim ersten Fehler „Eine Zahl passt noch nicht zum Bild. Zähle noch einmal.“, danach
   ein Hinweis zur ersten Angabe, die nicht passt (Atome in der Reihenfolge des Messens, je
   Atom erst die Schalen): „Zähle bei Natrium die Schalen noch einmal.“ · „Zähle bei Natrium
-  nur die roten Elektronen auf der äußersten Schale.“ Passt alles: „Die Zahlen passen zum
-  Bild.“
-  Herleiten: beim ersten Fehler zu „nimmt 1 Elektron auf“ „Dann hätte Natrium 2
-  Außenelektronen. Ist die Schale dann voll?“, zu „nimmt 7 Elektronen auf“ „Dann wäre bei
-  Natrium die Schale voll. Es geht aber auch mit weniger Elektronen.“; ab dem zweiten Fehler
-  „Welche Schale ist außen, wenn das rote Elektron fort ist?“ Passt es: „Bei jedem Atom
-  wechselt nur 1 Elektron. Danach ist die Schale darunter außen, und sie ist voll.“
-  Verbinden: beim ersten Fehler „Das passt noch nicht. Vergleiche die Messwerte.“, danach
-  „Ein kleiner Messwert heißt: Das Elektron löst sich leicht.“
-  Begründen: Karte antippen, dann die Lücke antippen, oder die Karte in die Lücke ziehen
-  (Maus, Finger); mit der Tastatur ebenso über Tabulator und Eingabetaste. Eine gewählte
-  Karte ersetzt die Karte, die in der Lücke liegt. Ein Tipp auf eine belegte Lücke, ohne dass
-  eine Karte gewählt ist, nimmt die Karte zurück. Beim Ziehen von Lücke zu Lücke tauschen die
-  Karten; neben den Lücken losgelassen geht eine gelegte Karte zurück. Jede Änderung an der
-  Kette löscht den Hinweis. Beim Prüfen wird keine Karte einzeln markiert.
-  Beim ersten Fehler „Die Kette passt noch nicht. Lies sie von oben nach unten: Folgt jeder
-  Satz aus dem davor?“, danach ein Hinweis zur obersten Karte, die nicht passt: „Zähle die
-  roten Elektronen bei beiden Atomen.“ (mehr Außenelektronen) · „Vergleiche die Messwerte 10
-  und 3.“ (stärker an) · „Die Masse kommt hier nicht vor. Wo sitzt das Außenelektron?“
-  (schwerer). Liegen die drei passenden Karten in anderer Reihenfolge: „Die Karten passen,
-  die Reihenfolge noch nicht. Was ist der Grund, was die Folge?“ Passt die Kette: „Jeder
-  Schritt folgt aus dem davor.“
-  Die passende Zahl, Auswahl oder Karte nennt die Sim nie. Nach einem Fehler bleibt alles
-  stehen, eine Änderung löscht den Hinweis. „Prüfen“ ist Rückmeldung, keine Vermutung über
-  einen offenen Ausgang. Keine Wertung.
+  nur die roten Elektronen auf der äußersten Schale.“ Passt alles, steht auf dem letzten
+  Schirm unten: „Die Zahlen passen zum Bild.“
+  Die passende Zahl nennt die Sim nie. Nach einem Fehler bleibt alles stehen, eine Änderung
+  löscht den Hinweis. „Prüfen“ ist Rückmeldung, keine Vermutung über einen offenen Ausgang.
+  Keine Wertung.
 
 FACHLICHE FESTLEGUNGEN
-  Ziel: „Ich kann mit dem Abstand des Außenelektrons vom Kern erklären, warum Kalium heftiger
-  mit Wasser reagiert als Lithium.“
-  Die Sim gibt nie vor, dass Atome Elektronen abgeben. Man leitet es in Schritt 3 mit der
-  Edelgasregel her. Die Edelgasregel ist eine Faustregel aus Beobachtungen.
-  Die Begründungskette ist keine Vermutung: Sie wird erst gebaut, wenn alle Messwerte und
-  Beobachtungen dastehen. In den Schritten 1 und 2 steht nichts von Reaktion, Wasser,
-  Heftigkeit oder Regel im Dokument.
-  Wie heftig ein Metall mit Wasser reagiert, hängt auch von anderem ab, zum Beispiel davon,
-  ob das Metall dabei schmilzt.
-  Zum Rest des Atoms nach der Abgabe sagt die Sim nichts (keine Ladung, kein Name).
+  Die Sim liefert nur Daten: messen und zählen. Was aus den Zahlen folgt, fragt sie nicht und
+  nennt sie nicht; den Schluss ziehen die Schülerinnen und Schüler danach.
+  Kompetenzziel, dem sie Daten liefert: „Ich kann mit dem Abstand des Außenelektrons vom Kern
+  erklären, warum Kalium heftiger mit Wasser reagiert als Lithium.“
   Der Kraftmesser ist nur ein Bild: An einem einzelnen Elektron kann man so nicht messen.
   Der Messwert steht für die Anziehung nach Ladung ÷ Abstand² am Platz des Außenelektrons,
   auf ganze Teilstriche gerundet (Lithium 10 · Natrium 4,9 · Kalium 2,9).
@@ -171,8 +117,7 @@ FACHLICHE FESTLEGUNGEN
   Kern und innere Elektronen ergeben deshalb bei allen drei Atomen zusammen 1+; im Kern steht
   keine Zahl. In Wirklichkeit ist die Abschirmung unvollständig.
   Vereinfachte Besetzung 2/8/8 für die Elemente 1 bis 20.
-  Radien der Schalen in Längeneinheiten: 1,0 · 1,75 · 2,5 · 3,25; alle Atome im selben Maßstab,
-  auch die beiden kleinen Bilder neben der Kette.
+  Radien der Schalen in Längeneinheiten: 1,0 · 1,75 · 2,5 · 3,25; alle Atome im selben Maßstab.
   Zeichenregel: 1. Schale beide Elektronen oben nebeneinander. Die weiteren inneren Schalen
   haben vier Plätze (oben, rechts, unten, links): erst einzeln im Uhrzeigersinn, dann
   paarweise. Das Außenelektron sitzt dort, wo der Kraftmesser hängt (rechts, im schmalen
@@ -204,7 +149,6 @@ FACHLICHE FESTLEGUNGEN
     --e-rot: #d62728;
     --radius: 12px;
     --atommax: clamp(150px, calc(100vh - 380px), 300px);
-    --ms: clamp(0.5px, calc((100vh - 330px) / 412), 0.9px);   /* Bildpunkte je Einheit in den Bildern neben der Kette */
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
 
@@ -266,7 +210,7 @@ FACHLICHE FESTLEGUNGEN
   }
   .taste:active:not(:disabled) { transform: scale(0.97); }
   .taste:disabled { opacity: 0.42; cursor: default; }
-  .taste:focus-visible, .opt:focus-visible, .atom-wahl:focus-visible, .karte:focus-visible, .luecke:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .taste:focus-visible, .opt:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
   .taste.aktiv { border-color: var(--blue); background: rgba(74,158,255,0.18); font-weight: 600; }
   .taste.haupt { border-color: var(--blue); background: #1d3352; font-weight: 600; }
   .taste.haupt:disabled { border-color: var(--border); background: var(--surface2); }
@@ -303,7 +247,6 @@ FACHLICHE FESTLEGUNGEN
   .hinweis { font-size: 16px; line-height: 1.3; color: var(--yellow); text-wrap: balance; }
   .hinweis.gut { color: var(--gruen); }
   .hinweis:empty { display: none; }
-  .satz { font-size: 16px; line-height: 1.35; color: var(--text); }
 
   /* ZEICHNUNGEN */
   svg.zeichnung {
@@ -355,7 +298,6 @@ FACHLICHE FESTLEGUNGEN
   .buehne[data-lage="hoch"] .zone-oben { position: static; padding: 2px 4px 8px; color: var(--text); }
   .buehne[data-lage="hoch"] .zone-unten { left: 53%; right: 1.2%; top: 31.6%; }
   .bildsatz { font-size: 14px; line-height: 1.4; }
-  .bildsatz.wichtig { font-weight: 600; }
   .ablese-zeile { display: flex; gap: 8px; align-items: stretch; }
   .ablese-zeile .taste { flex: none; padding-left: 12px; padding-right: 12px; }
   .taste.nochmal { max-width: 124px; align-self: flex-start; }
@@ -375,7 +317,7 @@ FACHLICHE FESTLEGUNGEN
   .leiste .hinweis:empty { display: block; }
   .taste.zurueck { font-weight: 500; }
 
-  /* ZÄHLEN, HERLEITEN, VERBINDEN: alle drei Atome nebeneinander, Eingaben direkt darunter */
+  /* ZÄHLEN UND ERGEBNISSE: alle drei Atome nebeneinander, Eingaben bzw. Zahlen direkt darunter */
   .atom-karte { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
   .atome { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .atom-spalte { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
@@ -386,73 +328,13 @@ FACHLICHE FESTLEGUNGEN
   .eingabe-name { font-size: 14px; line-height: 1.3; color: var(--leise); }
   .optionen { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 3px; }
 
-  /* HERLEITEN: die Regel steht groß unter der Auftragszeile, die Auswahl unter den Atomen */
-  .regel { padding: 8px 14px; font-size: 17px; line-height: 1.35; }
-  .regel b { font-weight: 700; color: var(--yellow); }
-  .wechsel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .wechsel .opt { padding: 6px 8px; font-size: 16px; line-height: 1.25; }
-
-  /* VERBINDEN: jedes Atom ist eine Taste, der Messwert steht groß darunter */
-  .atom-wahl {
-    display: flex; flex-direction: column; align-items: center; gap: 2px;
-    width: 100%; padding: 6px 6px 4px;
-    border-radius: 10px; border: 1.5px solid #3a4160; background: var(--surface2);
-    cursor: pointer; user-select: none; -webkit-user-select: none;
-    transition: border-color 0.2s, background 0.2s;
-  }
-  .atom-wahl[aria-pressed="true"] { border-color: var(--blue); background: #24487a; }
-  .atom-wahl:disabled { cursor: default; }
-  .wert-gross { font-size: 16px; line-height: 30px; }
-  .wert-gross b { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .wasser { font-size: 16px; line-height: 1.25; text-align: center; }
-  .wasser b { font-weight: 700; color: var(--yellow); }
-
-  /* BEGRÜNDEN: links Lithium und Kalium im selben Maßstab, rechts die Kette, darunter die Karten */
-  .ketten-karte { padding: 8px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; align-items: center; }
-  .vergleich { display: flex; flex-direction: column; gap: 6px; }
-  .vgl { display: flex; align-items: center; gap: 10px; }
-  .vgl-bild { flex: none; display: flex; justify-content: center; width: calc(var(--ms) * 260); }
-  .vgl-text { display: flex; flex-direction: column; gap: 2px; min-width: 116px; }
-  .vgl-name { font-size: 16px; font-weight: 700; line-height: 1.2; }
-  .vgl-wert { font-size: 15px; line-height: 26px; }
-  .vgl-wert b { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .vgl .wasser { text-align: left; }
-  .kette { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
-  .glied {
-    display: flex; align-items: center; justify-content: center;
-    width: 100%; min-height: 34px; padding: 3px 12px;
-    border-radius: 8px; border: 1.5px solid var(--border); background: var(--surface2);
-    font-size: 16px; font-weight: 500; line-height: 1.2; text-align: center;
-  }
-  .luecke {
-    min-height: 44px; border: 2px dashed var(--leise); background: transparent; font-weight: 600;
-    cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-    transition: border-color 0.2s, background 0.2s;
-  }
-  .luecke.belegt { border: 1.5px solid var(--blue); background: #24487a; cursor: grab; }
-  .luecke.ziel { border-color: var(--yellow); }
-  .luecke.drueber { background: rgba(245,200,66,0.28); border-color: var(--yellow); }
-  .pfeil { display: block; flex: none; width: 16px; height: 14px; margin: 0 auto; fill: none; stroke: var(--leise); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .ketten-karte.fertig .glied { min-height: 48px; font-size: 20px; font-weight: 600; border-color: var(--yellow); background: #2b2817; }
-  .ketten-karte.fertig .pfeil { stroke: var(--yellow); }
-
-  .karten-karte { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .karten-karte:empty { display: none; }
-  .bedien { font-size: 16px; line-height: 1.3; color: var(--leise); }
-  .karten { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .karte {
-    display: flex; align-items: center; justify-content: center;
-    min-height: 44px; padding: 3px 10px;
-    border-radius: 8px; border: 1.5px solid #3a4160; background: var(--surface2); color: var(--text);
-    font-family: var(--font); font-size: 16px; font-weight: 600; line-height: 1.2; text-align: center;
-    cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-    transition: border-color 0.2s, background 0.2s;
-  }
-  .karte[aria-pressed="true"] { border-color: var(--yellow); background: #3a3518; }
-  .karte.leer { border-style: dashed; border-color: var(--border); background: transparent; cursor: default; }
-  .karte.leer span { visibility: hidden; }
-  .unterwegs { opacity: 0.35; }
-  .karte.geist { position: fixed; left: 0; top: 0; z-index: 20; margin: 0; pointer-events: none; border-color: var(--yellow); box-shadow: 0 8px 22px rgba(0,0,0,0.6); }
+  /* ERGEBNISSE: unter jedem Atom die Zahlen aus den Schritten, links die Bezeichnung, rechts groß die Zahl */
+  .atom-karte.fertig .atom-name { font-size: 18px; }
+  .werte { display: flex; flex-direction: column; width: 100%; max-width: 220px; }
+  .werte div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 1px 4px; }
+  .werte div:not(:last-child) { border-bottom: 1px solid var(--border); }
+  .werte dt { font-size: 16px; line-height: 1.25; }
+  .werte dd { font-size: 24px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 
   /* TABELLE */
   .table-wrap { overflow: hidden; }
@@ -485,32 +367,21 @@ FACHLICHE FESTLEGUNGEN
     .unten { grid-template-columns: minmax(0, 1fr); }
     .atome { grid-template-columns: minmax(0, 1fr); gap: 14px; }
     svg.atombild { max-width: 220px; }
-    :root { --ms: 0.5px; }
-    .wechsel { grid-template-columns: minmax(0, 1fr); }
-    .ketten-karte { grid-template-columns: minmax(0, 1fr); }
-    .vergleich { flex-direction: row; justify-content: space-around; align-items: flex-end; }
-    .vgl { flex-direction: column; gap: 4px; }
-    .vgl-bild { width: auto; }
-    .vgl-text { align-items: center; }
-    .vgl .wasser { text-align: center; }
-    .karten { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .leiste .taste { flex: 1 1 auto; }
   }
 
   /* Niedriges Fenster (Einblendung im Spiel): knappe Ränder, die Seite passt samt Fußzeile
      ohne Rollen in 816 × 570. */
   @media (min-width: 760px) and (max-height: 760px) {
-    :root { --atommax: clamp(150px, calc(100vh - 326px), 300px); --ms: clamp(0.5px, calc((100vh - 316px) / 412), 0.9px); }
+    :root { --atommax: clamp(150px, calc(100vh - 326px), 300px); }
     body { padding: 6px 8px 2px; }
     .seite, main { gap: 6px; }
     .auftrag { top: 6px; padding: 5px 12px 6px; gap: 0; }
     h1 { font-size: 14px; }
     .auftrag-text { font-size: 18px; }
-    .buehne-karte, .atom-karte, .ketten-karte { padding: 6px; }
+    .buehne-karte, .atom-karte { padding: 6px; }
     .buehne[data-lage="quer"] { max-width: calc((100vh - 236px) * 2.4937); }   /* Bild 788 : 316, in breiten niedrigen Fenstern nicht höher als das Fenster */
     .atom-karte { gap: 4px; }
-    .atom-karte.herleiten { --atommax: clamp(120px, calc(100vh - 328px), 300px); }
-    .regel { padding: 6px 12px; }
     .unten { gap: 6px 8px; }
     td { height: 1.7em; padding-top: 3px; padding-bottom: 3px; }
     thead th { padding-top: 4px; padding-bottom: 4px; }
@@ -571,32 +442,6 @@ FACHLICHE FESTLEGUNGEN
   };
   const ZAEHLEN = ['schalen', 'aussen'];
 
-  // Schritt 3 (herleiten): die Regel im Wortlaut und die Auswahl. Ohne hinweis: Diese Auswahl passt.
-  const REGEL = '<b>Edelgasregel:</b> Teilchen mit voller Außenschale sind besonders stabil. '
-              + 'Atome geben deshalb Elektronen ab oder nehmen welche auf. Es wechseln so wenige wie möglich.';
-  const WECHSEL = [
-    { id: 'ab1',  text: 'Jedes Atom gibt 1 Elektron ab.' },
-    { id: 'auf1', text: 'Jedes Atom nimmt 1 Elektron auf.',   hinweis: 'Dann hätte Natrium 2 Außenelektronen. Ist die Schale dann voll?' },
-    { id: 'auf7', text: 'Jedes Atom nimmt 7 Elektronen auf.', hinweis: 'Dann wäre bei Natrium die Schale voll. Es geht aber auch mit weniger Elektronen.' }
-  ];
-
-  // Schritt 4 (verbinden): Beobachtungen in Wasser. Sie kommen erst ins Dokument, wenn das Atom gefunden ist.
-  const WASSER = { li: 'am schwächsten', na: 'heftiger', k: 'am heftigsten' };
-
-  // Schritt 5 (begruenden): die Kette. Anfang und Ende stehen da, dazwischen drei Lücken.
-  // Karten ohne hinweis gehören in die Kette, KETTE_SOLL nennt ihre Reihenfolge.
-  const KETTE_ANFANG = 'Kalium hat mehr Schalen als Lithium.', KETTE_ENDE = 'Deshalb reagiert Kalium heftiger.';
-  const KARTEN = {
-    weiter:     { text: 'Sein Außenelektron ist weiter vom Kern entfernt.' },
-    schwaecher: { text: 'Der Kern zieht es schwächer an.' },
-    leichter:   { text: 'Kalium gibt es leichter ab.' },
-    staerker:   { text: 'Der Kern zieht es stärker an.',    hinweis: 'Vergleiche die Messwerte 10 und 3.' },
-    mehrAussen: { text: 'Kalium hat mehr Außenelektronen.', hinweis: 'Zähle die roten Elektronen bei beiden Atomen.' },
-    schwerer:   { text: 'Kalium ist schwerer.',             hinweis: 'Die Masse kommt hier nicht vor. Wo sitzt das Außenelektron?' }
-  };
-  const KETTE_SOLL = ['weiter', 'schwaecher', 'leichter'];
-  const VERGLEICH = ['li', 'k'];            // diese beiden stehen neben der Kette
-
   const ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const breit = window.matchMedia ? matchMedia('(min-width: 760px)') : { matches: true };
   const $ = id => document.getElementById(id);
@@ -616,39 +461,19 @@ FACHLICHE FESTLEGUNGEN
   function messwert(a) { return Math.round(anziehung(a)); }           // auf ganze Teilstriche gerundet
 
   function soll(a, id) { return id === 'schalen' ? schalen(a) : aussen(a); }
-  // Das Atom mit dem kleinsten Messwert gibt sein Außenelektron am leichtesten ab.
-  function leichtestes() { return REIHE.reduce((b, a) => messwert(a) < messwert(b) ? a : b); }
 
   /* ---------- Zustand ---------- */
 
   // zug: Anzeige des Kraftmessers in Teilstrichen · geloest: Elektron hängt am Haken · hop: 0 bis 1,
   // so weit ist das gelöste Elektron vom Platz gerückt · beruehrt: Griff bei diesem Atom schon gezogen ·
   // eingabe: gewählte Taste 1 bis 12 · fehl: Prüfungen mit Fehler beim aktuellen Schritt ·
-  // messwerte: Werte, die feststehen · wahl: Zahlen beim Zählen · gezaehlt: Zahlen passen ·
-  // wechsel: gewählte Auswahl in Schritt 3 · hergeleitet: sie passt · getippt: zuletzt angetipptes Atom
-  // in Schritt 4 · verbunden: es passt · karten: Reihenfolge der sechs Karten · kette: Karten in den
-  // drei Lücken · griffKarte: gewählte Karte, die auf eine Lücke wartet
+  // messwerte: Werte, die feststehen · wahl: Zahlen beim Zählen
   const zustand = {};
-
-  // Mischt die Karten; nie stehen die drei passenden in der Reihenfolge der Kette.
-  function mische() {
-    const ids = Object.keys(KARTEN);
-    for (;;) {
-      for (let i = ids.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1)), t = ids[i];
-        ids[i] = ids[j]; ids[j] = t;
-      }
-      const ort = KETTE_SOLL.map(k => ids.indexOf(k));
-      if (!(ort[0] < ort[1] && ort[1] < ort[2])) return ids;
-    }
-  }
 
   function leerZustand() {
     Object.assign(zustand, { phase: 'messen', atom: REIHE[0], zug: 0, geloest: false, hop: 0, beruehrt: false,
-      sitztNoch: false, eingabe: null, hinweis: '', fehl: 0, messwerte: {}, fehlMessen: {}, wahl: {}, gezaehlt: false,
-      fehlZaehlen: 0, wechsel: null, hergeleitet: false, fehlHerleiten: 0, getippt: null, verbunden: false,
-      fehlVerbinden: 0, karten: mische(), kette: [null, null, null], griffKarte: null, fehlBegruenden: 0,
-      weiterGemeldet: false });
+      sitztNoch: false, eingabe: null, hinweis: '', fehl: 0, messwerte: {}, fehlMessen: {}, wahl: {},
+      fehlZaehlen: 0, weiterGemeldet: false });
   }
   leerZustand();
 
@@ -658,26 +483,16 @@ FACHLICHE FESTLEGUNGEN
   function alleGewaehlt() {
     return REIHE.every(a => ZAEHLEN.every(id => (zustand.wahl[a] || {})[id] !== undefined));
   }
-  function ketteVoll() { return zustand.kette.every(Boolean); }
   function amAnfang() {
     const z = zustand;
     return z.phase === 'messen' && z.atom === REIHE[0] && !z.beruehrt && !z.geloest && z.zug === 0
         && !z.fehl && !Object.keys(z.messwerte).length;
   }
 
-  // Ist der aktuelle Schritt geschafft? Dann gibt es die Taste für den nächsten.
-  function geschafft() {
-    const z = zustand;
-    return z.phase === 'messen' ? bestaetigt(z.atom) : z.phase === 'zaehlen' ? z.gezaehlt
-         : z.phase === 'herleiten' ? z.hergeleitet : z.phase === 'verbinden' ? z.verbunden : false;
-  }
-
-  // Aufschrift der Taste für den nächsten Schritt; '' = es gibt sie nicht.
+  // Aufschrift der Taste für den nächsten Schritt; '' = es gibt sie nicht (nur nach einem Messwert, der passt).
   function weiterText() {
-    const n = naechstesAtom();
-    if (!geschafft()) return '';
-    if (zustand.phase !== 'messen') return 'Weiter';
-    return 'Weiter mit ' + (n ? ATOME[n].name : 'allen drei Atomen');
+    const z = zustand, n = naechstesAtom();
+    return z.phase === 'messen' && bestaetigt(z.atom) ? 'Weiter mit ' + (n ? ATOME[n].name : 'allen drei Atomen') : '';
   }
 
   // Der eine Auftrag, der gerade gilt.
@@ -688,12 +503,8 @@ FACHLICHE FESTLEGUNGEN
       if (z.geloest) return 'Lies den Messwert ab und trage ihn ein.';
       return 'Wie fest sitzt das Außenelektron? Ziehe am Kraftmesser, bis es sich löst.';
     }
-    if (z.phase === 'fertig') return 'Lies die Kette von oben nach unten vor.' + (BRUECKE.aktiv ? ' Tippe dann auf „Weiter“.' : '');
-    if (geschafft()) return 'Tippe auf „Weiter“.';
     if (z.phase === 'zaehlen') return 'Die Messwerte sind verschieden. Woran liegt das? Zähle an jedem Atom.';
-    if (z.phase === 'herleiten') return 'Was geschieht bei der Reaktion mit den Elektronen? Nutze die Edelgasregel.';
-    if (z.phase === 'verbinden') return 'Welches Atom gibt sein Außenelektron am leichtesten ab? Tippe es an.';
-    return 'Warum reagiert Kalium heftiger als Lithium? Ergänze die drei Lücken.';
+    return 'Das sind deine Ergebnisse. Vergleiche die Atome.' + (BRUECKE.aktiv ? ' Tippe dann auf „Weiter“.' : '');
   }
 
   /* ---------- Zeichnung: Atom ---------- */
@@ -912,36 +723,11 @@ FACHLICHE FESTLEGUNGEN
 
   function waehleZahl(a, id, wert) {
     const z = zustand;
-    if (z.phase !== 'zaehlen' || z.gezaehlt || REIHE.indexOf(a) < 0 || ZAEHLEN.indexOf(id) < 0
+    if (z.phase !== 'zaehlen' || REIHE.indexOf(a) < 0 || ZAEHLEN.indexOf(id) < 0
         || ANGABEN[id].werte.indexOf(wert) < 0) return;
     if (!z.wahl[a]) z.wahl[a] = {};
     z.wahl[a][id] = wert;
     z.hinweis = '';
-    zeichnen();
-  }
-
-  function waehleWechsel(id) {
-    const z = zustand;
-    if (z.phase !== 'herleiten' || z.hergeleitet || !WECHSEL.some(w => w.id === id)) return;
-    z.wechsel = id;
-    z.hinweis = '';
-    zeichnen();
-  }
-
-  // Schritt 4: Der Tipp auf ein Atom wird sofort geprüft.
-  function tippeAtom(a) {
-    const z = zustand;
-    if (z.phase !== 'verbinden' || z.verbunden || REIHE.indexOf(a) < 0) return;
-    z.getippt = a;
-    if (a === leichtestes()) {
-      z.verbunden = true;
-      z.fehlVerbinden = z.fehl;
-      z.hinweis = '';
-    } else {
-      z.fehl++;
-      z.hinweis = z.fehl === 1 ? 'Das passt noch nicht. Vergleiche die Messwerte.'
-                               : 'Ein kleiner Messwert heißt: Das Elektron löst sich leicht.';
-    }
     zeichnen();
   }
 
@@ -964,13 +750,6 @@ FACHLICHE FESTLEGUNGEN
     return wo;
   }
 
-  // Hinweis ab dem zweiten Fehler an der Kette: zur obersten Karte, die nicht in die Kette gehört;
-  // liegen die drei passenden Karten da, zur Reihenfolge.
-  function kettenHinweis() {
-    const fremd = zustand.kette.filter(id => KARTEN[id].hinweis)[0];
-    return fremd ? KARTEN[fremd].hinweis : 'Die Karten passen, die Reihenfolge noch nicht. Was ist der Grund, was die Folge?';
-  }
-
   function pruefen() {
     const z = zustand, a = z.atom;
     if (z.phase === 'messen') {
@@ -986,152 +765,21 @@ FACHLICHE FESTLEGUNGEN
                                  : 'Sieh nach, an welchem Teilstrich die Anzeige stehen geblieben ist.';
       }
     } else if (z.phase === 'zaehlen') {
-      if (z.gezaehlt || !alleGewaehlt()) return;
+      if (!alleGewaehlt()) return;
       const wo = ersteAbweichung();
       if (wo) {
         z.fehl++;
         z.hinweis = z.fehl === 1 ? 'Eine Zahl passt noch nicht zum Bild. Zähle noch einmal.' : genauerHinweis(wo[0], wo[1]);
       } else {
-        z.gezaehlt = true;
+        // Es passt alles: Der letzte Schirm mit den Ergebnissen steht sofort da.
         z.fehlZaehlen = z.fehl;
-        z.hinweis = 'Die Zahlen passen zum Bild.';
-      }
-    } else if (z.phase === 'herleiten') {
-      if (z.hergeleitet || z.wechsel === null) return;
-      const w = WECHSEL.filter(x => x.id === z.wechsel)[0];
-      if (!w.hinweis) {
-        z.hergeleitet = true;
-        z.fehlHerleiten = z.fehl;
-        z.hinweis = 'Bei jedem Atom wechselt nur 1 Elektron. Danach ist die Schale darunter außen, und sie ist voll.';
-      } else {
-        z.fehl++;
-        z.hinweis = z.fehl === 1 ? w.hinweis : 'Welche Schale ist außen, wenn das rote Elektron fort ist?';
-      }
-    } else if (z.phase === 'begruenden') {
-      if (!ketteVoll()) return;
-      kartenEnde(null);
-      // Geprüft wird die ganze Kette; einzelne Karten werden nicht markiert.
-      if (z.kette.every((id, i) => id === KETTE_SOLL[i])) {
-        z.fehlBegruenden = z.fehl;
-        Object.assign(z, { phase: 'fertig', fehl: 0, griffKarte: null, hinweis: 'Jeder Schritt folgt aus dem davor.' });
-      } else {
-        z.fehl++;
-        z.hinweis = z.fehl === 1 ? 'Die Kette passt noch nicht. Lies sie von oben nach unten: Folgt jeder Satz aus dem davor?'
-                                 : kettenHinweis();
+        Object.assign(z, { phase: 'fertig', fehl: 0, hinweis: 'Die Zahlen passen zum Bild.' });
+        zeichnen();
+        nachOben();
+        return;
       }
     } else return;
     zeichnen();
-  }
-
-  /* ---------- Bedienung: Karten in die Kette legen ---------- */
-
-  // Karte im Vorrat antippen: wählen (noch einmal antippen: Wahl aufheben).
-  function tippeKarte(id) {
-    const z = zustand;
-    if (z.phase !== 'begruenden' || !KARTEN[id] || z.kette.indexOf(id) >= 0) return;
-    z.griffKarte = z.griffKarte === id ? null : id;
-    zeichnen();
-  }
-
-  // Legt die Karte in Lücke i. Die Karte, die dort lag, geht zurück in den Vorrat; kam die neue
-  // Karte selbst aus einer Lücke, tauschen die beiden.
-  function lege(id, i) {
-    const z = zustand;
-    if (z.phase !== 'begruenden' || !KARTEN[id] || !(i >= 0 && i < z.kette.length)) return;
-    const von = z.kette.indexOf(id);
-    z.griffKarte = null;
-    if (von !== i) {
-      const alt = z.kette[i];
-      z.kette[i] = id;
-      if (von >= 0) z.kette[von] = alt;
-      z.hinweis = '';                  // eine Änderung an der Kette löscht den Hinweis
-    }
-    zeichnen();
-  }
-
-  // Nimmt die Karte aus Lücke i zurück in den Vorrat.
-  function nimmZurueck(i) {
-    const z = zustand;
-    if (z.phase !== 'begruenden' || !z.kette[i]) return;
-    z.kette[i] = null;
-    z.griffKarte = null;
-    z.hinweis = '';
-    zeichnen();
-  }
-
-  // Lücke antippen: die gewählte Karte hineinlegen; ist keine gewählt, die Karte darin zurücknehmen.
-  function tippeLuecke(i) {
-    if (zustand.griffKarte) lege(zustand.griffKarte, i);
-    else nimmZurueck(i);
-  }
-
-  // Ziehen: Eine Karte aus dem Vorrat oder aus einer Lücke folgt dem Finger oder der Maus. Über einer
-  // Lücke losgelassen, liegt sie dort; eine gelegte Karte, die neben den Lücken losgelassen wird,
-  // geht zurück in den Vorrat.
-  let kartenZug = null, geradeGezogen = false;
-
-  function lueckeBei(x, y) {
-    let treffer = null;
-    document.querySelectorAll('#kette .luecke').forEach(function (el) {
-      const r = el.getBoundingClientRect();
-      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) treffer = el;
-    });
-    return treffer;
-  }
-
-  function zeigeZiel(el) {
-    document.querySelectorAll('#kette .luecke').forEach(function (l) { l.classList.toggle('drueber', l === el); });
-  }
-
-  function kartenBewegt(ev) {
-    const k = kartenZug;
-    if (!k || ev.pointerId !== k.zeiger) return;
-    if (!k.geist) {
-      if (Math.abs(ev.clientX - k.x0) + Math.abs(ev.clientY - k.y0) < 8) return;    // noch ein Tipp
-      const r = k.quelle.getBoundingClientRect(), g = document.createElement('div');
-      g.className = 'karte geist';
-      g.setAttribute('aria-hidden', 'true');
-      g.textContent = KARTEN[k.id].text;
-      g.style.width = r.width + 'px';
-      g.style.height = r.height + 'px';
-      k.dx = k.x0 - r.left;
-      k.dy = k.y0 - r.top;
-      document.body.appendChild(g);
-      k.geist = g;
-      k.quelle.classList.add('unterwegs');
-    }
-    k.geist.style.transform = 'translate(' + rund(ev.clientX - k.dx) + 'px,' + rund(ev.clientY - k.dy) + 'px)';
-    zeigeZiel(lueckeBei(ev.clientX, ev.clientY));
-  }
-
-  // ev fehlt: Der Zug bricht ab (Zurücksetzen, Prüfen, andere Fenstergröße).
-  function kartenEnde(ev) {
-    const k = kartenZug;
-    if (!k || (ev && ev.pointerId !== k.zeiger)) return;
-    kartenZug = null;
-    window.removeEventListener('pointermove', kartenBewegt);
-    window.removeEventListener('pointerup', kartenEnde);
-    window.removeEventListener('pointercancel', kartenEnde);
-    if (!k.geist) return;              // nur getippt: Das erledigt der Klick.
-    k.geist.remove();
-    k.quelle.classList.remove('unterwegs');
-    zeigeZiel(null);
-    geradeGezogen = true;              // der Klick, der auf das Loslassen folgt, zählt nicht
-    if (!ev || ev.type !== 'pointerup') return;
-    const ziel = lueckeBei(ev.clientX, ev.clientY), von = zustand.kette.indexOf(k.id);
-    if (ziel) lege(k.id, Number(ziel.dataset.luecke));
-    else if (von >= 0) nimmZurueck(von);
-  }
-
-  function kartenStart(ev) {
-    const z = zustand, el = ev.target.closest && ev.target.closest('button[data-karte], button.luecke.belegt');
-    if (!el || kartenZug || ev.button > 0 || z.phase !== 'begruenden') return;
-    const id = el.dataset.karte || z.kette[Number(el.dataset.luecke)];
-    if (!KARTEN[id]) return;
-    kartenZug = { id: id, zeiger: ev.pointerId, x0: ev.clientX, y0: ev.clientY, quelle: el, geist: null, dx: 0, dy: 0 };
-    window.addEventListener('pointermove', kartenBewegt);
-    window.addEventListener('pointerup', kartenEnde);
-    window.addEventListener('pointercancel', kartenEnde);
   }
 
   /* ---------- Bedienung: nächster Schritt ---------- */
@@ -1141,41 +789,37 @@ FACHLICHE FESTLEGUNGEN
       eingabe: null, hinweis: '', fehl: 0 });
   }
 
-  const FOLGE = { messen: 'zaehlen', zaehlen: 'herleiten', herleiten: 'verbinden', verbinden: 'begruenden' };
-
-  // Die Taste „Weiter mit …“ bzw. „Weiter“ nach einem geschafften Schritt.
+  // Die Taste „Weiter mit …“ nach einem Messwert, der passt.
   function weiterMit() {
     const z = zustand, n = naechstesAtom();
-    if (!geschafft()) return;
+    if (!weiterText()) return;
     zugEnde(null);
     stoppeLaeufe();
-    if (z.phase === 'messen' && n) beginneMessen(n);
-    else Object.assign(z, { phase: FOLGE[z.phase], atom: '', fehl: 0, hinweis: '' });
+    if (n) beginneMessen(n);
+    else Object.assign(z, { phase: 'zaehlen', atom: '', fehl: 0, hinweis: '' });
     zeichnen();
     nachOben();
   }
 
-  function begruendetDaten() {
-    const z = zustand, atome = {};
+  function werteDaten() {
+    const z = zustand, atome = {}, summe = o => REIHE.reduce((s, a) => s + o[a], 0);
     REIHE.forEach(function (a) { atome[a] = { messwert: z.messwerte[a], schalen: z.wahl[a].schalen, aussen: z.wahl[a].aussen }; });
-    return { atome: atome, fehler_messen: REIHE.reduce((s, a) => s + z.fehlMessen[a], 0), fehler_zaehlen: z.fehlZaehlen,
-             fehler_herleiten: z.fehlHerleiten, fehler_verbinden: z.fehlVerbinden, fehler_begruenden: z.fehlBegruenden };
+    return { atome: atome, fehler_messen: summe(z.fehlMessen), fehler_zaehlen: z.fehlZaehlen };
   }
 
-  // „Weiter“ am Ende gibt es nur mit der Brücke und erst, wenn die Kette stimmt: Das Spiel wartet
-  // auf diese Meldung und schließt die Sim.
+  // „Weiter“ auf dem letzten Schirm gibt es nur mit der Brücke: Das Spiel wartet auf diese Meldung
+  // und schließt die Sim.
   function weiter() {
     const z = zustand;
     if (!BRUECKE.aktiv || z.phase !== 'fertig' || z.weiterGemeldet) return;
     z.weiterGemeldet = true;
-    BRUECKE.meilenstein('begruendet', begruendetDaten());
+    BRUECKE.meilenstein('werte_fertig', werteDaten());
     zeichnen();
   }
 
   // Stellt den Anfang von Schritt 1 wieder her; die Meilensteine können danach erneut eintreten.
   function zuruecksetzen() {
     zugEnde(null);
-    kartenEnde(null);
     stoppeLaeufe();
     leerZustand();
     zeichnen();
@@ -1212,15 +856,8 @@ FACHLICHE FESTLEGUNGEN
         + '<div class="zone zone-unten" id="ablesen"></div></div></section>'
         + '<div class="unten"><section class="card table-wrap" id="tabelleKarte"></section><div class="leiste" id="leiste"></div></div>'];
     }
-    if (z.phase === 'begruenden' || z.phase === 'fertig') {
-      return ['kette',
-        '<section class="card ketten-karte" id="kettenKarte"><div class="vergleich" id="vergleich"></div>'
-        + '<div class="kette" id="kette" role="group" aria-label="Begründungskette"></div></section>'
-        + '<section class="karten-karte" id="kartenKarte"></section><div class="leiste" id="leiste"></div>'];
-    }
     return [z.phase,
-      (z.phase === 'herleiten' ? '<section class="card regel" id="regelKarte"><p>' + REGEL + '</p></section>' : '')
-      + '<section class="card atom-karte ' + z.phase + '" id="atomKarte"></section><div class="leiste" id="leiste"></div>'];
+      '<section class="card atom-karte ' + z.phase + '" id="atomKarte"></section><div class="leiste" id="leiste"></div>'];
   }
 
   // Satz am Kraftmesser
@@ -1247,84 +884,40 @@ FACHLICHE FESTLEGUNGEN
          + '<p class="hinweis" id="hinweis" role="status" aria-live="polite">' + z.hinweis + '</p>';
   }
 
-  // Bild eines Atoms. halb: halbe Kantenlänge in Einheiten der Zeichnung. Alle Bilder haben denselben
-  // Maßstab je Einheit; stumm: das Bild steckt in einer Taste, die schon den Namen trägt.
+  // Bild eines Atoms. halb: halbe Kantenlänge in Einheiten der Zeichnung, für alle Atome gleich (selber Maßstab).
   function halbBild(a) { return rund((radius(a) + 0.36) * U_ATOM); }
-  function atomBild(a, halb, klasse, stumm, stil) {
-    return '<svg class="zeichnung ' + klasse + '" viewBox="' + (-halb) + ' ' + (-halb) + ' ' + rund(2 * halb) + ' ' + rund(2 * halb) + '" xmlns="http://www.w3.org/2000/svg"'
-         + (stil ? ' style="' + stil + '"' : '')
-         + (stumm ? ' aria-hidden="true">' : ' role="img" aria-label="' + ATOME[a].name + '-Atom mit Kern, Schalen und Elektronen">')
+  function atomBild(a, halb) {
+    return '<svg class="zeichnung atombild" viewBox="' + (-halb) + ' ' + (-halb) + ' ' + rund(2 * halb) + ' ' + rund(2 * halb) + '" xmlns="http://www.w3.org/2000/svg"'
+         + ' role="img" aria-label="' + ATOME[a].name + '-Atom mit Kern, Schalen und Elektronen">'
          + atomSvg(a, U_ATOM, { hoch: false }) + '</svg>';
   }
 
-  // Schritte 2 bis 4: alle drei Atome im selben Maßstab, die Eingaben direkt darunter.
+  // Letzter Schirm: die Zahlen eines Atoms, wie gemessen und gezählt.
+  function werteHtml(a) {
+    const z = zustand;
+    return '<dl class="werte">' + [['Messwert', z.messwerte[a]]].concat(ZAEHLEN.map(id => [ANGABEN[id].name, z.wahl[a][id]]))
+      .map(p => '<div><dt>' + p[0] + '</dt><dd>' + p[1] + '</dd></div>').join('') + '</dl>';
+  }
+
+  // Alle drei Atome im selben Maßstab: beim Zählen mit den Eingaben direkt darunter, am Ende mit den Ergebnissen.
   function atomeHtml() {
-    const z = zustand, halb = Math.max.apply(null, REIHE.map(halbBild));
-    let s = '<div class="atome">' + REIHE.map(function (a) {
+    const z = zustand, halb = Math.max.apply(null, REIHE.map(halbBild)), fertig = z.phase === 'fertig';
+    return '<div class="atome">' + REIHE.map(function (a) {
       const A = ATOME[a];
-      if (z.phase === 'verbinden') {
-        // Jedes Atom ist eine Taste. Die Beobachtung in Wasser kommt erst dazu, wenn das Atom gefunden ist.
-        return '<div class="atom-spalte" data-atom="' + a + '"><button type="button" class="atom-wahl" data-f="t-' + a + '" data-tippe="' + a
-             + '" aria-pressed="' + (z.getippt === a) + '"' + (z.verbunden ? ' disabled' : '') + '>' + atomBild(a, halb, 'atombild', true)
-             + '<span class="atom-name"><b>' + A.name + '</b></span><span class="wert-gross">Messwert <b>' + z.messwerte[a] + '</b></span></button>'
-             + (z.verbunden ? '<p class="wasser">In Wasser: <b>' + WASSER[a] + '</b></p>' : '') + '</div>';
-      }
-      let t = '<div class="atom-spalte" data-atom="' + a + '">' + atomBild(a, halb, 'atombild', false)
-            + '<p class="atom-name"><b>' + A.name + '</b> · Messwert ' + z.messwerte[a] + '</p>';
-      if (z.phase === 'zaehlen') ZAEHLEN.forEach(function (id) {
+      let t = '<div class="atom-spalte" data-atom="' + a + '">' + atomBild(a, halb)
+            + '<p class="atom-name"><b>' + A.name + '</b>' + (fertig ? '' : ' · Messwert ' + z.messwerte[a]) + '</p>';
+      if (fertig) return t + werteHtml(a) + '</div>';
+      ZAEHLEN.forEach(function (id) {
         const G = ANGABEN[id], sel = (z.wahl[a] || {})[id];
         t += '<div class="eingabe"><span class="eingabe-name">' + G.name + '</span>'
            + '<div class="optionen" role="group" aria-label="' + A.name + ': ' + G.name + '">'
            + G.werte.map(function (w) {
                return '<button type="button" class="opt" data-f="' + a + '-' + id + '-' + w + '" data-atom="' + a + '" data-angabe="' + id + '" data-wert="' + w
-                    + '" aria-pressed="' + (sel === w) + '"' + (z.gezaehlt ? ' disabled' : '') + '>' + w + '</button>';
+                    + '" aria-pressed="' + (sel === w) + '">' + w + '</button>';
              }).join('') + '</div></div>';
       });
       return t + '</div>';
     }).join('') + '</div>';
-    if (z.phase === 'herleiten') {
-      s += '<div class="wechsel" role="group" aria-label="Auswahl">' + WECHSEL.map(function (w) {
-        return '<button type="button" class="opt" data-f="w-' + w.id + '" data-wechsel="' + w.id + '" aria-pressed="' + (z.wechsel === w.id) + '"'
-             + (z.hergeleitet ? ' disabled' : '') + '>' + w.text + '</button>';
-      }).join('') + '</div>';
-    }
-    return s;
-  }
-
-  // Schritt 5, links: Lithium und Kalium im selben Maßstab, je mit Messwert und Beobachtung.
-  function vergleichHtml() {
-    return VERGLEICH.map(function (a) {
-      const h = halbBild(a);
-      return '<div class="vgl" data-atom="' + a + '"><div class="vgl-bild">' + atomBild(a, h, 'vglbild', false, 'width:calc(var(--ms) * ' + rund(2 * h) + ')') + '</div>'
-           + '<div class="vgl-text"><p class="vgl-name">' + ATOME[a].name + '</p><p class="vgl-wert">Messwert <b>' + zustand.messwerte[a] + '</b></p>'
-           + '<p class="wasser">In Wasser:<br><b>' + WASSER[a] + '</b></p></div></div>';
-    }).join('');
-  }
-
-  // Schritt 5, rechts: fünf Felder mit Pfeilen nach unten. Am Ende steht die Kette ohne Lücken da.
-  function ketteHtml() {
-    const z = zustand, fertig = z.phase === 'fertig';
-    const pfeil = '<svg class="pfeil" viewBox="0 0 16 14" aria-hidden="true"><path d="M8 1v10M3.5 7 8 12.5 12.5 7"/></svg>';
-    const glieder = ['<p class="glied">' + KETTE_ANFANG + '</p>'];
-    z.kette.forEach(function (id, i) {
-      glieder.push(fertig ? '<p class="glied">' + KARTEN[id].text + '</p>'
-        : '<button type="button" class="glied luecke' + (id ? ' belegt' : '') + (z.griffKarte ? ' ziel' : '') + '" data-f="l' + i + '" data-luecke="' + i
-          + '" aria-label="Lücke ' + (i + 1) + (id ? ': ' + KARTEN[id].text : ', leer') + '">' + (id ? KARTEN[id].text : '') + '</button>');
-    });
-    glieder.push('<p class="glied">' + KETTE_ENDE + '</p>');
-    return glieder.join(pfeil);
-  }
-
-  // Schritt 5, unten: die sechs Karten in der gemischten Reihenfolge. Der Platz einer gelegten Karte bleibt frei.
-  function kartenHtml() {
-    const z = zustand;
-    if (z.phase !== 'begruenden') return '';
-    return '<p class="bedien">Karte antippen, dann die Lücke antippen.</p><div class="karten" id="karten" role="group" aria-label="Karten">'
-      + z.karten.map(function (id) {
-          const t = KARTEN[id].text;
-          return z.kette.indexOf(id) >= 0 ? '<span class="karte leer" aria-hidden="true"><span>' + t + '</span></span>'
-               : '<button type="button" class="karte" data-f="k-' + id + '" data-karte="' + id + '" aria-pressed="' + (z.griffKarte === id) + '">' + t + '</button>';
-        }).join('') + '</div>';
   }
 
   // Die Tabelle steht nur beim Messen und füllt sich nie von allein.
@@ -1340,13 +933,10 @@ FACHLICHE FESTLEGUNGEN
   // Unten: „Prüfen“ und Hinweis, der nächste Schritt, „Zurücksetzen“
   function leisteHtml() {
     const z = zustand, text = weiterText();
-    const pruefTaste = frei => '<button type="button" class="taste haupt" id="tastePruefen"' + (frei ? '' : ' disabled') + '>Prüfen</button>';
     let s = '';
-    if (z.phase === 'zaehlen' && !z.gezaehlt) s += pruefTaste(alleGewaehlt());
-    if (z.phase === 'herleiten' && !z.hergeleitet) s += pruefTaste(z.wechsel !== null);
-    if (z.phase === 'begruenden') s += pruefTaste(ketteVoll());
+    if (z.phase === 'zaehlen') s += '<button type="button" class="taste haupt" id="tastePruefen"' + (alleGewaehlt() ? '' : ' disabled') + '>Prüfen</button>';
     if (z.phase === 'messen') s += '<span class="luft"></span>';
-    else s += '<p class="hinweis' + (geschafft() || z.phase === 'fertig' ? ' gut' : '') + '" id="hinweis" role="status" aria-live="polite">' + z.hinweis + '</p>';
+    else s += '<p class="hinweis' + (z.phase === 'fertig' ? ' gut' : '') + '" id="hinweis" role="status" aria-live="polite">' + z.hinweis + '</p>';
     if (text) s += '<button type="button" class="taste haupt" id="tasteWeiterMit">' + text + '</button>';
     if (z.phase === 'fertig' && BRUECKE.aktiv) s += '<button type="button" class="taste haupt" id="tasteWeiter"' + (z.weiterGemeldet ? ' disabled' : '') + '>Weiter</button>';
     return s + '<button type="button" class="taste zurueck" id="tasteZurueck"' + (amAnfang() ? ' disabled' : '') + '>Zurücksetzen</button>';
@@ -1376,11 +966,6 @@ FACHLICHE FESTLEGUNGEN
       fuelle('zoneOben', zoneObenHtml());
       fuelle('ablesen', ablesenHtml());
       fuelle('tabelleKarte', tabelleHtml());
-    } else if (z.phase === 'begruenden' || z.phase === 'fertig') {
-      $('kettenKarte').classList.toggle('fertig', z.phase === 'fertig');
-      fuelle('vergleich', vergleichHtml());
-      fuelle('kette', ketteHtml());
-      fuelle('kartenKarte', kartenHtml());
     } else {
       fuelle('atomKarte', atomeHtml());
     }
@@ -1401,7 +986,6 @@ FACHLICHE FESTLEGUNGEN
   // Ändert sich die Größe des Fensters: Schrift nachstellen; wechselt die Lage, hört ein Zug auf.
   let letzteLage = lage();
   function groesseGeaendert() {
-    kartenEnde(null);
     if (lage() !== letzteLage) {
       letzteLage = lage();
       zugEnde(null);
@@ -1549,20 +1133,11 @@ FACHLICHE FESTLEGUNGEN
 
   /* ---------- Ereignisse ---------- */
 
-  // Nach dem Ziehen einer Karte zählt der Klick nicht, der auf das Loslassen folgt.
-  window.addEventListener('pointerdown', function () { geradeGezogen = false; }, true);
-  window.addEventListener('keydown', function () { geradeGezogen = false; }, true);
-
   $('haupt').addEventListener('click', function (ev) {
-    if (geradeGezogen) { geradeGezogen = false; return; }
     const b = ev.target.closest && ev.target.closest('button');
     if (!b || b.disabled) return;
     if (b.dataset.ziffer) waehleZiffer(Number(b.dataset.ziffer));
     else if (b.dataset.angabe) waehleZahl(b.dataset.atom, b.dataset.angabe, Number(b.dataset.wert));
-    else if (b.dataset.wechsel) waehleWechsel(b.dataset.wechsel);
-    else if (b.dataset.tippe) tippeAtom(b.dataset.tippe);
-    else if (b.dataset.karte) tippeKarte(b.dataset.karte);
-    else if (b.dataset.luecke) tippeLuecke(Number(b.dataset.luecke));
     else if (b.id === 'tastePruefen') pruefen();
     else if (b.id === 'tasteNochmal') nochEinmal();
     else if (b.id === 'tasteWeiterMit') weiterMit();
@@ -1570,10 +1145,9 @@ FACHLICHE FESTLEGUNGEN
     else if (b.id === 'tasteZurueck') zuruecksetzen();
   });
 
-  // Der Griff des Kraftmessers und die Karten: Maus, Finger, Tastatur. Beim Ziehen mit dem Finger rollt
-  // die Seite nicht mit.
+  // Der Griff des Kraftmessers: Maus, Finger, Tastatur. Beim Ziehen mit dem Finger rollt die Seite nicht mit.
   function amGriff(ev) { return ev.target.closest && ev.target.closest('.griff'); }
-  $('haupt').addEventListener('pointerdown', function (ev) { if (amGriff(ev)) zugStart(ev); else kartenStart(ev); });
+  $('haupt').addEventListener('pointerdown', function (ev) { if (amGriff(ev)) zugStart(ev); });
   $('haupt').addEventListener('touchstart', function (ev) { if (amGriff(ev)) ev.preventDefault(); }, { passive: false });
   $('haupt').addEventListener('keydown', function (ev) { if (amGriff(ev)) griffTaste(ev); });
   $('haupt').addEventListener('focusout', function (ev) { if (amGriff(ev) && zeiger === null) lassLos(); });
