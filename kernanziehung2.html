@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: kernanziehung2
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "kernanziehung2", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "kernanziehung2", typ: "zustand",
+    daten: { phase, atom, gemessen, fehlversuche } }
+      bei Änderung, höchstens 4 je Sekunde.
+      phase         "messen" | "zaehlen" | "rechnen" | "fertig"
+                    messen   am Kraftmesser ziehen, Messwert ablesen und eintragen, Atom für Atom
+                    zaehlen  beide Atome nebeneinander: Zahlen am Atom eintragen
+                    rechnen  Plättchen und Rechnung, Atom für Atom
+                    fertig   beide Atome mit ihren Ergebnissen
+                    Die Phase wechselt mit dem Tipp auf „Weiter mit beiden Atomen“ bzw. „Weiter“.
+      atom          Kurzname des Atoms, das gerade gemessen oder berechnet wird; "" in allen
+                    anderen Phasen
+      gemessen      Zahl der Messwerte, die feststehen (0 bis 2)
+      fehlversuche  Prüfungen mit Fehler beim aktuellen Schritt. Die Zählung beginnt mit jedem
+                    Messwert, beim Zählen und mit jeder Rechnung neu bei 0; am Ende steht 0.
+                    Jeder Fehlversuch wird sofort gemeldet, das Spiel zählt selbst mit.
+  Kurznamen der Atome: na, mg
+  { bruecke: 1, sim: "kernanziehung2", typ: "meilenstein", id: "atom_gemessen",
+    daten: { atom, messwert, fehlversuche } }
+      Ein Messwert steht fest: Der eingetragene Wert passt zur Anzeige des Kraftmessers.
+  { bruecke: 1, sim: "kernanziehung2", typ: "meilenstein", id: "werte_fertig",
+    daten: { atome: { na: A, mg: A }, fehler_messen, fehler_zaehlen, fehler_rechnen } }
+      Beim Tipp auf „Weiter“ auf dem letzten Schirm. Die Taste gibt es nur mit der Brücke und
+      erst in der Phase fertig. Darauf wartet das Spiel.
+      atome enthält die beiden Atome unter ihrem Kurznamen (feste Punktpfade, z. B.
+      atome.mg.zusammen). Die Angaben A, nur Zahlen: { messwert, schalen, innen, zusammen }
+        innen     Zahl der inneren Elektronen aus Schritt 2
+        zusammen  Ergebnis der Rechnung aus Schritt 3; 2 steht für 2+
+      fehler_…: Prüfungen mit Fehler je Schritt (fehler_messen und fehler_rechnen über beide
+      Atome gezählt).
+      Nach dem Tipp ist „Weiter“ gesperrt; ein zweiter Tipp meldet nichts.
+  Die Sim meldet nur, was gemessen, eingetragen, gewählt und geprüft wurde.
+  Die Taste „Zurücksetzen“ stellt aus jedem Zustand den Anfang von Schritt 1 wieder her, auch
+  mitten im Ziehen und während die Plättchen rücken: Natrium, Kraftmesser auf 0, Tabelle leer.
+  Danach können die Meilensteine erneut eintreten; sie werden dann erneut gemeldet. Die Vorgabe
+  des Spiels (fuehrung) bleibt erhalten; die Taste blinkt nie.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { fuehrung: true | false } }
+      fuehrung schaltet die Führung ein oder aus.
+      Unbekannte Schlüssel und ungültige Werte werden übergangen (auch merksaetze: Die Sim
+      hat keine Karte „Was ich jetzt weiß“).
+
+ATOME
+  Natrium 2/8/1, Magnesium 2/8/2.
+  Es ändert sich die Ladung im Kern, es bleiben drei Schalen.
+
+ABLAUF (ein Auftrag auf einmal)
+  Die Auftragszeile steht oben über die ganze Breite und ist immer sichtbar, mit und ohne
+  Führung, mit und ohne Spiel. Sie ist die einzige Stelle mit Anweisungen. Auf dem Schirm
+  steht nur, was der aktuelle Schritt braucht; Eingaben und Texte späterer Schritte sind
+  nicht im Dokument.
+  1 messen      „Wie fest sitzt das Außenelektron? Ziehe am Kraftmesser, bis es sich löst.“
+                (Magnesium: „Wie fest sitzt hier ein Außenelektron? Ziehe, bis es sich löst.“)
+                Nach dem Lösen: „Lies den Messwert ab und trage ihn ein.“ Die Tasten 1 bis 12
+                und „Prüfen“ stehen dann am Kraftmesser. Passt der Wert, steht er in der
+                Tabelle: „Miss als Nächstes Magnesium.“ mit der Taste „Weiter mit Magnesium“.
+                Nach Magnesium: „Sieh dir jetzt beide Atome nebeneinander an.“ mit der Taste
+                „Weiter mit beiden Atomen“.
+  2 zaehlen     „Der Wert ist bei Magnesium doppelt so groß. Woran liegt das? Zähle an beiden
+                Atomen.“ Im Kern steht jetzt die Ladung (11+, 12+). Unter jedem Atom: Schalen
+                (1 bis 5) und innere Elektronen (2 · 8 · 10 · 11 · 12). Dabei steht „Innere
+                Elektronen sind alle, die nicht auf der Außenschale sitzen.“ Ein „Prüfen“ für
+                beide Atome. Danach „Tippe auf „Weiter“.“ mit der Taste „Weiter“.
+  3 rechnen     „Wie viele positive Ladungen bleiben übrig?“, erst Natrium, dann Magnesium.
+                Oben die Plus-Plättchen des Kerns, darunter die Minus-Plättchen der inneren
+                Elektronen; sie rücken nacheinander unter die Plus-Plättchen. Daneben die
+                Rechnung mit leerem Feld (11 − 10 = ☐). Dabei steht „Jedes innere Elektron
+                gleicht eine positive Ladung im Kern aus.“ Auswahl bei Natrium 1+ · 2+ · 10+ ·
+                11+ · 21+, bei Magnesium 1+ · 2+ · 10+ · 12+ · 22+, dann „Prüfen“. Erst nach
+                der Prüfung, die passt, leuchten die Plus-Plättchen ohne Partner. Danach
+                „Rechne als Nächstes bei Magnesium.“ mit der Taste „Weiter mit Magnesium“, nach
+                Magnesium „Tippe auf „Weiter“.“ mit der Taste „Weiter“.
+    fertig      „Das sind deine Ergebnisse. Vergleiche die Atome.“ Mit der Brücke folgt „Tippe
+                dann auf „Weiter“.“ Die beiden Atome stehen mit der Ladung im Kern im selben
+                Maßstab wie beim Zählen, darunter der Name und vier Zeilen: Messwert (5 · 10),
+                Schalen (3 · 3), innere Elektronen (10 · 10), Kern und innere Elektronen
+                (1+ · 2+). „Weiter“ gibt es nur mit der Brücke. Ohne Spiel bleiben die
+                Ergebnisse stehen, dazu „Zurücksetzen“.
+                Die Zahl der Außenelektronen steht bewusst nicht dabei: Sie legte den Schluss
+                „zwei Außenelektronen, also doppelt so fest“ nahe, und der stimmt nicht. Der
+                Kraftmesser zieht immer nur an einem.
+  Die Tabelle (Atom, Kraftmesser) steht nur beim Messen. Ab dem Zählen stehen die Messwerte
+  an den Atomen.
+
+FUEHRUNG (für den Einsatz im Spiel und im Unterricht)
+  Eingeschaltet durch die Vorgabe fuehrung: true oder, auch ohne Spiel, durch den
+  URL-Parameter fuehrung=1. Der Auftrag steht ohnehin immer oben. Mit Führung blinkt
+  zusätzlich die nächste Taste (bei reduzierter Bewegung leuchtet sie), und zwar nur
+  „Weiter mit …“ und „Weiter“. Der Griff des Kraftmessers hat einen ruhigen Hof, bis man ihn
+  bei diesem Atom zum ersten Mal zieht. Die Hinweise der Prüfung stehen an der Eingabe.
+  Die Führung nennt keine Zahl und fragt keine Vermutung ab.
+  In niedrigen Fenstern (ab 760 px Breite, bis 760 px Höhe) passt die Seite samt Fußzeile ohne
+  Rollen in ein Fenster von 816 × 570; die Überschrift steht klein in der ersten Zeile der
+  Auftragszeile.
+
+BEDIENUNG UND PRUEFUNG
+  Kraftmesser: Am Griff ziehen (Maus, Finger oder Pfeiltasten; eine Pfeiltaste zieht einen
+  halben Teilstrich, Eingabe-, Leer- oder Escape-Taste lässt los). Die Feder dehnt sich, die
+  Anzeige steigt gleichmäßig mit dem Weg; der Weg je Teilstrich ist bei beiden Atomen gleich.
+  Das Elektron bleibt auf seinem Platz, bis die Anzeige den Messwert erreicht. Dann löst es
+  sich und hängt am Haken; die Anzeige bleibt auf dem Messwert stehen, auch wenn man
+  weiterzieht. Wer vorher loslässt: Die Feder geht auf 0 zurück, am Kraftmesser steht „Das
+  Elektron sitzt noch. Ziehe weiter, bis es sich löst.“ „Noch einmal messen“ stellt den Anfang
+  der Messung wieder her, beliebig oft.
+  Messwerte: Natrium 5, Magnesium 10. Bei Magnesium steht am Kraftmesser zusätzlich „Der
+  Kraftmesser zieht immer nur an einem Elektron.“
+  Ablesen: beim ersten Fehler „Der Wert passt noch nicht. Lies noch einmal ab.“, danach „Sieh
+  nach, an welchem Teilstrich die Anzeige stehen geblieben ist.“
+  Zählen: beim ersten Fehler „Eine Zahl passt noch nicht zum Bild. Zähle noch einmal.“, danach
+  ein Hinweis zur ersten Angabe, die nicht passt (Atome in der Reihenfolge des Messens, je
+  Atom erst die Schalen): „Zähle bei Magnesium die Schalen noch einmal.“ · „Zähle bei
+  Magnesium alle blauen Elektronen.“ Passt alles: „Die Zahlen passen zum Bild.“
+  Rechnen: beim ersten Fehler „Das passt noch nicht. Welche Plättchen haben keinen Partner?“,
+  danach „Zähle die Plus-Plättchen, unter denen kein Minus-Plättchen liegt.“ Passt es, steht
+  die Rechnung fest („11 − 10 = 1+“ bzw. „12 − 10 = 2+“).
+  Die passende Zahl nennt die Sim nie. Nach einem Fehler bleibt alles stehen, eine Änderung
+  löscht den Hinweis. „Prüfen“ ist Rückmeldung, keine Vermutung über einen offenen Ausgang.
+  Keine Wertung.
+
+FACHLICHE FESTLEGUNGEN
+  Die Sim liefert nur Daten: messen, zählen und rechnen. Was aus den Zahlen folgt, fragt sie
+  nicht und nennt sie nicht; den Schluss ziehen die Schülerinnen und Schüler danach.
+  Kompetenzziel, dem sie Daten liefert: „Ich kann mit der Ladung erklären, warum Magnesium
+  schwächer mit Wasser reagiert als Natrium.“
+  Der Kraftmesser ist nur ein Bild: An einem einzelnen Elektron kann man so nicht messen.
+  Der Kraftmesser zieht immer nur an einem Elektron. Das zweite Außenelektron von Magnesium
+  ist beim Messwert weggelassen; in Wirklichkeit ist es deutlich schwerer abzulösen als das
+  erste.
+  Der Messwert steht für die Anziehung nach Ladung ÷ Abstand² am Platz des Außenelektrons,
+  auf ganze Teilstriche gerundet (Natrium 4,9 · Magnesium 9,8).
+  Mit wachsendem Abstand nimmt die Anziehung ab. Deshalb kommt das Elektron ganz los, sobald
+  der Zug den Wert an seinem Platz erreicht.
+  Vollständige Abschirmung: Jedes innere Elektron gleicht genau eine positive Ladung aus.
+  In Wirklichkeit ist die Abschirmung unvollständig.
+  Natrium und Magnesium haben hier gleich große Schalen. In Wirklichkeit ist das
+  Magnesium-Atom etwas kleiner.
+  Vereinfachte Besetzung 2/8/8 für die Elemente 1 bis 20.
+  Radien der Schalen in Längeneinheiten: 1,0 · 1,75 · 2,5 · 3,25; beide Atome im selben
+  Maßstab.
+  Zeichenregel: 1. Schale beide Elektronen oben nebeneinander. Die 2. Schale hat vier Plätze
+  (oben, rechts, unten, links): erst einzeln im Uhrzeigersinn, dann paarweise. Das erste
+  Außenelektron sitzt dort, wo der Kraftmesser hängt (rechts, im schmalen Fenster beim Messen
+  unten), das zweite eine Vierteldrehung davor. Die Schalen heißen 1 bis 3, von innen
+  gezählt. Außenelektronen sind rot, innere Elektronen blau.
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Natrium und Magnesium: Wie stark zieht der Kern?</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --leise: #b5bbd3;
+    --blue: #4a9eff;
+    --yellow: #f5c842;
+    --gruen: #7fd69b;
+    --blatt: #f8f9fc;
+    --tinte: #1b1f2a;
+    --e-blau: #1f5fbf;
+    --e-rot: #d62728;
+    --radius: 12px;
+    --atommax: clamp(150px, calc(100vh - 380px), 300px);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 10px 16px 24px;
+  }
+
+  button { font: inherit; color: inherit; touch-action: manipulation; }
+
+  .seite {
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 14px 10px;
+    background: #2b2817;
+    border: 1.5px solid var(--yellow);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  .auftrag-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  h1 { font-size: 15px; font-weight: 600; line-height: 1.25; color: var(--yellow); }
+  .auftrag-text { font-size: 20px; font-weight: 650; line-height: 1.3; color: var(--text); text-wrap: balance; }
+
+  /* TASTEN */
+  .taste {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.2s, background 0.2s, transform 0.1s;
+  }
+  .taste:active:not(:disabled) { transform: scale(0.97); }
+  .taste:disabled { opacity: 0.42; cursor: default; }
+  .taste:focus-visible, .opt:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .taste.aktiv { border-color: var(--blue); background: rgba(74,158,255,0.18); font-weight: 600; }
+  .taste.haupt { border-color: var(--blue); background: #1d3352; font-weight: 600; }
+  .taste.haupt:disabled { border-color: var(--border); background: var(--surface2); }
+
+  .opt {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 4px 2px;
+    border-radius: 8px;
+    border: 1.5px solid #3a4160;
+    background: var(--surface2);
+    font-size: 17px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .opt[aria-pressed="true"] { border-color: var(--blue); background: #24487a; }
+  .opt:disabled { cursor: default; opacity: 0.45; }
+  .opt:disabled[aria-pressed="true"] { opacity: 0.85; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    min-width: 0;
+  }
+
+  main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+  .hinweis { font-size: 16px; line-height: 1.3; color: var(--yellow); text-wrap: balance; }
+  .hinweis.gut { color: var(--gruen); }
+  .hinweis:empty { display: none; }
+  .satz { font-size: 16px; line-height: 1.35; color: var(--text); }
+
+  /* ZEICHNUNGEN */
+  svg.zeichnung {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: var(--blatt);
+    border-radius: 8px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  svg.zeichnung text { font-family: var(--font); font-size: var(--fs, 14.4px); }
+  .schale { fill: none; stroke: #111; stroke-width: 1.6; }
+  svg.zeichnung text.ziffer { fill: #555; font-weight: 600; font-size: var(--fz, 12px); }
+  .kern { fill: #dfe2ea; stroke: #111; stroke-width: 1.5; }
+  .kernzahl { fill: #111; font-weight: 700; }
+  .e-blau { fill: var(--e-blau); }
+  .e-rot { fill: var(--e-rot); }
+  .platz { display: none; fill: none; stroke: #8a8f9e; stroke-width: 1.4; stroke-dasharray: 3 3; }
+  .geloest .platz { display: inline; }
+  .schild { fill: #111; font-weight: 600; }
+  .zeiglinie { stroke: #555; stroke-width: 1.1; }
+  .haken { fill: none; stroke: #111; stroke-width: 2; stroke-linecap: round; }
+  .gehaeuse { fill: #e6e9f1; stroke: #111; stroke-width: 1.6; }
+  .schlitz { fill: #fff; stroke: #8a8f9e; stroke-width: 1; }
+  .strich { stroke: #111; stroke-width: 1.5; }
+  .skalenzahl { fill: #111; font-weight: 600; }
+  .feder { fill: none; stroke: #555; stroke-width: 1.6; stroke-linejoin: round; }
+  .stange { stroke: #111; stroke-width: 3; stroke-linecap: round; }
+  .zeiger { fill: #111; }
+  .griff { cursor: grab; touch-action: none; outline: none; -webkit-tap-highlight-color: transparent; }
+  .griff:active { cursor: grabbing; }
+  .griff .flaeche { fill: transparent; }
+  .griff .ring { fill: #c5cbd9; stroke: #111; stroke-width: 4; }
+  .griff:focus-visible .ring { stroke: var(--e-blau); }
+  .griff .lockhof { display: none; fill: rgba(240,160,0,0.22); stroke: #c98a00; stroke-width: 2.5; }
+  .locken .griff .lockhof { display: inline; }
+  .geloest .griff { cursor: default; }
+  .geloest .griff .ring { fill: #e3e6ee; }
+
+  /* MESSEN: Atom und Kraftmesser in einer Zeichnung, Sätze und Eingabe liegen darauf */
+  .buehne-karte { padding: 8px; }
+  .buehne { position: relative; width: 100%; margin: 0 auto; color: var(--tinte); }
+  .zone { position: absolute; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+  .zone > * { pointer-events: auto; }
+  .buehne[data-lage="quer"] .zone-oben { left: 33.6%; right: 1%; top: 1.6%; gap: 0; }
+  .buehne[data-lage="quer"] .zone-unten { left: 33.6%; right: 1%; top: 49.4%; }
+  .buehne[data-lage="hoch"] { max-width: 400px; }
+  .buehne[data-lage="hoch"] .zone-oben { position: static; padding: 2px 4px 8px; color: var(--text); }
+  .buehne[data-lage="hoch"] .zone-unten { left: 53%; right: 1.2%; top: 31.6%; }
+  .bildsatz { font-size: 14px; line-height: 1.4; }
+  .bildsatz.wichtig { font-weight: 600; }
+  .ablese-zeile { display: flex; gap: 8px; align-items: stretch; }
+  .ablese-zeile .taste { flex: none; padding-left: 12px; padding-right: 12px; }
+  .taste.nochmal { max-width: 124px; align-self: flex-start; }
+  .ablese-zeile .taste.nochmal { align-self: stretch; flex: 0 1 124px; min-width: 0; padding-left: 8px; padding-right: 8px; }
+  .buehne[data-lage="hoch"] .taste.nochmal { max-width: none; align-self: stretch; flex: none; }
+  .ziffern { display: grid; grid-template-columns: repeat(6, 44px); gap: 4px; }
+  .buehne[data-lage="hoch"] .ablese-zeile { flex-direction: column; }
+  .buehne[data-lage="hoch"] .ziffern { grid-template-columns: repeat(3, minmax(44px, 1fr)); }
+  .zone .opt, .zone .taste { color: var(--text); }
+  .zone .hinweis { align-self: flex-start; padding: 4px 9px; border-radius: 8px; background: var(--surface); }
+
+  .unten { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 10px; align-items: end; }
+
+  /* LEISTE: Hinweis, nächster Schritt, Zurücksetzen */
+  .leiste { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+  .leiste .hinweis, .leiste .luft { flex: 1 1 240px; }
+  .leiste .hinweis:empty { display: block; }
+  .taste.zurueck { font-weight: 500; }
+
+  /* ZÄHLEN UND ERGEBNISSE: beide Atome nebeneinander, Eingaben bzw. Zahlen direkt darunter */
+  .atom-karte { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .atom-karte .satz { text-align: center; }
+  .atome { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .atom-spalte { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+  svg.atombild { aspect-ratio: 1 / 1; max-width: var(--atommax); }
+  .atom-name { font-size: 15px; line-height: 1.3; text-align: center; }
+  .atom-name b { font-weight: 700; }
+  .eingabe { display: flex; flex-direction: column; gap: 2px; width: 100%; max-width: 250px; }
+  .eingabe-name { font-size: 14px; line-height: 1.3; color: var(--leise); }
+  .optionen { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 3px; }
+
+  /* RECHNEN: Plättchen und Rechnung, allein auf dem Schirm */
+  .rechen-karte { padding: 14px 12px 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .rechen-name { font-size: 20px; font-weight: 700; line-height: 1.2; }
+  .rechen-karte .satz { text-align: center; }
+  .rechen-flaeche { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 22px; width: 100%; }
+  .plaettchen { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: center; min-width: 0; padding-bottom: 20px; }
+  .reihen-name { font-size: 15px; line-height: 1.2; color: var(--leise); text-align: right; }
+  .reihe { display: grid; grid-template-columns: repeat(12, minmax(0, 34px)); gap: 4px; }
+  .pl {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1 / 1;
+    border-radius: 6px;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1;
+    border: 1.5px solid transparent;
+  }
+  .pl.plus { background: #e6e9f1; color: #111; border-color: #9aa1b5; }
+  .pl.minus { background: var(--e-blau); color: #fff; transition: transform 0.2s ease-out, opacity 0.2s; }
+  .pl.minus.wartet { transform: translateY(20px); opacity: 0.6; }
+  .pl.paar { opacity: 0.45; }
+  .pl.plus.uebrig { background: var(--yellow); border-color: #fff; box-shadow: 0 0 0 3px rgba(245,200,66,0.45), 0 0 14px rgba(245,200,66,0.8); }
+  .rechnung { display: flex; align-items: center; gap: 10px; font-size: 30px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rechnung .feld { display: grid; place-items: center; min-width: 68px; height: 52px; padding: 0 8px; border: 2px dashed var(--leise); border-radius: 8px; }
+  .rechnung.fest .feld { border-style: solid; border-color: var(--yellow); color: var(--yellow); }
+  .rechen-eingabe { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .rechen-eingabe .optionen { grid-auto-columns: minmax(56px, 1fr); }
+  .rechen-karte .hinweis { text-align: center; min-height: 1.3em; }
+  .rechen-karte .hinweis:empty { display: block; }
+
+  /* ERGEBNISSE: unter jedem Atom die Zahlen aus den Schritten, links die Bezeichnung, rechts groß die Zahl */
+  .atom-karte.fertig .atom-name { font-size: 18px; }
+  .werte { display: flex; flex-direction: column; width: 100%; max-width: 270px; }
+  .werte div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 1px 4px; }
+  .werte div:not(:last-child) { border-bottom: 1px solid var(--border); }
+  .werte dt { font-size: 16px; line-height: 1.25; }
+  .werte dd { font-size: 24px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+  /* TABELLE */
+  .table-wrap { overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead th {
+    padding: 5px 6px; text-align: center; font-size: 14px; font-weight: 500; line-height: 1.2;
+    color: var(--leise); border-bottom: 1px solid var(--border); background: var(--surface2);
+    vertical-align: bottom; hyphens: manual;
+  }
+  thead th:first-child { text-align: left; padding-left: 10px; }
+  tbody tr.current-row { background: rgba(245,200,66,0.07); }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td { padding: 4px 6px; font-size: 16px; line-height: 1.25; text-align: center; height: 1.9em; font-variant-numeric: tabular-nums; }
+  td:first-child { text-align: left; padding-left: 10px; font-size: 15px; font-weight: 600; }
+
+  /* FÜHRUNG: die nächste Taste blinkt */
+  .taste.blinkt {
+    border-color: var(--yellow) !important;
+    animation: fuehrung-blink 1.1s ease-in-out infinite;
+  }
+  @keyframes fuehrung-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6); }
+  }
+
+  /* Schmale Fenster: alles untereinander, der Kraftmesser hängt unter dem Atom */
+  @media (max-width: 759px) {
+    body { padding-left: 12px; padding-right: 12px; }
+    .auftrag-text { font-size: 18px; }
+    .unten { grid-template-columns: minmax(0, 1fr); }
+    .atome { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    svg.atombild { max-width: 220px; }
+    .plaettchen { grid-template-columns: minmax(0, 1fr); }
+    .reihen-name { text-align: left; }
+    .reihe { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
+    .pl { font-size: 16px; }
+    .leiste .taste { flex: 1 1 auto; }
+  }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knappe Ränder, die Seite passt samt Fußzeile
+     ohne Rollen in 816 × 570. */
+  @media (min-width: 760px) and (max-height: 760px) {
+    body { padding: 6px 8px 2px; }
+    .seite, main { gap: 6px; }
+    .auftrag { top: 6px; padding: 5px 12px 6px; gap: 0; }
+    h1 { font-size: 14px; }
+    .auftrag-text { font-size: 18px; }
+    .buehne-karte, .atom-karte { padding: 6px; }
+    .buehne[data-lage="quer"] { max-width: calc((100vh - 236px) * 2.4937); }   /* Bild 788 : 316, in breiten niedrigen Fenstern nicht höher als das Fenster */
+    .atom-karte { gap: 4px; }
+    .atom-karte { --atommax: clamp(150px, calc(100vh - 370px), 300px); }
+    .rechen-karte { padding: 10px 10px 12px; gap: 10px; }
+    .unten { gap: 6px 8px; }
+    td { height: 1.7em; padding-top: 3px; padding-bottom: 3px; }
+    thead th { padding-top: 4px; padding-bottom: 4px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+    .taste.blinkt { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7); }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="auftrag" id="auftragKasten">
+  <div class="auftrag-kopf">
+    <h1>Natrium und Magnesium: Wie stark zieht der Kern?</h1>
+  </div>
+  <p class="auftrag-text" id="auftrag" role="status" aria-live="polite"></p>
+</header>
+
+<main id="haupt"></main>
+
+</div>
+
+<script>
+  /* ---------- Maße ---------- */
+
+  const RADIEN = [1.0, 1.75, 2.5, 3.25];   // Radien der Schalen in Längeneinheiten
+  const E_R = 0.14, PAAR = 0.17;           // Radius eines Elektrons, halber Abstand in einem Paar
+  const U_ATOM = 36;                       // Einheiten der Zeichnung je Längeneinheit in den Bildern zum Zählen
+  const SKALA = 12;                        // Teilstriche 0 bis 12
+  const TASTENSCHRITT = 0.5;               // Weg je Druck auf eine Pfeiltaste, in Teilstrichen
+
+  // Die Zeichnung beim Messen: quer (Kraftmesser rechts vom Atom) und, im schmalen Fenster, hoch
+  // (Kraftmesser unter dem Atom). U: Einheiten je Längeneinheit · T: Weg je Teilstrich, bei allen
+  // Atomen gleich · HK: Abstand vom Elektron zum Gehäuse · S0: Länge der Feder bei 0 · D0: so weit
+  // rückt das gelöste Elektron vom Platz.
+  const LAGEN = {
+    quer: { hoch: false, W: 788, H: 316, U: 36, T: 20, cx: 131, cy: 124, HK: 18, S0: 26, D0: 16 },
+    hoch: { hoch: true,  W: 356, H: 624, U: 26, T: 16, cx: 150, cy: 90,  HK: 14, S0: 22, D0: 14 }
+  };
+
+  /* ---------- Atome, Angaben, Texte der Schritte ---------- */
+
+  // besetzung: Elektronen je Schale von innen · kern: positive Ladungen im Kern
+  const ATOME = {
+    na: { name: 'Natrium',   besetzung: [2, 8, 1], kern: 11 },
+    mg: { name: 'Magnesium', besetzung: [2, 8, 2], kern: 12 }
+  };
+  const REIHE = ['na', 'mg'];               // in dieser Reihenfolge wird gemessen
+
+  // Schritt 2 (zaehlen): was man einträgt; die Auswahl ist bei beiden Atomen gleich.
+  const ANGABEN = {
+    schalen: { name: 'Schalen',           werte: [1, 2, 3, 4, 5] },
+    innen:   { name: 'innere Elektronen', werte: [2, 8, 10, 11, 12] }
+  };
+  const ZAEHLEN = ['schalen', 'innen'];
+
+  // Schritt 3 (rechnen): Auswahl für das Ergebnis, als Zahl der positiven Ladungen.
+  function rechenWerte(a) { const k = ATOME[a].kern; return [1, 2, 10, k, k + 10]; }
+
+  const ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const breit = window.matchMedia ? matchMedia('(min-width: 760px)') : { matches: true };
+  const $ = id => document.getElementById(id);
+  const rund = x => Math.round(x * 100) / 100;
+
+  /* ---------- Regeln ---------- */
+
+  function schalen(a) { return ATOME[a].besetzung.length; }
+  function aussen(a) { const b = ATOME[a].besetzung; return b[b.length - 1]; }
+  function innen(a) { return ATOME[a].besetzung.slice(0, -1).reduce((s, x) => s + x, 0); }
+  function zusammen(a) { return ATOME[a].kern - innen(a); }           // Kern und innere Elektronen zusammen
+  function radius(a) { return RADIEN[schalen(a) - 1]; }               // Abstand der Außenschale vom Kern
+
+  // Anziehung nach Ladung ÷ Abstand² am Platz des Außenelektrons. Die Eichung ist dieselbe wie in der Sim
+  // „kernanziehung“ (dort hat das kleinste Atom mit zwei Schalen den Wert 10).
+  const EICHUNG = 10 * RADIEN[1] * RADIEN[1];
+  function anziehung(a) { return EICHUNG * zusammen(a) / (radius(a) * radius(a)); }
+  function messwert(a) { return Math.round(anziehung(a)); }           // auf ganze Teilstriche gerundet
+
+  function soll(a, id) { return id === 'schalen' ? schalen(a) : innen(a); }
+
+  /* ---------- Zustand ---------- */
+
+  // zug: Anzeige des Kraftmessers in Teilstrichen · geloest: Elektron hängt am Haken · hop: 0 bis 1,
+  // so weit ist das gelöste Elektron vom Platz gerückt · beruehrt: Griff bei diesem Atom schon gezogen ·
+  // eingabe: gewählte Taste 1 bis 12 · fehl: Prüfungen mit Fehler beim aktuellen Schritt ·
+  // messwerte: Werte, die feststehen · wahl: Zahlen beim Zählen · gezaehlt: Zahlen passen ·
+  // rechenWahl: gewähltes Ergebnis · paare: so viele Minus-Plättchen sind schon gerückt · ergebnis:
+  // Rechnungen, die feststehen
+  const zustand = {};
+
+  function leerZustand() {
+    Object.assign(zustand, { phase: 'messen', atom: REIHE[0], zug: 0, geloest: false, hop: 0, beruehrt: false,
+      sitztNoch: false, eingabe: null, hinweis: '', fehl: 0, messwerte: {}, fehlMessen: {}, wahl: {}, gezaehlt: false,
+      fehlZaehlen: 0, rechenWahl: null, paare: 0, ergebnis: {}, fehlRechnen: {}, weiterGemeldet: false });
+  }
+  leerZustand();
+
+  function lage() { return breit.matches ? LAGEN.quer : LAGEN.hoch; }
+  function bestaetigt(a) { return zustand.messwerte[a] !== undefined; }
+  function berechnet(a) { return zustand.ergebnis[a] !== undefined; }
+  function naechstesAtom() { const i = REIHE.indexOf(zustand.atom); return i < 0 ? '' : REIHE[i + 1] || ''; }
+  function alleGewaehlt() {
+    return REIHE.every(a => ZAEHLEN.every(id => (zustand.wahl[a] || {})[id] !== undefined));
+  }
+  function amAnfang() {
+    const z = zustand;
+    return z.phase === 'messen' && z.atom === REIHE[0] && !z.beruehrt && !z.geloest && z.zug === 0
+        && !z.fehl && !Object.keys(z.messwerte).length;
+  }
+
+  // Ist der aktuelle Schritt geschafft? Dann gibt es die Taste für den nächsten.
+  function geschafft() {
+    const z = zustand;
+    return z.phase === 'messen' ? bestaetigt(z.atom) : z.phase === 'zaehlen' ? z.gezaehlt
+         : z.phase === 'rechnen' ? berechnet(z.atom) : false;
+  }
+
+  // Aufschrift der Taste für den nächsten Schritt; '' = es gibt sie nicht.
+  function weiterText() {
+    const z = zustand, n = naechstesAtom();
+    if (!geschafft()) return '';
+    if (z.phase === 'messen') return 'Weiter mit ' + (n ? ATOME[n].name : 'beiden Atomen');
+    if (z.phase === 'rechnen' && n) return 'Weiter mit ' + ATOME[n].name;
+    return 'Weiter';
+  }
+
+  // Der eine Auftrag, der gerade gilt.
+  function auftragText() {
+    const z = zustand, n = naechstesAtom();
+    if (z.phase === 'messen') {
+      if (bestaetigt(z.atom)) return n ? 'Miss als Nächstes ' + ATOME[n].name + '.' : 'Sieh dir jetzt beide Atome nebeneinander an.';
+      if (z.geloest) return 'Lies den Messwert ab und trage ihn ein.';
+      return z.atom === REIHE[0] ? 'Wie fest sitzt das Außenelektron? Ziehe am Kraftmesser, bis es sich löst.'
+                                 : 'Wie fest sitzt hier ein Außenelektron? Ziehe, bis es sich löst.';
+    }
+    if (z.phase === 'fertig') return 'Das sind deine Ergebnisse. Vergleiche die Atome.' + (BRUECKE.aktiv ? ' Tippe dann auf „Weiter“.' : '');
+    if (z.phase === 'rechnen' && geschafft() && n) return 'Rechne als Nächstes bei ' + ATOME[n].name + '.';
+    if (geschafft()) return 'Tippe auf „Weiter“.';
+    if (z.phase === 'zaehlen') return 'Der Wert ist bei Magnesium doppelt so groß. Woran liegt das? Zähle an beiden Atomen.';
+    return 'Wie viele positive Ladungen bleiben übrig?';
+  }
+
+  /* ---------- Zeichnung: Atom ---------- */
+
+  // Plätze der Elektronen einer inneren Schale nach der Zeichenregel, in Einheiten der Zeichnung (y nach unten).
+  function plaetze(schale, anzahl, U) {
+    const r = RADIEN[schale] * U, d = PAAR * U, aus = [];
+    if (schale === 0) {
+      if (anzahl === 1) aus.push([0, -r]);
+      if (anzahl >= 2) aus.push([-d, -r], [d, -r]);
+      return aus;
+    }
+    const ORT = [[0, -1], [1, 0], [0, 1], [-1, 0]];   // oben, rechts, unten, links
+    for (let j = 0; j < anzahl; j++) {
+      const p = j % 4, o = ORT[p];
+      const seite = anzahl > p + 4 ? (j < 4 ? -1 : 1) : 0;   // zwei an diesem Platz: nebeneinander
+      aus.push([o[0] * r + (o[0] === 0 ? seite * d : 0), o[1] * r + (o[1] === 0 ? seite * d : 0)]);
+    }
+    return aus;
+  }
+
+  // Plätze auf der Außenschale: der erste dort, wo der Kraftmesser hängt, der zweite eine Vierteldrehung davor.
+  function aussenOrte(a, U, hoch) {
+    const r = radius(a) * U, ORT = hoch ? [[0, 1], [1, 0], [0, -1], [-1, 0]] : [[1, 0], [0, -1], [-1, 0], [0, 1]];
+    return ORT.slice(0, aussen(a)).map(o => [o[0] * r, o[1] * r]);
+  }
+
+  function kreis(klasse, p, r) { return '<circle class="' + klasse + '" cx="' + rund(p[0]) + '" cy="' + rund(p[1]) + '" r="' + rund(r) + '"/>'; }
+
+  // Ein Atom, Kern in der Mitte. o.kernzahl: Ladung im Kern zeigen (o.fs: Schriftgröße in Einheiten) ·
+  // o.ohneErstes: das Außenelektron am Kraftmesser fehlt hier (es gehört zum Kraftmesser) · o.hoch: Lage
+  function atomSvg(a, U, o) {
+    const n = schalen(a), b = ATOME[a].besetzung, er = E_R * U;
+    let s = '';
+    for (let i = 0; i < n; i++) s += '<circle class="schale" r="' + rund(RADIEN[i] * U) + '"/>';
+    for (let i = 0; i < n; i++) {
+      const d = rund((RADIEN[i] + 0.32) * U * Math.SQRT1_2);
+      s += '<text class="ziffer" x="' + (-d) + '" y="' + d + '" dy="0.35em" text-anchor="middle" aria-hidden="true">' + (i + 1) + '</text>';
+    }
+    s += '<circle class="kern" r="' + rund(o.kernzahl ? Math.max(0.47 * U, o.fs * 1.02) : 0.45 * U) + '"/>';
+    if (o.kernzahl) s += '<text class="kernzahl" dy="0.35em" text-anchor="middle">' + ATOME[a].kern + '+</text>';
+    for (let i = 0; i < n - 1; i++) plaetze(i, b[i], U).forEach(function (p) { s += kreis('e-blau', p, er); });
+    aussenOrte(a, U, o.hoch).forEach(function (p, j) { if (!(o.ohneErstes && j === 0)) s += kreis('e-rot', p, er); });
+    return s;
+  }
+
+  /* ---------- Zeichnung: Atom mit Kraftmesser ---------- */
+
+  // Der Kraftmesser ist entlang seiner Achse gezeichnet (x: vom Elektron weg) und in der Lage hoch
+  // um eine Vierteldrehung gedreht. Gehäuse mit Skala und Haken hängen am Elektron; Zeiger, Stange
+  // und Griff (#schieber) bewegen sich mit dem Zug, die Feder dehnt sich dazwischen (zeigeZug).
+  function buehneSvg(a, L) {
+    const R = radius(a) * L.U, er = E_R * L.U, w = Math.SQRT1_2;
+    const ex = L.hoch ? L.cx : L.cx + R, ey = L.hoch ? L.cy + R : L.cy;
+    const P0 = L.HK + L.S0, ENDE = P0 + SKALA * L.T + 10, G0 = ENDE + 28, mitte = (L.HK + ENDE) / 2;
+    const kx = -(R + 9) * w, kr = 0.45 * L.U;
+    let s = '<g transform="translate(' + L.cx + ' ' + L.cy + ')">' + atomSvg(a, L.U, { ohneErstes: true, hoch: L.hoch })
+          + '<line class="zeiglinie" x1="' + rund(kx + 3) + '" y1="' + rund(kx + 3) + '" x2="' + rund(-(kr + 2) * w) + '" y2="' + rund(-(kr + 2) * w) + '"/>'
+          + '<text class="schild" x="' + rund(kx) + '" y="' + rund(kx - 3) + '" text-anchor="end">Kern</text></g>';
+    s += '<circle class="platz" cx="' + rund(ex) + '" cy="' + rund(ey) + '" r="' + rund(er) + '"/><g id="haengt">';
+    if (L.hoch) {
+      s += '<line class="zeiglinie" x1="' + rund(ex - 20) + '" y1="' + rund(ey + 13) + '" x2="' + rund(ex - er - 3) + '" y2="' + rund(ey + 3) + '"/>'
+         + '<text class="schild" x="' + rund(ex - 22) + '" y="' + rund(ey + 17) + '" dy="0.35em" text-anchor="end">Außenelektron</text>'
+         + '<text class="schild" x="' + rund(ex - 22) + '" y="' + rund(ey + mitte) + '" dy="0.35em" text-anchor="end">Kraftmesser</text>';
+    } else {
+      s += '<line class="zeiglinie" x1="' + rund(ex + 9) + '" y1="' + rund(ey - 32) + '" x2="' + rund(ex + 2.5) + '" y2="' + rund(ey - er - 3) + '"/>'
+         + '<text class="schild" x="' + rund(ex + 1) + '" y="' + rund(ey - 37) + '">Außenelektron</text>'
+         + '<text class="schild" x="' + rund(ex + ENDE - 4) + '" y="' + rund(ey - 37) + '" text-anchor="end">Kraftmesser</text>';
+    }
+    s += '<g transform="translate(' + rund(ex) + ' ' + rund(ey) + ')' + (L.hoch ? ' rotate(90)' : '') + '">'
+       + '<path class="haken" d="M' + L.HK + ' 0H' + rund(er + 3) + 'A' + rund(er + 3) + ' ' + rund(er + 3) + ' 0 1 0 0 ' + rund(er + 3) + '"/>'
+       + '<rect class="gehaeuse" x="' + L.HK + '" y="-33" width="' + (ENDE - L.HK) + '" height="52" rx="9"/>'
+       + '<rect class="schlitz" x="' + (L.HK + 5) + '" y="-3" width="' + (ENDE - L.HK - 10) + '" height="17" rx="6"/>';
+    for (let i = 0; i <= SKALA; i++) {
+      const x = P0 + i * L.T;
+      s += '<line class="strich" x1="' + x + '" y1="-13" x2="' + x + '" y2="-4"/>'
+         + '<text class="skalenzahl" x="' + x + '" y="-22" dy="0.35em" text-anchor="middle"' + (L.hoch ? ' transform="rotate(-90 ' + x + ' -22)"' : '') + '>' + i + '</text>';
+    }
+    s += '<polyline class="feder" id="feder" points=""/>'
+       + '<g id="schieber"><line class="stange" x1="' + P0 + '" y1="5.5" x2="' + G0 + '" y2="5.5"/>'
+       + '<path class="zeiger" id="zeiger" d="M' + P0 + ' -4l-7 9.5h5v8h4v-8h5z"/>'
+       + '<g class="griff" id="griff" transform="translate(' + G0 + ' 5.5)" tabindex="0" role="application" aria-roledescription="Griff zum Ziehen"'
+       + ' aria-label="Griff des Kraftmessers. Mit Finger, Maus oder Pfeiltasten ziehen, bis sich das Elektron löst.">'
+       + '<circle class="flaeche" r="25"/><circle class="lockhof" r="27"/><circle class="ring" r="14"/></g></g>'
+       + '<circle class="e-rot" id="amHaken" r="' + rund(er) + '"/></g></g>';
+    return s;
+  }
+
+  // Stellt Kraftmesser und Elektron nach dem Zustand: nur diese Teile ändern sich beim Ziehen.
+  function zeigeZug() {
+    const z = zustand, h = $('haengt');
+    if (z.phase !== 'messen' || !h) return;
+    const L = lage(), d = rund(z.hop * L.D0), xa = L.HK + 7, xp = L.HK + L.S0 + z.zug * L.T - 2, n = 12;
+    h.setAttribute('transform', L.hoch ? 'translate(0 ' + d + ')' : 'translate(' + d + ' 0)');
+    $('schieber').setAttribute('transform', 'translate(' + rund(z.zug * L.T) + ' 0)');
+    let pts = xa + ',5.5';
+    for (let k = 1; k < n; k++) pts += ' ' + rund(xa + (xp - xa) * k / n) + ',' + (k % 2 ? 0 : 11);
+    $('feder').setAttribute('points', pts + ' ' + rund(xp) + ',5.5');
+    $('bild').classList.toggle('geloest', z.geloest);
+  }
+
+  /* ---------- Bedienung: am Kraftmesser ziehen ---------- */
+
+  let zeiger = null, zugOrt = 0, zugWert = 0, federLauf = null, hopLauf = null, paarLauf = null;
+
+  function stoppeLaeufe() {
+    clearTimeout(federLauf); clearTimeout(hopLauf); clearTimeout(paarLauf);
+    federLauf = hopLauf = paarLauf = null;
+  }
+
+  // Das Elektron löst sich: Die Anzeige bleibt auf dem Messwert stehen, das Elektron hängt am Haken.
+  function loese() {
+    const z = zustand;
+    zugEnde(null);
+    clearTimeout(federLauf); federLauf = null;
+    z.zug = messwert(z.atom);
+    z.geloest = true;
+    z.sitztNoch = false;
+    clearTimeout(hopLauf);
+    const t0 = performance.now(), dauer = ruhig ? 0 : 220;
+    (function schritt() {
+      const p = dauer ? Math.min(1, (performance.now() - t0) / dauer) : 1;
+      z.hop = 1 - Math.pow(1 - p, 3);
+      hopLauf = p < 1 ? setTimeout(schritt, 16) : null;
+      zeigeZug();
+    })();
+    zeichnen();
+  }
+
+  // Setzt die Anzeige auf w Teilstriche. Erreicht sie den Messwert, löst sich das Elektron.
+  function setzeZug(w) {
+    const z = zustand, M = messwert(z.atom);
+    if (z.phase !== 'messen' || z.geloest) return;
+    clearTimeout(federLauf); federLauf = null;
+    const neu = !z.beruehrt || z.sitztNoch;
+    z.beruehrt = true;
+    z.sitztNoch = false;
+    z.zug = Math.max(0, Math.min(M, w));
+    if (z.zug >= M - 1e-9) { loese(); return; }
+    if (neu) zeichnen(); else zeigeZug();
+  }
+
+  // Vor dem Lösen losgelassen: Die Feder geht auf 0 zurück, das Elektron sitzt noch.
+  function lassLos() {
+    const z = zustand;
+    if (z.phase !== 'messen' || z.geloest || z.zug <= 0) return;
+    const z0 = z.zug, t0 = performance.now(), dauer = ruhig ? 0 : 140 + 14 * z0;
+    z.sitztNoch = true;
+    clearTimeout(federLauf);
+    (function schritt() {
+      const p = dauer ? Math.min(1, (performance.now() - t0) / dauer) : 1;
+      z.zug = z0 * Math.pow(1 - p, 3);
+      federLauf = p < 1 ? setTimeout(schritt, 16) : null;
+      if (p >= 1) z.zug = 0;
+      zeigeZug();
+    })();
+    zeichnen();
+  }
+
+  function achse(ev) { return lage().hoch ? ev.clientY : ev.clientX; }
+  // Bildpunkte auf dem Schirm je Teilstrich
+  function strichweite() { const L = lage(); return L.T * $('bild').getBoundingClientRect().width / L.W; }
+
+  function zugBewegt(ev) {
+    if (ev.pointerId !== zeiger) return;
+    setzeZug(zugWert + (achse(ev) - zugOrt) / strichweite());
+  }
+
+  function zugEnde(ev) {
+    if (zeiger === null || (ev && ev.pointerId !== zeiger)) return;
+    zeiger = null;
+    window.removeEventListener('pointermove', zugBewegt);
+    window.removeEventListener('pointerup', zugEnde);
+    window.removeEventListener('pointercancel', zugEnde);
+    if (ev) lassLos();
+  }
+
+  function zugStart(ev) {
+    const z = zustand;
+    if (zeiger !== null || ev.button > 0 || z.phase !== 'messen' || z.geloest) return;
+    zeiger = ev.pointerId;
+    clearTimeout(federLauf); federLauf = null;
+    zugOrt = achse(ev);
+    zugWert = z.zug;
+    window.addEventListener('pointermove', zugBewegt);
+    window.addEventListener('pointerup', zugEnde);
+    window.addEventListener('pointercancel', zugEnde);
+  }
+
+  // Pfeiltasten ziehen wie ein Finger; Eingabe-, Leer- und Escape-Taste lassen los.
+  function griffTaste(ev) {
+    const z = zustand;
+    if (z.phase !== 'messen' || z.geloest) return;
+    const vor = ev.key === 'ArrowRight' || ev.key === 'ArrowDown', zur = ev.key === 'ArrowLeft' || ev.key === 'ArrowUp';
+    if (vor || zur) { ev.preventDefault(); setzeZug(z.zug + (vor ? TASTENSCHRITT : -TASTENSCHRITT)); return; }
+    if ((ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Escape') && z.zug > 0) { ev.preventDefault(); lassLos(); }
+  }
+
+  // Stellt den Anfang der Messung wieder her. Ein Wert, der schon in der Tabelle steht, bleibt dort.
+  function nochEinmal() {
+    const z = zustand;
+    if (z.phase !== 'messen' || !z.geloest) return;
+    clearTimeout(hopLauf); hopLauf = null;
+    Object.assign(z, { zug: 0, geloest: false, hop: 0, sitztNoch: false, eingabe: null, hinweis: '' });
+    zeichnen();
+  }
+
+  /* ---------- Bedienung: eintragen, wählen, prüfen ---------- */
+
+  function waehleZiffer(n) {
+    const z = zustand;
+    if (z.phase !== 'messen' || !z.geloest || bestaetigt(z.atom) || !(n >= 1 && n <= SKALA)) return;
+    z.eingabe = n;
+    z.hinweis = '';                    // eine Änderung löscht den Hinweis
+    zeichnen();
+  }
+
+  function waehleZahl(a, id, wert) {
+    const z = zustand;
+    if (z.phase !== 'zaehlen' || z.gezaehlt || REIHE.indexOf(a) < 0 || ZAEHLEN.indexOf(id) < 0
+        || ANGABEN[id].werte.indexOf(wert) < 0) return;
+    if (!z.wahl[a]) z.wahl[a] = {};
+    z.wahl[a][id] = wert;
+    z.hinweis = '';
+    zeichnen();
+  }
+
+  function waehleErgebnis(wert) {
+    const z = zustand;
+    if (z.phase !== 'rechnen' || berechnet(z.atom) || rechenWerte(z.atom).indexOf(wert) < 0) return;
+    z.rechenWahl = wert;
+    z.hinweis = '';
+    zeichnen();
+  }
+
+  // Hinweis ab dem zweiten Fehler beim Zählen: nennt Atom und Angabe, nie die Zahl.
+  function genauerHinweis(a, id) {
+    const name = ATOME[a].name;
+    if (id === 'schalen') return 'Zähle bei ' + name + ' die Schalen noch einmal.';
+    return 'Zähle bei ' + name + ' alle blauen Elektronen.';
+  }
+
+  // Die erste Angabe, die nicht zum Bild passt: Atome in der Reihenfolge des Messens, je Atom erst die Schalen.
+  function ersteAbweichung() {
+    let wo = null;
+    REIHE.some(function (a) {
+      return ZAEHLEN.some(function (id) {
+        if (zustand.wahl[a][id] !== soll(a, id)) { wo = [a, id]; return true; }
+        return false;
+      });
+    });
+    return wo;
+  }
+
+  function pruefen() {
+    const z = zustand, a = z.atom;
+    if (z.phase === 'messen') {
+      if (!z.geloest || bestaetigt(a) || z.eingabe === null) return;
+      if (z.eingabe === messwert(a)) {
+        z.messwerte[a] = z.eingabe;
+        z.fehlMessen[a] = z.fehl;
+        z.hinweis = '';
+        BRUECKE.meilenstein('atom_gemessen', { atom: a, messwert: z.eingabe, fehlversuche: z.fehl });
+      } else {
+        z.fehl++;
+        z.hinweis = z.fehl === 1 ? 'Der Wert passt noch nicht. Lies noch einmal ab.'
+                                 : 'Sieh nach, an welchem Teilstrich die Anzeige stehen geblieben ist.';
+      }
+    } else if (z.phase === 'zaehlen') {
+      if (z.gezaehlt || !alleGewaehlt()) return;
+      const wo = ersteAbweichung();
+      if (wo) {
+        z.fehl++;
+        z.hinweis = z.fehl === 1 ? 'Eine Zahl passt noch nicht zum Bild. Zähle noch einmal.' : genauerHinweis(wo[0], wo[1]);
+      } else {
+        z.gezaehlt = true;
+        z.fehlZaehlen = z.fehl;
+        z.hinweis = 'Die Zahlen passen zum Bild.';
+      }
+    } else if (z.phase === 'rechnen') {
+      if (berechnet(a) || z.rechenWahl === null) return;
+      beendePaare();
+      if (z.rechenWahl === zusammen(a)) {
+        z.ergebnis[a] = z.rechenWahl;
+        z.fehlRechnen[a] = z.fehl;
+        z.hinweis = '';
+      } else {
+        z.fehl++;
+        z.hinweis = z.fehl === 1 ? 'Das passt noch nicht. Welche Plättchen haben keinen Partner?'
+                                 : 'Zähle die Plus-Plättchen, unter denen kein Minus-Plättchen liegt.';
+      }
+    } else return;
+    zeichnen();
+  }
+
+  /* ---------- Bedienung: nächster Schritt ---------- */
+
+  function beginneMessen(a) {
+    Object.assign(zustand, { phase: 'messen', atom: a, zug: 0, geloest: false, hop: 0, beruehrt: false, sitztNoch: false,
+      eingabe: null, hinweis: '', fehl: 0 });
+  }
+
+  // Die Minus-Plättchen rücken nacheinander unter die Plus-Plättchen (über einen Zeitgeber, damit
+  // es auch in einem verdeckten Fenster zu Ende läuft).
+  function beginneRechnen(a) {
+    Object.assign(zustand, { phase: 'rechnen', atom: a, rechenWahl: null, hinweis: '', fehl: 0, paare: 0 });
+    const n = innen(a);
+    clearTimeout(paarLauf); paarLauf = null;
+    if (ruhig) { zustand.paare = n; return; }
+    paarLauf = setTimeout(function schritt() {
+      zustand.paare++;
+      zeigePaare();
+      paarLauf = zustand.paare < n ? setTimeout(schritt, 230) : null;
+    }, 700);
+  }
+
+  function beendePaare() {
+    clearTimeout(paarLauf); paarLauf = null;
+    if (zustand.phase === 'rechnen') zustand.paare = innen(zustand.atom);
+  }
+
+  // Die Taste „Weiter mit …“ bzw. „Weiter“ nach einem geschafften Schritt.
+  function weiterMit() {
+    const z = zustand, n = naechstesAtom();
+    if (!geschafft()) return;
+    zugEnde(null);
+    stoppeLaeufe();
+    if (z.phase === 'messen') {
+      if (n) beginneMessen(n);
+      else Object.assign(z, { phase: 'zaehlen', atom: '', fehl: 0, hinweis: '' });
+    } else if (z.phase === 'zaehlen') beginneRechnen(REIHE[0]);
+    else if (z.phase === 'rechnen' && n) beginneRechnen(n);
+    else Object.assign(z, { phase: 'fertig', atom: '', fehl: 0, hinweis: '' });
+    zeichnen();
+    nachOben();
+  }
+
+  function werteDaten() {
+    const z = zustand, atome = {}, summe = o => REIHE.reduce((s, a) => s + o[a], 0);
+    REIHE.forEach(function (a) { atome[a] = { messwert: z.messwerte[a], schalen: z.wahl[a].schalen, innen: z.wahl[a].innen, zusammen: z.ergebnis[a] }; });
+    return { atome: atome, fehler_messen: summe(z.fehlMessen), fehler_zaehlen: z.fehlZaehlen, fehler_rechnen: summe(z.fehlRechnen) };
+  }
+
+  // „Weiter“ auf dem letzten Schirm gibt es nur mit der Brücke: Das Spiel wartet auf diese Meldung
+  // und schließt die Sim.
+  function weiter() {
+    const z = zustand;
+    if (!BRUECKE.aktiv || z.phase !== 'fertig' || z.weiterGemeldet) return;
+    z.weiterGemeldet = true;
+    BRUECKE.meilenstein('werte_fertig', werteDaten());
+    zeichnen();
+  }
+
+  // Stellt den Anfang von Schritt 1 wieder her; die Meilensteine können danach erneut eintreten.
+  function zuruecksetzen() {
+    zugEnde(null);
+    stoppeLaeufe();
+    leerZustand();
+    zeichnen();
+    nachOben();
+  }
+
+  function nachOben() { if (window.scrollY > 0) { try { window.scrollTo(0, 0); } catch (f) { /* ältere Browser */ } } }
+
+  /* ---------- Darstellung ---------- */
+
+  // Im Dokument steht nur, was der aktuelle Schritt braucht. Der Rahmen eines Schirms entsteht neu,
+  // wenn sein Schlüssel wechselt; seine Teile entstehen neu, wenn sich ihr Inhalt ändert.
+  const merk = new WeakMap();
+
+  function fuelle(id, html) {
+    const el = $(id);
+    if (!el || merk.get(el) === html) return;
+    const akt = document.activeElement;
+    const wahl = akt && el.contains(akt) ? (akt.id ? '#' + akt.id : akt.dataset.f ? '[data-f="' + akt.dataset.f + '"]' : '') : '';
+    el.innerHTML = html;
+    merk.set(el, html);
+    if (wahl) { const neu = el.querySelector(wahl); if (neu && !neu.disabled) neu.focus(); }
+  }
+
+  function rahmen() {
+    const z = zustand, L = lage();
+    if (z.phase === 'messen') {
+      const lg = L.hoch ? 'hoch' : 'quer';
+      return ['messen:' + z.atom + ':' + lg,
+        '<section class="card buehne-karte"><div class="buehne" id="buehne" data-lage="' + lg + '">'
+        + '<div class="zone zone-oben" id="zoneOben"></div>'
+        + '<svg class="zeichnung" id="bild" viewBox="0 0 ' + L.W + ' ' + L.H + '" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Zeichnung: '
+        + ATOME[z.atom].name + '-Atom mit Kern, Schalen und Elektronen. Am Außenelektron hängt ein Kraftmesser.">' + buehneSvg(z.atom, L) + '</svg>'
+        + '<div class="zone zone-unten" id="ablesen"></div></div></section>'
+        + '<div class="unten"><section class="card table-wrap" id="tabelleKarte"></section><div class="leiste" id="leiste"></div></div>'];
+    }
+    if (z.phase === 'rechnen') {
+      return ['rechnen:' + z.atom, '<section class="card rechen-karte" id="rechenKarte"></section><div class="leiste" id="leiste"></div>'];
+    }
+    return [z.phase,
+      '<section class="card atom-karte ' + z.phase + '" id="atomKarte"></section><div class="leiste" id="leiste"></div>'];
+  }
+
+  // Sätze am Kraftmesser
+  function zoneObenHtml() {
+    return '<p class="bildsatz">Der Kraftmesser ist nur ein Bild. An einem einzelnen Elektron kann man so nicht messen.</p>'
+         + (aussen(zustand.atom) > 1 ? '<p class="bildsatz wichtig">Der Kraftmesser zieht immer nur an einem Elektron.</p>' : '');
+  }
+
+  // Am Kraftmesser: erst nach dem Lösen die Tasten 1 bis 12 und „Prüfen“
+  function ablesenHtml() {
+    const z = zustand;
+    const nochmal = '<button type="button" class="taste nochmal" id="tasteNochmal">Noch einmal messen</button>';
+    if (bestaetigt(z.atom)) {
+      return '<p class="hinweis gut" id="hinweis" role="status">Der Wert steht in der Tabelle.</p>' + (z.geloest ? nochmal : '');
+    }
+    if (!z.geloest) {
+      return '<p class="hinweis" id="hinweis" role="status" aria-live="polite">'
+           + (z.sitztNoch ? 'Das Elektron sitzt noch. Ziehe weiter, bis es sich löst.' : '') + '</p>';
+    }
+    let s = '<div class="ablese-zeile"><div class="ziffern" role="group" aria-label="Messwert eintragen">';
+    for (let n = 1; n <= SKALA; n++) {
+      s += '<button type="button" class="opt" data-f="z' + n + '" data-ziffer="' + n + '" aria-pressed="' + (z.eingabe === n) + '">' + n + '</button>';
+    }
+    return s + '</div><button type="button" class="taste haupt" id="tastePruefen"' + (z.eingabe === null ? ' disabled' : '') + '>Prüfen</button>' + nochmal + '</div>'
+         + '<p class="hinweis" id="hinweis" role="status" aria-live="polite">' + z.hinweis + '</p>';
+  }
+
+  // Bild eines Atoms. halb: halbe Kantenlänge in Einheiten der Zeichnung, für beide Atome gleich (selber Maßstab).
+  let bildSchrift = 14.4;                  // Schriftgröße in den Bildern, in Einheiten der Zeichnung
+  function halbBild(a) { return rund((radius(a) + 0.36) * U_ATOM); }
+  function atomBild(a, halb) {
+    return '<svg class="zeichnung atombild" viewBox="' + (-halb) + ' ' + (-halb) + ' ' + rund(2 * halb) + ' ' + rund(2 * halb) + '" xmlns="http://www.w3.org/2000/svg"'
+         + ' role="img" aria-label="' + ATOME[a].name + '-Atom mit Kern, Schalen und Elektronen">'
+         + atomSvg(a, U_ATOM, { kernzahl: true, fs: bildSchrift, hoch: false }) + '</svg>';
+  }
+
+  // Letzter Schirm: die Zahlen eines Atoms, wie gemessen, gezählt und gerechnet.
+  function werteHtml(a) {
+    const z = zustand;
+    return '<dl class="werte">' + [['Messwert', z.messwerte[a]]].concat(ZAEHLEN.map(id => [ANGABEN[id].name, z.wahl[a][id]]),
+      [['Kern und innere Elektronen', z.ergebnis[a] + '+']])
+      .map(p => '<div><dt>' + p[0] + '</dt><dd>' + p[1] + '</dd></div>').join('') + '</dl>';
+  }
+
+  // Beide Atome im selben Maßstab: beim Zählen mit den Eingaben direkt darunter, am Ende mit den Ergebnissen.
+  function atomeHtml() {
+    const z = zustand, halb = Math.max.apply(null, REIHE.map(halbBild)), fertig = z.phase === 'fertig';
+    return '<div class="atome">' + REIHE.map(function (a) {
+      const A = ATOME[a];
+      let t = '<div class="atom-spalte" data-atom="' + a + '">' + atomBild(a, halb)
+            + '<p class="atom-name"><b>' + A.name + '</b>' + (fertig ? '' : ' · Messwert ' + z.messwerte[a]) + '</p>';
+      if (fertig) return t + werteHtml(a) + '</div>';
+      ZAEHLEN.forEach(function (id) {
+        const G = ANGABEN[id], sel = (z.wahl[a] || {})[id];
+        t += '<div class="eingabe"><span class="eingabe-name">' + G.name + '</span>'
+           + '<div class="optionen" role="group" aria-label="' + A.name + ': ' + G.name + '">'
+           + G.werte.map(function (w) {
+               return '<button type="button" class="opt" data-f="' + a + '-' + id + '-' + w + '" data-atom="' + a + '" data-angabe="' + id + '" data-wert="' + w
+                    + '" aria-pressed="' + (sel === w) + '"' + (z.gezaehlt ? ' disabled' : '') + '>' + w + '</button>';
+             }).join('') + '</div></div>';
+      });
+      return t + '</div>';
+    }).join('') + '</div>'
+      + (fertig ? '' : '<p class="satz">Innere Elektronen sind alle, die nicht auf der Außenschale sitzen.</p>');
+  }
+
+  // Schritt 3: Plättchen und Rechnung für ein Atom
+  function rechenHtml() {
+    const z = zustand, a = z.atom, A = ATOME[a], n = innen(a), fest = berechnet(a);
+    const feld = fest ? z.ergebnis[a] + '+' : z.rechenWahl !== null ? z.rechenWahl + '+' : '';
+    let s = '<p class="rechen-name">' + A.name + '</p>'
+          + '<p class="satz">Jedes innere Elektron gleicht eine positive Ladung im Kern aus.</p>'
+          + '<div class="rechen-flaeche"><div class="plaettchen">'
+          + '<span class="reihen-name">Kern</span><div class="reihe" id="reihePlus" role="img" aria-label="' + A.kern + ' Plus-Plättchen">'
+          + '<span class="pl plus" aria-hidden="true">+</span>'.repeat(A.kern) + '</div>'
+          + '<span class="reihen-name">innere Elektronen</span><div class="reihe" id="reiheMinus" role="img" aria-label="' + n + ' Minus-Plättchen">'
+          + '<span class="pl minus wartet" aria-hidden="true">−</span>'.repeat(n) + '</div></div>'
+          + '<p class="rechnung' + (fest ? ' fest' : '') + '" id="rechnung"><span>' + A.kern + '</span><span>−</span><span>' + n + '</span><span>=</span>'
+          + '<span class="feld" id="rechenFeld">' + feld + '</span></p></div>';
+    if (!fest) {
+      s += '<div class="rechen-eingabe"><div class="optionen" role="group" aria-label="Ergebnis wählen">'
+         + rechenWerte(a).map(function (w) {
+             return '<button type="button" class="opt" data-f="e' + w + '" data-ergebnis="' + w + '" aria-pressed="' + (z.rechenWahl === w) + '">' + w + '+</button>';
+           }).join('')
+         + '</div><button type="button" class="taste haupt" id="tastePruefen"' + (z.rechenWahl === null ? ' disabled' : '') + '>Prüfen</button></div>';
+    }
+    return s + '<p class="hinweis" id="hinweis" role="status" aria-live="polite">' + z.hinweis + '</p>';
+  }
+
+  // Stellt die Plättchen nach dem Zustand: gerückte Minus-Plättchen, nach dem Prüfen die ohne Partner.
+  function zeigePaare() {
+    const z = zustand;
+    if (z.phase !== 'rechnen') return;
+    const minus = document.querySelectorAll('#reiheMinus .pl'), plus = document.querySelectorAll('#reihePlus .pl'), fest = berechnet(z.atom);
+    minus.forEach(function (el, i) { el.classList.toggle('wartet', i >= z.paare); el.classList.toggle('paar', fest); });
+    plus.forEach(function (el, i) { el.classList.toggle('paar', fest && i < minus.length); el.classList.toggle('uebrig', fest && i >= minus.length); });
+  }
+
+  // Die Tabelle steht nur beim Messen und füllt sich nie von allein.
+  function tabelleHtml() {
+    const z = zustand;
+    return '<table><thead><tr><th scope="col">Atom</th><th scope="col">Kraftmesser</th></tr></thead><tbody id="tabelle">'
+      + REIHE.map(function (a) {
+          return '<tr data-atom="' + a + '"' + (z.atom === a ? ' class="current-row"' : '') + '><td>' + ATOME[a].name + '</td><td>'
+               + (bestaetigt(a) ? z.messwerte[a] : '') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+  }
+
+  // Unten: „Prüfen“ und Hinweis, der nächste Schritt, „Zurücksetzen“
+  function leisteHtml() {
+    const z = zustand, text = weiterText();
+    let s = '';
+    if (z.phase === 'zaehlen' && !z.gezaehlt) s += '<button type="button" class="taste haupt" id="tastePruefen"' + (alleGewaehlt() ? '' : ' disabled') + '>Prüfen</button>';
+    if (z.phase === 'messen' || z.phase === 'rechnen') s += '<span class="luft"></span>';
+    else s += '<p class="hinweis' + (geschafft() || z.phase === 'fertig' ? ' gut' : '') + '" id="hinweis" role="status" aria-live="polite">' + z.hinweis + '</p>';
+    if (text) s += '<button type="button" class="taste haupt" id="tasteWeiterMit">' + text + '</button>';
+    if (z.phase === 'fertig' && BRUECKE.aktiv) s += '<button type="button" class="taste haupt" id="tasteWeiter"' + (z.weiterGemeldet ? ' disabled' : '') + '>Weiter</button>';
+    return s + '<button type="button" class="taste zurueck" id="tasteZurueck"' + (amAnfang() ? ' disabled' : '') + '>Zurücksetzen</button>';
+  }
+
+  // Schrift in den Zeichnungen: Beschriftungen mindestens 14 px auf dem Schirm, Ziffern der Schalen
+  // mindestens 11 px, umgerechnet in Einheiten der Zeichnung. Meldet, ob Bilder deshalb neu entstehen
+  // müssen (der Kern richtet sich nach der Zahl darin).
+  function passeSchriftAn() {
+    let neu = false;
+    document.querySelectorAll('#haupt svg.zeichnung').forEach(function (svg) {
+      const w = svg.getBoundingClientRect().width, vb = svg.viewBox.baseVal.width;
+      if (!w || !vb) return;
+      const fs = Math.max(14.4, Math.ceil(14.4 * vb / w * 10) / 10), fz = Math.max(12, Math.ceil(11.5 * vb / w * 10) / 10);
+      svg.style.setProperty('--fs', fs + 'px');
+      svg.style.setProperty('--fz', fz + 'px');
+      if (svg.classList.contains('atombild') && Math.abs(fs - bildSchrift) > 0.05) { bildSchrift = fs; neu = true; }
+    });
+    return neu;
+  }
+
+  function setzeText(el, text) { if (el.textContent !== text) el.textContent = text; }
+
+  function zeichnen(zweiterLauf) {
+    const z = zustand, haupt = $('haupt'), drin = haupt.contains(document.activeElement);
+
+    setzeText($('auftrag'), auftragText());
+
+    const r = rahmen();
+    if (haupt.dataset.schirm !== r[0]) { haupt.dataset.schirm = r[0]; haupt.innerHTML = r[1]; }
+    if (z.phase === 'messen') {
+      fuelle('zoneOben', zoneObenHtml());
+      fuelle('ablesen', ablesenHtml());
+      fuelle('tabelleKarte', tabelleHtml());
+    } else if (z.phase === 'rechnen') {
+      fuelle('rechenKarte', rechenHtml());
+    } else {
+      fuelle('atomKarte', atomeHtml());
+    }
+    fuelle('leiste', leisteHtml());
+    zeigeZug();
+    zeigePaare();
+
+    // Ist die Taste fort, die den Fokus hatte, geht er an die Taste für den nächsten Schritt.
+    if (drin && !haupt.contains(document.activeElement)) {
+      const ziel = $('tasteWeiterMit') || $('tasteWeiter');
+      if (ziel && !ziel.disabled) ziel.focus();
+    }
+
+    if (passeSchriftAn() && !zweiterLauf) { zeichnen(true); return; }
+    BRUECKE.melde();
+    FUEHRUNG.zeichne();
+  }
+
+  // Ändert sich die Größe des Fensters: Schrift nachstellen; wechselt die Lage, hört ein Zug auf.
+  let letzteLage = lage();
+  function groesseGeaendert() {
+    if (lage() !== letzteLage) {
+      letzteLage = lage();
+      zugEnde(null);
+      if (zustand.phase === 'messen' && !zustand.geloest) { clearTimeout(federLauf); federLauf = null; zustand.zug = 0; }
+    }
+    zeichnen();
+  }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'kernanziehung2', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    const z = zustand;
+    return { phase: z.phase, atom: z.phase === 'messen' || z.phase === 'rechnen' ? z.atom : '',
+             gemessen: Object.keys(z.messwerte).length, fehlversuche: z.phase === 'fertig' ? 0 : z.fehl };
+  });
+
+  /* =====================================================================
+     FUEHRUNG — Beschreibung im Dateikopf.
+     Der Auftrag steht immer oben. Mit Führung blinkt zusätzlich die Taste für
+     den nächsten Schritt, und der Griff hat einen ruhigen Hof, bis man ihn
+     zieht. Ohne fuehrung=1 und ohne Vorgabe aus dem Spiel blinkt nichts.
+     ===================================================================== */
+  var FUEHRUNG = (function () {
+    var ROLL_MS = 2000;   // erst ansehen, dann rollen
+    var an = false, marke = '', rollZeit = null, faellig = false, zeigerUnten = false, erster = true;
+    var parameter = false;
+    try { parameter = /[?&]fuehrung=1(&|$)/.test(window.location.search); } catch (f) { parameter = false; }
+
+    // Es blinken nur „Weiter mit …“ und „Weiter“.
+    function taste() {
+      var t = $('tasteWeiterMit') || $('tasteWeiter');
+      return t && !t.disabled ? t : null;
+    }
+
+    // Rollt einmal zur blinkenden Taste, wenn sie nicht ganz zu sehen ist und kein Finger zieht.
+    function rolle() {
+      var t = taste();
+      if (!an || !faellig || zeigerUnten || !t) return;
+      faellig = false;
+      var r = t.getBoundingClientRect();
+      if (r.top >= $('auftragKasten').getBoundingClientRect().bottom && r.bottom <= window.innerHeight) return;
+      try { t.scrollIntoView({ block: 'nearest', behavior: ruhig ? 'auto' : 'smooth' }); } catch (f) { /* ältere Browser */ }
+    }
+
+    function zeichne() {
+      var t = an ? taste() : null, bild = $('bild'), z = zustand;
+      document.querySelectorAll('.blinkt').forEach(function (b) { if (b !== t) b.classList.remove('blinkt'); });
+      if (t) t.classList.add('blinkt');
+      if (bild) bild.classList.toggle('locken', an && z.phase === 'messen' && !z.beruehrt && !z.geloest);
+      var neu = t ? t.id + ':' + t.textContent : '';
+      if (neu === marke) return;
+      marke = neu;
+      faellig = false;
+      clearTimeout(rollZeit);
+      if (t) { rollZeit = setTimeout(function () { faellig = true; rolle(); }, erster ? 400 : ROLL_MS); erster = false; }
+    }
+
+    function setze(wert) {
+      if (wert === an) return;
+      an = wert;
+      document.body.classList.toggle('fuehrung-an', an);
+      if (!an) { marke = ''; faellig = false; clearTimeout(rollZeit); }
+      zeichnen();
+    }
+
+    window.addEventListener('pointerdown', function () { zeigerUnten = true; }, true);
+    function los() { zeigerUnten = false; rolle(); }
+    window.addEventListener('pointerup', los, true);
+    window.addEventListener('pointercancel', los, true);
+
+    return {
+      an: function () { return an; },
+      zeichne: zeichne,
+      setze: setze,
+      start: function () { if (parameter) setze(true); }
+    };
+  })();
+
+  BRUECKE.vorgabe('fuehrung', function (w) { if (w === true || w === false) FUEHRUNG.setze(w); });
+
+  /* ---------- Ereignisse ---------- */
+
+  $('haupt').addEventListener('click', function (ev) {
+    const b = ev.target.closest && ev.target.closest('button');
+    if (!b || b.disabled) return;
+    if (b.dataset.ziffer) waehleZiffer(Number(b.dataset.ziffer));
+    else if (b.dataset.angabe) waehleZahl(b.dataset.atom, b.dataset.angabe, Number(b.dataset.wert));
+    else if (b.dataset.ergebnis) waehleErgebnis(Number(b.dataset.ergebnis));
+    else if (b.id === 'tastePruefen') pruefen();
+    else if (b.id === 'tasteNochmal') nochEinmal();
+    else if (b.id === 'tasteWeiterMit') weiterMit();
+    else if (b.id === 'tasteWeiter') weiter();
+    else if (b.id === 'tasteZurueck') zuruecksetzen();
+  });
+
+  // Der Griff des Kraftmessers: Maus, Finger, Tastatur. Beim Ziehen mit dem Finger rollt die Seite nicht mit.
+  function amGriff(ev) { return ev.target.closest && ev.target.closest('.griff'); }
+  $('haupt').addEventListener('pointerdown', function (ev) { if (amGriff(ev)) zugStart(ev); });
+  $('haupt').addEventListener('touchstart', function (ev) { if (amGriff(ev)) ev.preventDefault(); }, { passive: false });
+  $('haupt').addEventListener('keydown', function (ev) { if (amGriff(ev)) griffTaste(ev); });
+  $('haupt').addEventListener('focusout', function (ev) { if (amGriff(ev) && zeiger === null) lassLos(); });
+  $('haupt').addEventListener('contextmenu', function (ev) { if (amGriff(ev)) ev.preventDefault(); });
+
+  window.addEventListener('resize', groesseGeaendert);
+
+  zeichnen();
+  BRUECKE.start();
+  FUEHRUNG.start();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
