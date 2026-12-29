@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: massevolumen
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "massevolumen", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "massevolumen", typ: "zustand",
+    daten: { stoff, volumen, masse, zeilen } }
+      bei Änderung, höchstens 4 je Sekunde.
+      stoff    "kupfer" | "glas" | "holz"; "" solange kein Stoff gewählt ist
+      volumen  10 | 20 | 30 | 40 | 50 (cm³); 0 solange keine Größe gewählt ist
+      masse    Anzeige der Waage in g; 0 solange kein Stück auf der Waage liegt
+      zeilen   Zahl der Zeilen in der Tabelle „Messwerte“ (0 bis 15)
+  { bruecke: 1, sim: "massevolumen", typ: "meilenstein", id: "sechs_messungen",
+    daten: { kupfer_10, kupfer_40, glas_10, glas_40, holz_10, holz_40 } }
+      Sobald in der Tabelle für jeden der drei Stoffe die Zeilen mit 10 cm³ und mit 40 cm³
+      stehen. Die sechs Werte sind die Massen in g, als Zahlen (feste Schlüssel
+      <stoff>_<volumen>). Weitere Zeilen der Tabelle werden nicht gemeldet.
+  Die Sim meldet nur, was eingestellt und an der Waage abgelesen wurde.
+  Die Taste „Zurücksetzen“ stellt den Zustand nach dem Laden wieder her: kein Stoff, keine
+  Größe, Waage leer, Tabelle leer. Danach kann der Meilenstein erneut eintreten; er wird dann
+  erneut gemeldet.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { ... } }
+      Die Sim kennt keine Vorgaben. Alle Schlüssel werden übergangen (auch fuehrung und
+      merksaetze: Die Sim hat keine Führung und keine Karte „Was ich jetzt weiß“).
+
+WERTE
+  Masse je Würfel (1 cm³): Kupfer 8,9 g · Glas 2,5 g · Holz 0,8 g.
+  Größen: 10 · 20 · 30 · 40 · 50 cm³, also 15 Einstellungen.
+  Das Stück besteht aus Würfeln zu je 1 cm³: 5 × 2 Würfel je Schicht, 10 cm³ sind eine
+  Schicht, 50 cm³ fünf Schichten.
+
+ABLAUF (ein Auftrag auf einmal)
+  Die Auftragszeile steht oben über die ganze Breite und ist die einzige Stelle mit
+  Anweisungen.
+  Tabelle leer:            „Wähle einen Stoff und eine Größe. Lies die Masse ab.“
+  ab der ersten Zeile:     „Miss jeden Stoff mit 10 cm³ und mit 40 cm³.“
+  sechs Messungen da:      „Das sind deine Messwerte. Übertrage sie auf dein Blatt.“
+  Eine Zeile entsteht, sobald Stoff und Größe gewählt sind; gleiche Einstellungen stehen nur
+  einmal in der Tabelle. Weitermessen bleibt immer möglich.
+  Die Sim zeigt nur Volumen und Masse. Rechnen und Vergleichen gehören auf das Blatt.
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Masse und Volumen</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --leise: #b5bbd3;
+    --blue: #4a9eff;
+    --yellow: #f5c842;
+    --blatt: #f8f9fc;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 10px 16px 20px;
+  }
+
+  button { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+  .seite { width: 100%; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 14px 10px;
+    background: #2b2817;
+    border: 1.5px solid var(--yellow);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  h1 { font-size: 15px; font-weight: 600; line-height: 1.25; color: var(--yellow); }
+  .auftrag-text { font-size: 20px; font-weight: 650; line-height: 1.3; color: var(--text); text-wrap: balance; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; min-width: 0; }
+  .spalte { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; min-width: 0; }
+  .card-titel { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; margin-bottom: 6px; }
+  .card-titel + .tasten { margin-bottom: 10px; }
+  .card-titel + .tasten:last-child { margin-bottom: 0; }
+
+  /* TASTEN */
+  .tasten { display: grid; gap: 6px; }
+  .tasten.stoffe { grid-template-columns: repeat(3, minmax(0, 112px)); }
+  .tasten.groessen { grid-template-columns: repeat(5, minmax(0, 92px)); }
+  .taste {
+    min-height: 46px;
+    min-width: 44px;
+    padding: 6px 4px;
+    border-radius: 9px;
+    border: 1.5px solid #3a4160;
+    background: var(--surface2);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .taste[aria-pressed="true"] { border-color: var(--blue); background: #24487a; color: #fff; }
+  .taste:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  @media (hover: hover) { .taste:not(:disabled):not([aria-pressed="true"]):hover { border-color: var(--blue); } }
+
+  .reset-row { display: flex; justify-content: flex-start; }
+  .taste.zurueck { padding: 6px 20px; font-weight: 500; font-size: 15px; background: transparent; }
+  .taste.zurueck:disabled { opacity: 0.42; cursor: default; }
+
+  /* BILD: Stück aus Würfeln auf der Waage */
+  .bild-karte { padding: 8px; }
+  svg.zeichnung {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 auto;
+    background: var(--blatt);
+    border-radius: 8px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  svg.zeichnung text { font-family: var(--font); }
+  .schild { fill: #111; font-weight: 600; font-size: var(--fs, 15px); }
+  .zeiglinie { stroke: #333; stroke-width: 1.4; }
+  .teller { fill: #8c98a8; }
+  .waage { fill: #c9d2dc; stroke: #6f7c8c; stroke-width: 1.2; }
+  .anzeige { fill: #1f2937; }
+  .anzeige-zahl { fill: #9be7a8; font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums; }
+
+  /* TABELLE */
+  .tabelle-karte { padding: 12px; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th, td { border: 1px solid var(--border); padding: 0 10px; text-align: left; font-variant-numeric: tabular-nums; }
+  thead th { height: 32px; font-size: 15px; font-weight: 600; background: var(--surface2); }
+  td { height: 30px; font-size: 16px; line-height: 1.2; }
+  tbody tr.current-row td { background: rgba(245,200,66,0.10); font-weight: 700; }
+  tbody tr.current-row td:first-child { box-shadow: inset 3px 0 0 var(--yellow); }
+
+  /* Schmale Fenster: alles untereinander */
+  @media (max-width: 759px) {
+    body { padding-left: 10px; padding-right: 10px; }
+    .card { padding: 10px; }
+    .bild-karte { padding: 6px; }
+    .auftrag-text { font-size: 18px; }
+    .tasten.stoffe { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .tasten.groessen { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+    .taste { font-size: 15px; }
+  }
+
+  /* Breite Fenster: links Tasten und Bild, rechts die Tabelle. Das Bild wird nie höher,
+     als das Fenster Platz lässt. */
+  @media (min-width: 760px) {
+    main { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+    svg.zeichnung { max-width: calc((100vh - 330px) * 1.5333); }
+  }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knappe Ränder, die Seite passt samt Fußzeile
+     und voller Tabelle ohne Rollen in 816 × 570. */
+  @media (min-width: 760px) and (max-height: 760px) {
+    body { padding: 6px 8px 2px; }
+    .seite, main, .spalte { gap: 6px; }
+    .auftrag { top: 6px; padding: 5px 12px 6px; gap: 0; }
+    h1 { font-size: 14px; }
+    .auftrag-text { font-size: 18px; }
+    .card { padding: 6px 8px; }
+    .bild-karte { padding: 6px; }
+    .card-titel { font-size: 14px; margin-bottom: 3px; }
+    .card-titel + .tasten { margin-bottom: 5px; }
+    .taste { min-height: 44px; }
+    svg.zeichnung { max-width: calc((100vh - 282px) * 1.5333); }
+    thead th { height: 22px; font-size: 14px; }
+    td { height: 22px; font-size: 14px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="auftrag">
+  <h1>Masse und Volumen</h1>
+  <p class="auftrag-text" id="auftrag" role="status" aria-live="polite"></p>
+</header>
+
+<main>
+  <div class="spalte">
+    <div class="card">
+      <span class="card-titel" id="titelStoff">Stoff</span>
+      <div class="tasten stoffe" id="stoffe" role="group" aria-labelledby="titelStoff"></div>
+      <span class="card-titel" id="titelGroesse">Größe des Stücks</span>
+      <div class="tasten groessen" id="groessen" role="group" aria-labelledby="titelGroesse"></div>
+    </div>
+    <div class="card bild-karte">
+      <svg class="zeichnung" id="bild" viewBox="0 0 460 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Waage"></svg>
+    </div>
+  </div>
+  <div class="spalte">
+    <div class="card tabelle-karte">
+      <span class="card-titel" id="titelTabelle">Messwerte</span>
+      <table aria-labelledby="titelTabelle">
+        <thead><tr><th scope="col">Stoff</th><th scope="col">Volumen</th><th scope="col">Masse</th></tr></thead>
+        <tbody id="tabelle"></tbody>
+      </table>
+    </div>
+    <div class="reset-row"><button type="button" class="taste zurueck" id="zurueck" disabled>Zurücksetzen</button></div>
+  </div>
+</main>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Werte (Auftrag): Masse je Würfel von 1 cm³ in g ---------- */
+  var STOFFE = [
+    { id: 'kupfer', name: 'Kupfer', je: 8.9, vorn: '#c8763a', oben: '#de9459', seite: '#a85e2a', linie: '#5e3113' },
+    { id: 'glas',   name: 'Glas',   je: 2.5, vorn: '#cfe8ee', oben: '#e6f4f7', seite: '#b0d3dc', linie: '#55808d' },
+    { id: 'holz',   name: 'Holz',   je: 0.8, vorn: '#d8b27a', oben: '#e8cb9a', seite: '#bd955d', linie: '#6f5128' }
+  ];
+  var GROESSEN = [10, 20, 30, 40, 50];
+  var PFLICHT = [10, 40];                     // diese beiden Größen je Stoff: sechs Messungen
+  var MIN_ZEILEN = 6, HOCH3 = '\u00b3';
+
+  var AUFTRAG = {
+    anfang: 'Wähle einen Stoff und eine Größe. Lies die Masse ab.',
+    messen: 'Miss jeden Stoff mit 10 cm' + HOCH3 + ' und mit 40 cm' + HOCH3 + '.',
+    fertig: 'Das sind deine Messwerte. Übertrage sie auf dein Blatt.'
+  };
+
+  function masse(stoff, volumen) { return Math.round(stoff.je * volumen); }
+
+  /* ---------- Zustand ---------- */
+  var zustand;
+  function amAnfang() {
+    zustand = { stoff: null, volumen: 0, zeilen: {}, gemeldet: false };
+  }
+
+  function $(id) { return document.getElementById(id); }
+  function el(name, attr, eltern) {
+    var e = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (var k in attr) e.setAttribute(k, attr[k]);
+    if (eltern) eltern.appendChild(e);
+    return e;
+  }
+
+  function schluessel(stoff, volumen) { return stoff.id + '_' + volumen; }
+  function zeilenListe() {                    // nach Stoff und Volumen geordnet
+    var liste = [];
+    STOFFE.forEach(function (s) {
+      GROESSEN.forEach(function (v) { if (zustand.zeilen[schluessel(s, v)]) liste.push({ stoff: s, volumen: v }); });
+    });
+    return liste;
+  }
+  function sechsDa() {
+    return STOFFE.every(function (s) { return PFLICHT.every(function (v) { return zustand.zeilen[schluessel(s, v)]; }); });
+  }
+
+  /* ---------- Tasten ---------- */
+  STOFFE.forEach(function (s) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'taste'; b.textContent = s.name;
+    b.setAttribute('data-stoff', s.id); b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', function () { zustand.stoff = s; gewaehlt(); });
+    $('stoffe').appendChild(b);
+  });
+  GROESSEN.forEach(function (v) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'taste'; b.textContent = v + ' cm' + HOCH3;
+    b.setAttribute('data-volumen', v); b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', function () { zustand.volumen = v; gewaehlt(); });
+    $('groessen').appendChild(b);
+  });
+
+  function gewaehlt() {
+    if (zustand.stoff && zustand.volumen) zustand.zeilen[schluessel(zustand.stoff, zustand.volumen)] = true;
+    zeige();
+    if (!zustand.gemeldet && sechsDa()) {
+      zustand.gemeldet = true;
+      var daten = {};
+      STOFFE.forEach(function (s) { PFLICHT.forEach(function (v) { daten[schluessel(s, v)] = masse(s, v); }); });
+      BRUECKE.meilenstein('sechs_messungen', daten);
+    }
+  }
+
+  function zuruecksetzen() {
+    amAnfang();
+    zeige();
+  }
+  $('zurueck').addEventListener('click', zuruecksetzen);
+
+  /* ---------- Bild: Stück aus Würfeln (5 × 2 je Schicht) auf der Waage ---------- */
+  var VB = 460;                                // Breite der viewBox
+  var S = 32, TX = 12, TY = 9;                 // Kante eines Würfels, Versatz nach hinten je Würfel
+  var X0 = 110, BODEN = 218;                   // linke Vorderkante, Oberkante des Wägetellers
+  var SPALTEN = 5, TIEFE = 2;
+
+  function zeichneBild() {
+    var bild = $('bild'), s = zustand.stoff, v = zustand.volumen;
+    var liegt = !!(s && v), schichten = liegt ? v / 10 : 0;
+    bild.textContent = '';
+
+    /* Waage */
+    el('rect', { x: 70, y: BODEN, width: 260, height: 10, rx: 4, 'class': 'teller' }, bild);
+    el('path', { d: 'M88 ' + (BODEN + 10) + 'H312L338 292H62Z', 'class': 'waage' }, bild);
+    el('rect', { x: 128, y: 243, width: 144, height: 38, rx: 6, 'class': 'anzeige' }, bild);
+    el('text', { x: 200, y: 271, 'text-anchor': 'middle', 'class': 'anzeige-zahl', id: 'anzeige' }, bild)
+      .textContent = (liegt ? masse(s, v) : 0) + ' g';
+
+    if (liegt) {
+      var g = el('g', { stroke: s.linie, 'stroke-width': 1.2, 'stroke-linejoin': 'round' }, bild);
+      var oben = BODEN - schichten * S, rechts = X0 + SPALTEN * S, r, c, d, x, y;
+      for (d = TIEFE - 1; d >= 0; d--) {       // Deckfläche
+        for (c = 0; c < SPALTEN; c++) {
+          x = X0 + c * S + d * TX; y = oben - d * TY;
+          el('path', { d: 'M' + x + ' ' + y + 'l' + S + ' 0l' + TX + ' ' + -TY + 'l' + -S + ' 0Z', fill: s.oben }, g);
+        }
+      }
+      for (r = 0; r < schichten; r++) {        // rechte Seitenfläche
+        for (d = 0; d < TIEFE; d++) {
+          x = rechts + d * TX; y = oben + r * S - d * TY;
+          el('path', { d: 'M' + x + ' ' + y + 'l' + TX + ' ' + -TY + 'l0 ' + S + 'l' + -TX + ' ' + TY + 'Z', fill: s.seite }, g);
+        }
+      }
+      for (r = 0; r < schichten; r++) {        // Vorderfläche
+        for (c = 0; c < SPALTEN; c++) {
+          el('rect', { x: X0 + c * S, y: oben + r * S, width: S, height: S, fill: s.vorn }, g);
+        }
+      }
+      /* Beschriftung am Bild: zeigt auf einen Würfel der Seitenfläche */
+      var wx = rechts + TX * 1.5, wy = oben + S / 2 - TY * 1.5;
+      el('line', { x1: wx, y1: wy, x2: 318, y2: 118, 'class': 'zeiglinie' }, bild);
+      el('circle', { cx: wx, cy: wy, r: 2.4, fill: '#333' }, bild);
+      var t = el('text', { x: 324, y: 114, 'class': 'schild' }, bild);
+      el('tspan', { x: 324 }, t).textContent = '1 Würfel';
+      el('tspan', { x: 324, dy: '1.25em' }, t).textContent = '= 1 cm' + HOCH3;
+    }
+
+    bild.setAttribute('aria-label', liegt
+      ? 'Ein Stück ' + s.name + ' aus ' + v + ' Würfeln liegt auf der Waage. Die Waage zeigt ' + masse(s, v) + ' g.'
+      : 'Die Waage ist leer und zeigt 0 g.');
+    schriftgroesse();
+  }
+
+  /* Die Beschriftung im Bild bleibt in jedem Fenster mindestens 14 px groß. */
+  function schriftgroesse() {
+    var b = $('bild').getBoundingClientRect().width;
+    if (!b) return;
+    $('bild').style.setProperty('--fs', Math.max(15, 14.5 * VB / b).toFixed(2) + 'px');
+  }
+  window.addEventListener('resize', schriftgroesse);
+
+  /* ---------- Anzeige ---------- */
+  function zeige() {
+    var liste = zeilenListe(), s = zustand.stoff, v = zustand.volumen;
+
+    $('auftrag').textContent = liste.length === 0 ? AUFTRAG.anfang : sechsDa() ? AUFTRAG.fertig : AUFTRAG.messen;
+
+    [].forEach.call(document.querySelectorAll('button[data-stoff]'), function (b) {
+      b.setAttribute('aria-pressed', s && b.getAttribute('data-stoff') === s.id ? 'true' : 'false');
+    });
+    [].forEach.call(document.querySelectorAll('button[data-volumen]'), function (b) {
+      b.setAttribute('aria-pressed', Number(b.getAttribute('data-volumen')) === v ? 'true' : 'false');
+    });
+    $('zurueck').disabled = !s && !v && liste.length === 0;
+
+    var tb = $('tabelle');
+    tb.textContent = '';
+    liste.forEach(function (z) {
+      var tr = document.createElement('tr');
+      if (z.stoff === s && z.volumen === v) tr.className = 'current-row';
+      [z.stoff.name, z.volumen + ' cm' + HOCH3, masse(z.stoff, z.volumen) + ' g'].forEach(function (text) {
+        tr.appendChild(document.createElement('td')).textContent = text;
+      });
+      tb.appendChild(tr);
+    });
+    for (var i = liste.length; i < MIN_ZEILEN; i++) {   // leere Zeilen: Die Tabelle füllt sich durch die Messung
+      var leer = document.createElement('tr');
+      leer.className = 'leer';
+      leer.innerHTML = '<td></td><td></td><td></td>';
+      tb.appendChild(leer);
+    }
+
+    zeichneBild();
+    BRUECKE.melde();
+  }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'massevolumen', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    var s = zustand.stoff, v = zustand.volumen;
+    return { stoff: s ? s.id : '', volumen: v, masse: s && v ? masse(s, v) : 0, zeilen: zeilenListe().length };
+  });
+
+  amAnfang();
+  zeige();
+  BRUECKE.start();
+})();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
