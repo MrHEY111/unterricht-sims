@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: prisma
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "prisma", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "prisma", typ: "zustand", daten: { phase, licht, gemessen } }
+      bei Änderung, höchstens 4 je Sekunde.
+      phase     "messen" | "weiss" | "fertig"
+                messen  noch nicht alle sechs Farben gemessen
+                weiss   alle sechs Farben gemessen; das Feld „Weiß“ ist da, das weiße Licht
+                        ist gerade nicht (oder noch nicht ganz) im Bild
+                fertig  das weiße Licht ist an der Wand angekommen und steht im Bild
+                Wer nach dem weißen Licht noch einmal eine einzelne Farbe antippt, ist wieder
+                in der Phase weiss, bis wieder „Weiß“ gewählt ist.
+      licht     "" (noch nichts gewählt) | Kurzname der gewählten Farbe | "weiss"
+      gemessen  Zahl der gefüllten Tabellenzeilen (0 bis 6)
+  Kurznamen der Farben: rot, orange, gelb, gruen, blau, violett
+  { bruecke: 1, sim: "prisma", typ: "meilenstein", id: "farbe_gemessen",
+    daten: { farbe, ankunft_cm, gemessen } }
+      Eine Tabellenzeile hat sich gefüllt: Der Strahl dieser Farbe ist zum ersten Mal an der
+      Wand angekommen. ankunft_cm ist der Wert der Tabelle (Zahl, eine Nachkommastelle).
+  { bruecke: 1, sim: "prisma", typ: "meilenstein", id: "tabelle_voll",
+    daten: { ankunft: { rot, orange, gelb, gruen, blau, violett }, messungen: [ { farbe, ankunft_cm }, … ] } }
+      Alle sechs Zeilen sind gefüllt (direkt nach dem sechsten farbe_gemessen). ankunft
+      enthält die Werte unter festen Punktpfaden (z. B. ankunft.gruen), messungen dieselben
+      Werte in der Reihenfolge der Tabelle.
+  { bruecke: 1, sim: "prisma", typ: "meilenstein", id: "weiss_gezeigt",
+    daten: { ankunft: { … wie oben } } }
+      Das weiße Licht ist zum ersten Mal an der Wand angekommen (Farbband auf den sechs Punkten).
+  { bruecke: 1, sim: "prisma", typ: "meilenstein", id: "ergebnisse_fertig",
+    daten: { ankunft: { … }, messungen: [ … ] } }
+      Beim Tipp auf „Weiter“ auf dem letzten Schirm. Die Taste gibt es nur mit der Brücke und
+      nur in der Phase fertig. Darauf wartet das Spiel. Nach dem Tipp ist „Weiter“ gesperrt;
+      ein zweiter Tipp meldet nichts.
+  Die Sim meldet nur, was gewählt und gemessen wurde.
+  Die Taste „Zurücksetzen“ stellt aus jedem Zustand den Zustand nach dem Laden wieder her, auch
+  während ein Strahl läuft: kein Licht, keine Punkte, Tabelle leer, Feld „Weiß“ fort. Danach
+  können die Meilensteine erneut eintreten; sie werden dann erneut gemeldet. Die Taste blinkt nie.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { … } }
+      Die Sim kennt keine Vorgaben (keine Führung laut Auftrag, keine Karte „Was ich jetzt
+      weiß“). Alle Schlüssel werden übergangen.
+
+ABLAUF (ein Auftrag auf einmal)
+  Die Auftragszeile steht oben über die ganze Breite und ist immer sichtbar. Sie ist die
+  einzige Stelle mit Anweisungen.
+  1 messen  „Tippe auf eine Farbe. Miss, wo dieses Licht an der Wand ankommt.“
+            Sechs beschriftete Farbfelder (Rot, Orange, Gelb, Grün, Blau, Violett). Ein Tipp:
+            Der Strahl läuft von der Lampe durch das Prisma bis zur Wand; dort bleibt ein Punkt
+            in dieser Farbe stehen, die Tabellenzeile füllt sich. Während ein Strahl läuft, sind
+            die Farbfelder gesperrt (aria-disabled, der Fokus bleibt auf dem Feld).
+  2 weiss   „Tippe jetzt auf Weiß.“ Das Feld „Weiß“ kommt erst ins Dokument, wenn alle sechs
+            Zeilen gefüllt sind. Ein Tipp: weißer Strahl bis zum Prisma, ab dort sechs farbige
+            Strahlen auf die sechs Punkte.
+  3 fertig  „Das sind deine Ergebnisse. Vergleiche das weiße Licht mit deinen Punkten.“ Mit der
+            Brücke folgt „Tippe dann auf „Weiter“.“ Farbband, sechs Punkte und volle Tabelle
+            stehen nebeneinander. Den Schluss ziehen die Schülerinnen und Schüler danach auf dem
+            Blatt (AB_Prisma_GR, Aufgabe 4 und Merksatz) oder im Spiel.
+  Schon gemessene Farben bleiben wählbar (der Strahl läuft noch einmal, die Tabelle ändert sich
+  nicht). Die Tabelle beginnt leer („…“); die Zeile der gewählten Farbe ist markiert.
+
+FACHLICHE FESTLEGUNGEN
+  Kompetenzziel, dem die Sim Daten liefert: „Ich kann beschreiben, dass weißes Licht am Prisma
+  in Farben zerlegt wird, weil jede Farbe unterschiedlich stark gebrochen wird.“
+  Gleichseitiges Prisma, Spitze oben, fester Einfallswinkel 51° an der linken Fläche. Brechung
+  an beiden Flächen nach dem Brechungsgesetz gerechnet (Funktion knick). Brechzahlen, nur
+  intern: Rot 1,500 · Orange 1,515 · Gelb 1,530 · Grün 1,550 · Blau 1,578 · Violett 1,600.
+  Das ist absichtlich weiter gespreizt als bei echtem Glas; im Bild steht dazu „Die Abstände
+  der Farben sind vergrößert gezeichnet.“
+  Die Skala an der Wand beginnt oben bei 0. Tabellenwerte (auf 0,1 cm gerundet):
+  13,1 · 13,5 · 13,9 · 14,4 · 15,2 · 15,9 cm.
+  Nicht in der Sim: Brechzahl, Winkel, Brechungsgesetz, Wellenlänge, Farbmischung, die Wörter
+  „Dispersion“ und „Spektrum“, eine Rangfolge der Ablenkung, ein zweites Prisma, Merksatz,
+  Deutung, Je-desto-Sätze, Vermutungselemente.
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Licht am Prisma</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --leise: #b5bbd3;
+    --blue: #4a9eff;
+    --yellow: #f5c842;
+    --blatt: #f8f9fc;
+    --radius: 12px;
+    --spalte: clamp(250px, 30vw, 330px);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 10px 16px 16px;
+  }
+
+  button { font: inherit; color: inherit; touch-action: manipulation; }
+
+  .seite {
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  h1 { font-size: 15px; font-weight: 600; line-height: 1.25; color: var(--leise); margin-bottom: -4px; }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    padding: 10px 14px 11px;
+    background: #2b2817;
+    border: 1.5px solid var(--yellow);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  .auftrag-text { font-size: 20px; font-weight: 650; line-height: 1.3; color: var(--text); text-wrap: balance; }
+
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--spalte);
+    gap: 10px;
+    align-items: start;
+    min-width: 0;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    min-width: 0;
+  }
+
+  /* BILD */
+  .bild-karte { padding: 8px; }
+  .blatt { width: 100%; max-width: max(300px, calc((100vh - 190px) * 1.33)); margin: 0 auto; }
+  svg.zeichnung {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: var(--blatt);
+    border-radius: 8px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  svg.zeichnung text { font-family: var(--font); font-size: var(--fs, 16px); fill: #2a2f3c; }
+  svg.zeichnung text.zahl { font-size: var(--fz, 13px); fill: #333; font-variant-numeric: tabular-nums; }
+  svg.zeichnung text.leise { fill: #4a5163; }
+  .glas { fill: #d6e8f7; stroke: #3f74a8; stroke-width: 2.5; stroke-linejoin: round; }
+  .glasname { fill: #3f74a8 !important; font-weight: 600; }
+  .lampe { fill: #3b3d44; }
+  .wand { fill: #777b84; }
+  .strich { stroke: #333; stroke-width: 1.4; }
+  .strahl { fill: none; stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: butt; }
+  .strahl.rand { stroke: #7d8493; stroke-width: 7.4; }
+  .strahl.hell { stroke: #ffffff; stroke-width: 4.4; }
+  .punkt { stroke: #111; stroke-width: 0.9; }
+
+  /* BEDIENUNG */
+  .bedienung { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .feldname { font-size: 15px; font-weight: 600; line-height: 1.3; }
+  .farben { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .farbe {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 4px 2px;
+    border-radius: 8px;
+    border: 2px solid rgba(255,255,255,0.28);
+    background: var(--f);
+    color: var(--s, #fff);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: transform 0.1s, box-shadow 0.15s;
+  }
+  .farbe:active:not([aria-disabled="true"]) { transform: scale(0.97); }
+  .farbe[aria-disabled="true"] { cursor: default; }
+  .farbe[aria-pressed="true"] { border-color: #0b0c10; box-shadow: 0 0 0 3px var(--yellow); }
+  .farbe:focus-visible, .taste:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+  .farbe.weiss { grid-column: 1 / -1; }
+  #weissPlatz:empty { display: none; }
+  #weissPlatz { display: grid; }
+
+  .satz { font-size: 15px; line-height: 1.3; color: var(--leise); }
+
+  .taste {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.2s, background 0.2s, transform 0.1s;
+  }
+  .taste:active:not(:disabled) { transform: scale(0.97); }
+  .taste:disabled { opacity: 0.42; cursor: default; }
+  .taste.haupt { border-color: var(--blue); background: #1d3352; font-weight: 600; }
+  .taste.haupt:disabled { border-color: var(--border); background: var(--surface2); }
+  .schluss { display: flex; gap: 8px; }
+  .schluss .taste { flex: 1 1 0; }
+
+  /* TABELLE */
+  .table-wrap { overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead th {
+    padding: 7px 6px; text-align: center; font-size: 15px; font-weight: 600; line-height: 1.2;
+    color: var(--leise); border-bottom: 1px solid var(--border); background: var(--surface2);
+  }
+  th:first-child, td:first-child { width: 34%; }
+  tbody tr.current-row { background: rgba(245,200,66,0.16); }
+  tbody tr.current-row td:first-child { box-shadow: inset 4px 0 0 var(--yellow); }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td { padding: 6px 6px; font-size: 16px; line-height: 1.25; text-align: center; font-variant-numeric: tabular-nums; }
+  td:first-child { font-weight: 600; }
+
+  /* Schmale Fenster: alles untereinander */
+  @media (max-width: 699px) {
+    body { padding-left: 12px; padding-right: 12px; }
+    .auftrag-text { font-size: 18px; }
+    main { grid-template-columns: minmax(0, 1fr); }
+    .blatt { max-width: none; }
+  }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knappe Ränder, die Seite passt samt Fußzeile
+     ohne Rollen in 816 × 570. */
+  @media (min-width: 700px) and (max-height: 700px) {
+    body { padding: 5px 8px 0; }
+    .seite { gap: 5px; }
+    h1 { font-size: 14px; margin-bottom: -2px; }
+    .auftrag { top: 5px; padding: 5px 12px 6px; }
+    .auftrag-text { font-size: 18px; }
+    main { gap: 8px; }
+    .bild-karte { padding: 6px; }
+    .blatt { max-width: max(300px, calc((100vh - 172px) * 1.33)); }
+    .bedienung { gap: 6px; }
+    thead th { padding: 4px 2px; font-size: 14px; }
+    td { padding-top: 3px; padding-bottom: 3px; font-size: 15px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<h1>Licht am Prisma</h1>
+
+<header class="auftrag" id="auftragKasten">
+  <p class="auftrag-text" id="auftrag" role="status" aria-live="polite"></p>
+</header>
+
+<main id="haupt">
+  <section class="card bild-karte">
+    <div class="blatt">
+      <svg class="zeichnung" id="bild" viewBox="0 -8 612 468" xmlns="http://www.w3.org/2000/svg" role="img"
+           aria-label="Zeichnung: Eine Lampe schickt Licht durch ein Prisma auf eine Wand. An der Wand ist eine Skala in Zentimetern."></svg>
+    </div>
+  </section>
+
+  <div class="bedienung">
+    <p class="feldname" id="farbenName">Farbe des Lichts</p>
+    <div class="farben" id="farben" role="group" aria-labelledby="farbenName"></div>
+    <div id="weissPlatz"></div>
+    <p class="satz" id="zeilenSatz">Eine Zeile füllt sich, wenn du die Farbe wählst.</p>
+    <section class="card table-wrap">
+      <table>
+        <thead><tr><th scope="col">Licht</th><th scope="col">Ankunft an der Wand</th></tr></thead>
+        <tbody id="tabelle"></tbody>
+      </table>
+    </section>
+    <div class="schluss" id="schluss"></div>
+  </div>
+</main>
+
+</div>
+
+<script>
+  /* ---------- Farben und Maße ---------- */
+
+  // n: innere Kennzahl des Glases für diese Farbe (nur zum Rechnen, steht nirgends auf der Seite) ·
+  // strich: Farbe des Strahls und des Punkts · feld: Farbe des Farbfelds · schrift: Schrift auf dem Feld
+  const FARBEN = {
+    rot:     { name: 'Rot',     n: 1.500, strich: '#d62020', feld: '#c81e1e', schrift: '#fff' },
+    orange:  { name: 'Orange',  n: 1.515, strich: '#f07f10', feld: '#e8780c', schrift: '#111' },
+    gelb:    { name: 'Gelb',    n: 1.530, strich: '#dfb600', feld: '#e0b800', schrift: '#111' },
+    gruen:   { name: 'Grün',    n: 1.550, strich: '#1f9d3a', feld: '#1f9d3a', schrift: '#fff' },
+    blau:    { name: 'Blau',    n: 1.578, strich: '#1f4fd0', feld: '#1f4fd0', schrift: '#fff' },
+    violett: { name: 'Violett', n: 1.600, strich: '#7a2cc0', feld: '#7a2cc0', schrift: '#fff' }
+  };
+  const REIHE = ['rot', 'orange', 'gelb', 'gruen', 'blau', 'violett'];   // Reihenfolge der Felder und der Tabelle
+
+  // Zeichnung in Einheiten der viewBox (y nach unten). Prisma: gleichseitig, Spitze oben.
+  const BILD_B = 612;
+  const SEITE = 160, SPITZE = [137, 171];          // Kantenlänge, Lage der Spitze
+  const TREFF = 0.5;                               // Auftreffpunkt auf der linken Fläche, Anteil von unten
+  const EINFALL_GRAD = 51;                         // fest, gegen das Lot der linken Fläche
+  const LAMPE_WEG = 75;                            // Weg von der Lampe bis zum Prisma
+  const WAND_X = 552, WAND_B = 10;                 // linke Kante der Wand, Breite
+  const SKALA_NULL = 14.8, SKALA_CM = 25.43;       // y der 0 an der Wand, Einheiten je Zentimeter
+  const SKALA_ENDE = 17;                           // die Skala reicht von 0 bis 17 cm
+  const DAUER_FARBE = 1100, DAUER_WEISS = 1600;    // Laufzeit eines Strahls in Millisekunden
+  const ANTEIL_WEISS = 0.2;                        // so viel der Laufzeit braucht der weiße Strahl bis zum Prisma
+
+  const ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = id => document.getElementById(id);
+  const rund = x => Math.round(x * 100) / 100;
+
+  /* ---------- Rechnung: Weg des Lichts ---------- */
+
+  const GRAD = Math.PI / 180;
+  const HOEHE = SEITE * Math.sqrt(3) / 2;
+  const ECKE_L = [SPITZE[0] - SEITE / 2, SPITZE[1] + HOEHE], ECKE_R = [SPITZE[0] + SEITE / 2, SPITZE[1] + HOEHE];
+  const LOT_L = [-Math.cos(30 * GRAD), -Math.sin(30 * GRAD)];     // linke Fläche, nach außen
+  const LOT_R = [Math.cos(30 * GRAD), -Math.sin(30 * GRAD)];      // rechte Fläche, nach außen
+  const EIN = [ECKE_L[0] + TREFF * (SPITZE[0] - ECKE_L[0]), ECKE_L[1] + TREFF * (SPITZE[1] - ECKE_L[1])];
+  const RICHTUNG0 = [Math.cos((30 - EINFALL_GRAD) * GRAD), Math.sin((30 - EINFALL_GRAD) * GRAD)];
+  const LAMPE = [EIN[0] - LAMPE_WEG * RICHTUNG0[0], EIN[1] - LAMPE_WEG * RICHTUNG0[1]];
+
+  // Richtung nach dem Übergang von einem Stoff (n1) in den anderen (n2). d: Richtung davor (Länge 1),
+  // lot: Lot der Fläche, zeigt dem Licht entgegen. Rechnet sin(a) · n1 = sin(b) · n2 in Vektorform.
+  function knick(d, lot, n1, n2) {
+    const c = -(d[0] * lot[0] + d[1] * lot[1]), r = n1 / n2, k = 1 - r * r * (1 - c * c);
+    if (k < 0) return null;                         // kommt bei diesen Werten nicht vor
+    const f = r * c - Math.sqrt(k);
+    return [r * d[0] + f * lot[0], r * d[1] + f * lot[1]];
+  }
+
+  // Weg einer Farbe: Punkt an der rechten Fläche (aus) und an der Wand (wand).
+  function weg(farbe) {
+    const n = FARBEN[farbe].n;
+    const d1 = knick(RICHTUNG0, LOT_L, 1, n);
+    // Schnitt mit der rechten Fläche: Punkte P mit (P − SPITZE) · LOT_R = 0
+    const t = ((SPITZE[0] - EIN[0]) * LOT_R[0] + (SPITZE[1] - EIN[1]) * LOT_R[1]) / (d1[0] * LOT_R[0] + d1[1] * LOT_R[1]);
+    const aus = [EIN[0] + t * d1[0], EIN[1] + t * d1[1]];
+    const d2 = knick(d1, [-LOT_R[0], -LOT_R[1]], n, 1);
+    const wand = [WAND_X, aus[1] + (WAND_X - aus[0]) * d2[1] / d2[0]];
+    return { aus: aus, wand: wand };
+  }
+  const WEGE = {};
+  REIHE.forEach(function (f) { WEGE[f] = weg(f); });
+
+  // Ankunft an der Wand in Zentimetern, wie sie in der Tabelle steht (eine Nachkommastelle).
+  function ankunft(farbe) { return Math.round((WEGE[farbe].wand[1] - SKALA_NULL) / SKALA_CM * 10) / 10; }
+  function ankunftText(farbe) { return ankunft(farbe).toFixed(1).replace('.', ',') + ' cm'; }
+
+  /* ---------- Zustand ---------- */
+
+  // licht: '' | Kurzname | 'weiss' · laeuft: ein Strahl ist unterwegs · p: 0 bis 1, so weit ist er ·
+  // gemessen: Farben mit gefüllter Zeile · weissDa: das weiße Licht war seit dem Laden schon an der Wand
+  const zustand = {};
+  function leerZustand() {
+    Object.assign(zustand, { licht: '', laeuft: false, p: 0, gemessen: {}, weissDa: false, weiterGemeldet: false });
+  }
+  leerZustand();
+
+  function anzahl() { return REIHE.filter(f => zustand.gemessen[f]).length; }
+  function alle() { return anzahl() === REIHE.length; }
+  function phase() {
+    const z = zustand;
+    if (!alle()) return 'messen';
+    return z.licht === 'weiss' && !z.laeuft && z.weissDa ? 'fertig' : 'weiss';
+  }
+  function amAnfang() { return !zustand.licht && anzahl() === 0; }
+
+  // Der eine Auftrag, der gerade gilt.
+  function auftragText() {
+    const ph = phase();
+    if (ph === 'messen') return 'Tippe auf eine Farbe. Miss, wo dieses Licht an der Wand ankommt.';
+    if (ph === 'weiss') return 'Tippe jetzt auf Weiß.';
+    return 'Das sind deine Ergebnisse. Vergleiche das weiße Licht mit deinen Punkten.' + (BRUECKE.aktiv ? ' Tippe dann auf „Weiter“.' : '');
+  }
+
+  /* ---------- Bedienung ---------- */
+
+  let lauf = null;
+
+  function werteDaten() {
+    const a = {};
+    REIHE.forEach(function (f) { a[f] = ankunft(f); });
+    return { ankunft: a, messungen: REIHE.map(f => ({ farbe: f, ankunft_cm: ankunft(f) })) };
+  }
+
+  // Der Strahl ist an der Wand angekommen.
+  function angekommen() {
+    const z = zustand;
+    z.laeuft = false;
+    z.p = 1;
+    if (z.licht === 'weiss') {
+      if (!z.weissDa) { z.weissDa = true; BRUECKE.meilenstein('weiss_gezeigt', { ankunft: werteDaten().ankunft }); }
+    } else if (!z.gemessen[z.licht]) {
+      z.gemessen[z.licht] = true;
+      BRUECKE.meilenstein('farbe_gemessen', { farbe: z.licht, ankunft_cm: ankunft(z.licht), gemessen: anzahl() });
+      if (alle()) BRUECKE.meilenstein('tabelle_voll', werteDaten());
+    }
+    zeichnen();
+  }
+
+  // Ein Farbfeld wurde angetippt: Der Strahl läuft los (über einen Zeitgeber, damit er auch in
+  // einem verdeckten Fenster ankommt).
+  function waehle(licht) {
+    const z = zustand;
+    if (z.laeuft) return;
+    if (licht === 'weiss' ? !alle() : !FARBEN[licht]) return;
+    clearTimeout(lauf); lauf = null;
+    z.licht = licht;
+    z.laeuft = true;
+    z.p = 0;
+    const t0 = performance.now(), dauer = ruhig ? 0 : (licht === 'weiss' ? DAUER_WEISS : DAUER_FARBE);
+    zeichnen();
+    (function schritt() {
+      const p = dauer ? Math.min(1, (performance.now() - t0) / dauer) : 1;
+      if (p >= 1) { lauf = null; angekommen(); return; }
+      z.p = p;
+      zeigeStrahl();
+      lauf = setTimeout(schritt, 16);
+    })();
+  }
+
+  // „Weiter“ auf dem letzten Schirm gibt es nur mit der Brücke: Das Spiel wartet auf diese Meldung.
+  function weiter() {
+    const z = zustand;
+    if (!BRUECKE.aktiv || phase() !== 'fertig' || z.weiterGemeldet) return;
+    z.weiterGemeldet = true;
+    BRUECKE.meilenstein('ergebnisse_fertig', werteDaten());
+    zeichnen();
+  }
+
+  // Stellt den Zustand nach dem Laden wieder her; die Meilensteine können danach erneut eintreten.
+  function zuruecksetzen() {
+    clearTimeout(lauf); lauf = null;
+    leerZustand();
+    zeichnen();
+    if (window.scrollY > 0) { try { window.scrollTo(0, 0); } catch (f) { /* ältere Browser */ } }
+  }
+
+  /* ---------- Zeichnung ---------- */
+
+  function pkt(p) { return rund(p[0]) + ',' + rund(p[1]); }
+
+  // Feste Teile: Hinweis, Wand mit Skala, Prisma, Lampe. Strahlen und Punkte kommen in eigene Gruppen.
+  function bildSvg() {
+    const lampeGrad = 30 - EINFALL_GRAD;
+    let s = '<text x="10" y="12" dy="0.8em" class="leise" id="bildHinweis"><tspan x="10">Die Abstände der Farben sind</tspan>'
+          + '<tspan x="10" dy="1.25em">vergrößert gezeichnet.</tspan></text>';
+    const yEnde = SKALA_NULL + SKALA_ENDE * SKALA_CM;
+    s += '<rect class="wand" x="' + WAND_X + '" y="' + rund(SKALA_NULL - 7) + '" width="' + WAND_B + '" height="' + rund(yEnde - SKALA_NULL + 14) + '"/>'
+       + '<text x="' + (WAND_X - 10) + '" y="12" dy="0.8em" text-anchor="end">Wand</text>';
+    for (let i = 0; i <= SKALA_ENDE; i++) {
+      const y = rund(SKALA_NULL + i * SKALA_CM), x0 = WAND_X + WAND_B;
+      s += '<line class="strich" x1="' + x0 + '" y1="' + y + '" x2="' + (x0 + (i % 2 ? 5 : 9)) + '" y2="' + y + '"/>';
+      if (i % 2 === 0) s += '<text class="zahl" x="' + (x0 + 12) + '" y="' + y + '" dy="0.35em">' + i + '</text>';
+    }
+    s += '<text class="zahl" x="' + (WAND_X + WAND_B + 12) + '" y="' + rund(yEnde) + '" dy="0.35em">cm</text>';
+    s += '<g id="strahlen"></g>';
+    s += '<polygon class="glas" points="' + pkt(ECKE_L) + ' ' + pkt(SPITZE) + ' ' + pkt(ECKE_R) + '" fill-opacity="0.82"/>'
+       + '<text class="glasname" x="' + SPITZE[0] + '" y="' + rund(ECKE_L[1] - 12) + '" text-anchor="middle">Prisma</text>';
+    s += '<g id="strahlenInnen"></g>';
+    s += '<rect class="lampe" x="-15" y="-11" width="30" height="22" rx="2" transform="translate(' + pkt(LAMPE).replace(',', ' ') + ') rotate(' + lampeGrad + ')"/>'
+       + '<text x="5" y="' + rund(ECKE_L[1] + 30) + '">Lampe</text>';
+    s += '<g id="punkte"></g>';
+    return s;
+  }
+
+  // Ein Strahl als Linienzug; sein sichtbarer Anteil wird über pathLength gestellt.
+  function linie(klasse, farbe, punkte, id) {
+    return '<polyline class="strahl ' + klasse + '" data-teil="' + id + '" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1"'
+         + (farbe ? ' stroke="' + farbe + '"' : '') + ' points="' + punkte.map(pkt).join(' ') + '"/>';
+  }
+
+  let strahlMarke = null;
+  const start = [LAMPE[0] + 14 * RICHTUNG0[0], LAMPE[1] + 14 * RICHTUNG0[1]];
+
+  // Baut die Strahlen für das gewählte Licht neu, wenn es wechselt. Das Stück außerhalb des Glases
+  // liegt unter dem Prisma, das Stück im Glas darüber.
+  function baueStrahlen() {
+    const z = zustand;
+    if (strahlMarke === z.licht) return;
+    strahlMarke = z.licht;
+    let aussen = '', innen = '';
+    if (z.licht === 'weiss') {
+      aussen += linie('rand', '', [start, EIN], 'weiss') + linie('hell', '', [start, EIN], 'weiss');
+      REIHE.forEach(function (f) {
+        const w = WEGE[f];
+        aussen += linie('', FARBEN[f].strich, [w.aus, w.wand], 'band2');
+        innen += linie('', FARBEN[f].strich, [EIN, w.aus], 'band1');
+      });
+    } else if (z.licht) {
+      const w = WEGE[z.licht], c = FARBEN[z.licht].strich;
+      aussen += linie('', c, [start, EIN], 'a') + linie('', c, [w.aus, w.wand], 'c');
+      innen += linie('', c, [EIN, w.aus], 'b');
+    }
+    $('strahlen').innerHTML = aussen;
+    $('strahlenInnen').innerHTML = innen;
+  }
+
+  // Stellt den sichtbaren Anteil der Strahlen nach z.p. Die Teilstücke folgen aufeinander.
+  function zeigeStrahl() {
+    const z = zustand;
+    baueStrahlen();
+    if (!z.licht) return;
+    const w = z.licht === 'weiss' ? WEGE.gruen : WEGE[z.licht];
+    const l1 = LAMPE_WEG - 14, l2 = Math.hypot(w.aus[0] - EIN[0], w.aus[1] - EIN[1]), l3 = Math.hypot(w.wand[0] - w.aus[0], w.wand[1] - w.aus[1]);
+    let g1, g2;                                        // Anteile der Laufzeit bis zum Prisma und bis zur rechten Fläche
+    if (z.licht === 'weiss') { g1 = ANTEIL_WEISS; g2 = g1 + (1 - g1) * l2 / (l2 + l3); }
+    else { g1 = l1 / (l1 + l2 + l3); g2 = (l1 + l2) / (l1 + l2 + l3); }
+    const teil = { a: [0, g1], weiss: [0, g1], b: [g1, g2], band1: [g1, g2], c: [g2, 1], band2: [g2, 1] };
+    document.querySelectorAll('#bild .strahl').forEach(function (el) {
+      const t = teil[el.dataset.teil], q = Math.max(0, Math.min(1, (z.p - t[0]) / (t[1] - t[0])));
+      el.setAttribute('stroke-dashoffset', rund(1 - q));
+      el.style.visibility = q > 0 ? 'visible' : 'hidden';
+    });
+  }
+
+  // Punkte an der Wand: einer je gemessener Farbe, sie bleiben stehen.
+  function punkteSvg() {
+    return REIHE.filter(f => zustand.gemessen[f]).map(function (f) {
+      const w = WEGE[f].wand;
+      return '<ellipse class="punkt" data-farbe="' + f + '" cx="' + rund(w[0]) + '" cy="' + rund(w[1]) + '" rx="8" ry="3.6" fill="' + FARBEN[f].strich + '"/>';
+    }).join('');
+  }
+
+  /* ---------- Darstellung ---------- */
+
+  const merk = new WeakMap();
+  function fuelle(id, html) {
+    const el = $(id);
+    if (!el || merk.get(el) === html) return;
+    const akt = document.activeElement, wahl = akt && el.contains(akt) && akt.id ? '#' + akt.id : '';
+    el.innerHTML = html;
+    merk.set(el, html);
+    if (wahl) { const neu = el.querySelector(wahl); if (neu && !neu.disabled) neu.focus(); }
+  }
+
+  function setzeText(el, text) { if (el.textContent !== text) el.textContent = text; }
+
+  function farbTaste(licht, name, feld, schrift, extra) {
+    return '<button type="button" class="farbe' + (extra || '') + '" id="feld-' + licht + '" data-licht="' + licht + '" style="--f:' + feld + ';--s:' + schrift + '"'
+         + ' aria-pressed="false">' + name + '</button>';
+  }
+
+  // Die sechs Farbfelder stehen fest im Dokument; hier ändern sich nur Auswahl und Sperre.
+  function zeigeFelder() {
+    const z = zustand;
+    document.querySelectorAll('button[data-licht]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.licht === z.licht));
+      b.setAttribute('aria-disabled', String(z.laeuft));   // gesperrt ohne disabled: der Fokus bleibt auf dem Feld
+    });
+  }
+
+  function tabelleHtml() {
+    const z = zustand;
+    return REIHE.map(function (f) {
+      return '<tr data-farbe="' + f + '"' + (z.licht === f ? ' class="current-row"' : '') + '><td>' + FARBEN[f].name + '</td><td>'
+           + (z.gemessen[f] ? ankunftText(f) : '…') + '</td></tr>';
+    }).join('');
+  }
+
+  function schlussHtml() {
+    const z = zustand;
+    return '<button type="button" class="taste" id="tasteZurueck"' + (amAnfang() ? ' disabled' : '') + '>Zurücksetzen</button>'
+         + (BRUECKE.aktiv && phase() === 'fertig' ? '<button type="button" class="taste haupt" id="tasteWeiter"' + (z.weiterGemeldet ? ' disabled' : '') + '>Weiter</button>' : '');
+  }
+
+  // Schrift in der Zeichnung: Beschriftungen mindestens 14 px auf dem Schirm, Zahlen der Skala
+  // mindestens 11,5 px, umgerechnet in Einheiten der Zeichnung.
+  function passeSchriftAn() {
+    const svg = $('bild'), w = svg.getBoundingClientRect().width;
+    if (!w) return;
+    const m = BILD_B / w;
+    svg.style.setProperty('--fs', Math.max(15, Math.ceil(14.2 * m * 10) / 10) + 'px');
+    svg.style.setProperty('--fz', Math.max(12.5, Math.ceil(11.6 * m * 10) / 10) + 'px');
+  }
+
+  function zeichnen() {
+    const haupt = $('haupt'), drin = haupt.contains(document.activeElement);
+    setzeText($('auftrag'), auftragText());
+    // Das Feld „Weiß“ kommt erst ins Dokument, wenn alle sechs Farben gemessen sind.
+    fuelle('weissPlatz', alle() ? farbTaste('weiss', 'Weiß', '#ffffff', '#111', ' weiss') : '');
+    $('zeilenSatz').hidden = alle();
+    zeigeFelder();
+    fuelle('tabelle', tabelleHtml());
+    fuelle('punkte', punkteSvg());
+    fuelle('schluss', schlussHtml());
+    zeigeStrahl();
+    passeSchriftAn();
+    // Ist die Taste fort oder gesperrt, die den Fokus hatte, geht er an das gewählte Farbfeld (sonst an das erste).
+    if (drin && !haupt.contains(document.activeElement)) {
+      const ziel = document.querySelector('button[data-licht][aria-pressed="true"]') || document.querySelector('button[data-licht]');
+      if (ziel) ziel.focus({ preventScroll: true });
+    }
+    BRUECKE.melde();
+  }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'prisma', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    return { phase: phase(), licht: zustand.licht, gemessen: anzahl() };
+  });
+
+  /* ---------- Aufbau und Ereignisse ---------- */
+
+  $('bild').innerHTML = bildSvg();
+  $('farben').innerHTML = REIHE.map(f => farbTaste(f, FARBEN[f].name, FARBEN[f].feld, FARBEN[f].schrift)).join('');
+
+  $('haupt').addEventListener('click', function (ev) {
+    const b = ev.target.closest && ev.target.closest('button');
+    if (!b || b.disabled) return;
+    if (b.dataset.licht) waehle(b.dataset.licht);
+    else if (b.id === 'tasteWeiter') weiter();
+    else if (b.id === 'tasteZurueck') zuruecksetzen();
+  });
+
+  window.addEventListener('resize', passeSchriftAn);
+
+  zeichnen();
+  BRUECKE.start();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
