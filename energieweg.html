@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: energieweg
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "energieweg", typ: "bereit" }
+      einmal nach dem Laden.
+  { bruecke: 1, sim: "energieweg", typ: "zustand", daten: { station, gemessen, stelle } }
+      bei Änderung, höchstens 4 je Sekunde.
+      station   "fruehstueck" | "koerper" | "dynamo" | "lampe" | "fertig": Station, an der
+                gerade gemessen wird
+      gemessen  Zahl der gemessenen Stellen (0 bis 7)
+      stelle    zuletzt angetippte Stelle (1 bis 7), am Anfang 0
+  { bruecke: 1, sim: "energieweg", typ: "meilenstein", id: "station_gemessen",
+    daten: { station, werte: { s1: 1000 } } }
+      Alle Stellen einer Station sind gemessen. werte enthält die Stellen dieser Station
+      (s1 | s2, s3 | s4, s5 | s6, s7) in Joule.
+  { bruecke: 1, sim: "energieweg", typ: "meilenstein", id: "messwerte_voll",
+    daten: { werte: { s1, s2, s3, s4, s5, s6, s7 } } }
+      Alle sieben Stellen sind gemessen, in Joule. Folgt auf station_gemessen der Lampe.
+  Die Taste „Zurücksetzen“ stellt den Zustand nach dem Laden wieder her (Bild, Tabelle,
+  Stellen, Bewegung). Meilensteine, die danach erneut eintreten, werden erneut gemeldet.
+
+Spiel an Sim
+  Keine Vorgaben. Alle Schlüssel werden übergangen (auch fuehrung: Die Sim hat keine Führung,
+  der Auftrag steht immer oben).
+
+ZIEL
+  Liefert die Messwerte zu „Ich kann Energieformen nennen und Umwandlungen als
+  Energieflussdiagramm darstellen.“ Energieformen und Diagramm stehen auf dem Blatt, die Sim
+  nennt sie nicht. Nummern, Beobachtungen und Werte stehen so auch auf dem Blatt.
+
+FACHLICHE FESTLEGUNGEN
+  Feste, gerundete Modellwerte: 1000 = 250 + 750, 250 = 150 + 100, 150 = 50 + 100 (Joule).
+  Das Fahrrad steht auf einem Ständer: Nur Pedale und Hinterrad drehen sich, das Vorderrad steht.
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Energie auf dem Weg zum Fahrradlicht</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --rand: #56608a;
+    --text: #e8eaf0;
+    --leise: #b5bbd3;
+    --blue: #4a9eff;
+    --auftrag: #1f5fa8;
+    --yellow: #f5c842;
+    --blatt: #f8f9fc;
+    --tinte: #1b1f2a;
+    --radius: 12px;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 10px 16px 8px;
+  }
+
+  button { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+  .seite { width: 100%; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+  h1 { font-size: 16px; font-weight: 500; line-height: 1.25; color: var(--leise); }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 6px;
+    z-index: 5;
+    padding: 12px 16px;
+    background: var(--auftrag);
+    color: #fff;
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+    font-size: 20px;
+    font-weight: 650;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+
+  main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+  .bildkarte { background: var(--blatt); color: var(--tinte); border-radius: var(--radius); padding: 8px; min-width: 0; }
+  .buehne { position: relative; width: 100%; margin: 0 auto; user-select: none; -webkit-user-select: none; }
+  .buehne svg { display: block; width: 100%; height: auto; }
+  .ebene { position: absolute; inset: 0; pointer-events: none; }
+  .ebene > * { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
+  .ebene > button { pointer-events: auto; }
+  .ebene .links { transform: translate(0, -50%); }
+  .ebene .rechts { transform: translate(-100%, -50%); }
+  .schild { font-size: 15px; font-weight: 650; line-height: 1.25; }
+  .bildsatz { font-size: 15px; line-height: 1.3; text-align: center; color: #3b4152; padding-top: 4px; }
+
+  .spalte { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+  .taste {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1.5px solid var(--rand);
+    background: var(--surface2);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .taste:disabled { opacity: 0.45; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .taste[aria-pressed="true"], .taste[aria-selected="true"] { background: var(--auftrag); border-color: #fff; color: #fff; font-weight: 650; opacity: 1; }
+  .zurueck { width: 100%; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--surface); font-variant-numeric: tabular-nums; }
+  th, td { border: 1px solid var(--border); padding: 7px 6px; text-align: center; font-size: 15px; line-height: 1.2; }
+  th { background: var(--surface2); font-weight: 600; color: var(--leise); }
+  td.offen { color: var(--leise); }
+  tr.aktuell td { background: #3d3719; color: #fff; font-weight: 650; }
+
+  @media (max-width: 699px) { .auftrag { font-size: 19px; padding: 10px 14px; } }
+  @media (min-width: 700px) {
+    main { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr); align-items: start; gap: 14px; }
+  }
+  @media (min-width: 700px) and (min-height: 701px) {
+    .auftrag { font-size: 22px; }
+    .schild { font-size: 16px; }
+  }
+  @media (min-width: 700px) and (max-height: 700px) {
+    body { padding: 5px 10px 0; }
+    .seite { gap: 6px; }
+    h1 { font-size: 14px; }
+    .auftrag { padding: 8px 14px; }
+    main { gap: 10px; }
+    .bildkarte { padding: 6px; }
+    .spalte { gap: 8px; }
+    th, td { font-size: 14px; padding: 6px 4px; }
+  }
+
+  .stelle { width: 44px; height: 44px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+  .stelle span {
+    display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+    background: var(--yellow); border: 3px solid #111; color: #111; font-size: 17px; font-weight: 700; line-height: 1;
+  }
+  .stelle.fertig span { width: 30px; height: 30px; background: var(--auftrag); border: 2px solid #fff; color: #fff; font-size: 15px; }
+  .stelle.aktuell span { box-shadow: 0 0 0 3px var(--yellow), 0 0 0 4.5px #111; }
+  .wert {
+    padding: 1px 6px; border: 2px solid var(--auftrag); border-radius: 6px; background: #fff; color: #111;
+    font-size: 14px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums;
+  }
+  td:first-child, td:last-child { white-space: nowrap; }
+
+  @media (max-width: 699px) { .schild { font-size: 14px; } }
+  @media (min-width: 700px) and (min-height: 701px) { .wert { font-size: 16px; } }
+  @media (min-width: 700px) { .buehne { max-width: calc((100vh - 170px) * 1.263); } }
+</style>
+</head>
+<body>
+<div class="seite">
+  <h1>Energie auf dem Weg zum Fahrradlicht</h1>
+  <p class="auftrag" id="auftrag" aria-live="polite"></p>
+  <main>
+    <div class="bildkarte">
+      <div class="buehne">
+        <svg viewBox="0 0 720 570" aria-hidden="true">
+          <!-- Frühstück -->
+          <path d="M51 151 a45 45 0 0 0 90 0 z" fill="#fff" stroke="#333" stroke-width="3.5" stroke-linejoin="round"/>
+          <g fill="#d9a441" stroke="#a87a28" stroke-width="1"><circle cx="63" cy="147" r="6.5"/><circle cx="76" cy="147" r="6.5"/><circle cx="89" cy="147" r="6.5"/><circle cx="103" cy="147" r="6.5"/><circle cx="116" cy="147" r="6.5"/><circle cx="129" cy="147" r="6.5"/></g>
+          <!-- Boden, Ständer, Klotz unter dem Vorderrad -->
+          <path d="M30 495 H690" stroke="#999" stroke-width="3" stroke-linecap="round"/>
+          <rect x="505" y="482" width="52" height="12" rx="2" fill="#8a8f9e"/>
+          <!-- Lichtkegel -->
+          <path id="licht" d="M574 271 L704 232 V345 L574 305 z" fill="#ffe680" hidden/>
+          <!-- hinteres Bein -->
+          <g id="beinHinten" fill="none" stroke="#2f3a4b" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path/></g>
+          <g id="kurbelHinten" stroke="#555" stroke-linecap="round"><path stroke-width="5"/><path stroke-width="6"/></g>
+          <!-- Räder -->
+          <g fill="none" stroke="#333" stroke-width="6"><circle cx="301" cy="411" r="68"/><circle cx="531" cy="411" r="68"/></g>
+          <g id="hinterrad"></g>
+          <g id="vorderrad"></g>
+          <path d="M269 494 L301 411 L333 494" fill="none" stroke="#777" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+          <!-- Kette und Rahmen -->
+          <path d="M301 402 L401 400 M301 420 L401 432" stroke="#777" stroke-width="2"/>
+          <g fill="none" stroke="#1f5fa8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M301 411 L359 311 L401 416 Z"/><path d="M359 311 L493 301 L401 416"/><path d="M486 271 L531 411"/>
+          </g>
+          <path d="M486 271 L517 262" stroke="#333" stroke-width="7" stroke-linecap="round"/>
+          <path d="M359 311 L355 297 M341 297 H379" stroke="#333" stroke-width="8" stroke-linecap="round"/>
+          <!-- Dynamo -->
+          <path d="M246 352 L262 345" stroke="#555" stroke-width="4"/>
+          <rect x="222" y="318" width="25" height="44" rx="4" fill="#e0a800" stroke="#333" stroke-width="2.5"/>
+          <circle cx="236" cy="370" r="6" fill="#333"/>
+          <!-- Lampe und Kabel -->
+          <path d="M235 318 C236 250 268 250 285 262 C340 300 330 360 392 369 C440 372 495 318 546 290" fill="none" stroke="#d2691e" stroke-width="3"/>
+          <path d="M546 277 L572 269 V307 L546 299 z" fill="#ddd" stroke="#333" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M540 288 L497 303" stroke="#333" stroke-width="3"/>
+          <!-- Kurbel und Körper -->
+          <circle cx="401" cy="416" r="16" fill="#ddd" stroke="#333" stroke-width="3"/>
+          <g id="kurbelVorn" stroke="#333" stroke-linecap="round"><path stroke-width="5"/><path stroke-width="6"/></g>
+          <path d="M366 283 L413 191" stroke="#c0504d" stroke-width="31" stroke-linecap="round"/>
+          <g id="beinVorn" fill="none" stroke="#44546a" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"><path/></g>
+          <path d="M413 196 L513 256" stroke="#8b5e3c" stroke-width="11" stroke-linecap="round"/>
+          <circle cx="429" cy="147" r="25" fill="#e8b88f" stroke="#8b5e3c" stroke-width="2"/>
+          <path d="M402 143 a27 27 0 0 1 54 0 z" fill="#2e7d32"/>
+        </svg>
+        <div class="ebene" id="ebene">
+          <span class="schild" style="left:13.3%;top:39.5%">Frühstück</span>
+          <span class="schild" style="left:46%;top:21%">Körper</span>
+          <span class="schild" style="left:20.5%;top:58.5%">Dynamo</span>
+          <span class="schild" style="left:76%;top:41.3%">Lampe</span>
+        </div>
+      </div>
+      <p class="bildsatz">Das Fahrrad steht auf einem Ständer, nur das Hinterrad dreht sich.</p>
+    </div>
+    <div class="spalte">
+      <table>
+        <thead><tr><th scope="col">Stelle</th><th scope="col">Beobachtung</th><th scope="col">Energie</th></tr></thead>
+        <tbody id="tabelle"></tbody>
+      </table>
+      <button type="button" class="taste zurueck" id="tasteZurueck">Zurücksetzen</button>
+    </div>
+  </main>
+</div>
+<script>
+  'use strict';
+  const $ = id => document.getElementById(id);
+
+  // Messwerte in Joule. m: Ort der Taste, w: Ort des Schilds mit dem Wert (Einheiten der Zeichnung 720 × 570)
+  const STELLEN = [
+    { nr: 1, station: 0, joule: 1000, text: 'Müsli wird gegessen',   m: [96, 104],  w: [96, 34] },
+    { nr: 2, station: 1, joule: 250,  text: 'Pedale drehen sich',    m: [401, 482], w: [401, 543] },
+    { nr: 3, station: 1, joule: 750,  text: 'Haut wird warm',        m: [454, 186], w: [552, 142] },
+    { nr: 4, station: 2, joule: 150,  text: 'Kabel führt zur Lampe', m: [283, 262], w: [283, 192] },
+    { nr: 5, station: 2, joule: 100,  text: 'Dynamo wird warm',      m: [195, 404], w: [92, 404] },
+    { nr: 6, station: 3, joule: 50,   text: 'Lampe leuchtet',        m: [654, 283], w: [650, 206] },
+    { nr: 7, station: 3, joule: 100,  text: 'Lampe wird warm',       m: [556, 354], w: [655, 374] }
+  ];
+  const STATIONEN = [
+    { id: 'fruehstueck', ort: 'am Frühstück', auftrag: 'Tippe auf die gelbe Stelle am Frühstück. Lies die Energie ab.' },
+    { id: 'koerper',     ort: 'am Körper',    auftrag: 'Tippe am Körper auf beide gelben Stellen. Lies die Energie ab.' },
+    { id: 'dynamo',      ort: 'am Dynamo',    auftrag: 'Tippe am Dynamo auf beide gelben Stellen. Lies die Energie ab.' },
+    { id: 'lampe',       ort: 'an der Lampe', auftrag: 'Tippe an der Lampe auf beide gelben Stellen. Lies die Energie ab.' }
+  ];
+  const FERTIG = 'Das sind deine Messwerte. Zeichne damit das Diagramm auf deinem Blatt.';
+
+  let gemessen = {};   // Nummer → true
+  let stelle = 0;      // zuletzt angetippt
+
+  const der = station => STELLEN.filter(s => s.station === station);
+  const voll = station => der(station).every(s => gemessen[s.nr]);
+  function station() { let i = 0; while (i < STATIONEN.length && voll(i)) i++; return i; }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'energieweg', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    const i = station();
+    return { station: i < STATIONEN.length ? STATIONEN[i].id : 'fertig', gemessen: Object.keys(gemessen).length, stelle: stelle };
+  });
+
+  function werte(liste) {
+    const w = {};
+    liste.forEach(s => { w['s' + s.nr] = s.joule; });
+    return w;
+  }
+
+  function miss(nr) {
+    const s = STELLEN[nr - 1], vorher = station();
+    if (!s || s.station > vorher) return;
+    stelle = nr;
+    const neu = !gemessen[nr];
+    gemessen[nr] = true;
+    zeichne();
+    if (neu && voll(s.station)) {
+      BRUECKE.meilenstein('station_gemessen', { station: STATIONEN[s.station].id, werte: werte(der(s.station)) });
+      if (station() === STATIONEN.length) BRUECKE.meilenstein('messwerte_voll', { werte: werte(STELLEN) });
+    }
+  }
+
+  function zuruecksetzen() {
+    gemessen = {};
+    stelle = 0;
+    winkel = START;
+    zeichne();
+  }
+
+  /* ---------- Tasten und Schilder im Bild ---------- */
+  function lege(el, ort) { el.style.left = ort[0] / 7.2 + '%'; el.style.top = ort[1] / 5.7 + '%'; $('ebene').appendChild(el); return el; }
+  STELLEN.forEach(s => {
+    s.wert = lege(document.createElement('span'), s.w);
+    s.wert.className = 'wert';
+    s.wert.textContent = s.joule + ' J';
+    s.taste = lege(document.createElement('button'), s.m);
+    s.taste.type = 'button';
+    s.taste.dataset.stelle = s.nr;
+    s.taste.innerHTML = '<span>' + s.nr + '</span>';
+    s.taste.addEventListener('click', () => miss(s.nr));
+  });
+
+  function zeichne() {
+    const jetzt = station();
+    const satz = jetzt < STATIONEN.length ? STATIONEN[jetzt].auftrag : FERTIG;
+    if ($('auftrag').textContent !== satz) $('auftrag').textContent = satz;
+    STELLEN.forEach(s => {
+      const da = !!gemessen[s.nr];
+      s.taste.hidden = s.station > jetzt;
+      s.taste.className = 'stelle' + (da ? ' fertig' : '') + (da && s.nr === stelle ? ' aktuell' : '');
+      s.taste.setAttribute('aria-label', 'Stelle ' + s.nr + ' ' + STATIONEN[s.station].ort + (da ? ', ' + s.joule + ' J' : ''));
+      s.wert.hidden = !da;
+    });
+    $('tabelle').innerHTML = STELLEN.map(s => {
+      const da = !!gemessen[s.nr], k = da ? '' : ' class="offen"';
+      return '<tr' + (da && s.nr === stelle ? ' class="aktuell"' : '') + '><td>' + s.nr + '</td><td' + k + '>' + (da ? s.text : '…') +
+             '</td><td' + k + '>' + (da ? s.joule + ' J' : '…') + '</td></tr>';
+    }).join('');
+    $('licht').toggleAttribute('hidden', !gemessen[6]);
+    $('tasteZurueck').disabled = stelle === 0;
+    bewege();
+    BRUECKE.melde();
+  }
+
+  /* ---------- Bewegung: Pedale und Hinterrad, sobald das Frühstück gemessen ist ---------- */
+  const START = 70, TRETLAGER = [401, 416], KURBEL = 27, HUEFTE = [365, 288], OBER = 94, UNTER = 92;
+  const ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let winkel = START, letzte = 0, laeuft = null;
+
+  function speichen(x) {
+    let s = '<path d="';
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 6, c = Math.cos(a) * 65, d = Math.sin(a) * 65;
+      s += 'M' + (x - c).toFixed(1) + ' ' + (411 - d).toFixed(1) + 'L' + (x + c).toFixed(1) + ' ' + (411 + d).toFixed(1);
+    }
+    return s + '" stroke="#9aa0ad" stroke-width="1.4"/><rect x="' + (x - 5) + '" y="366" width="10" height="7" rx="2" fill="#e8590c"/>';
+  }
+  $('hinterrad').innerHTML = speichen(301);
+  $('vorderrad').innerHTML = speichen(531);
+
+  function bein(id, grad) {
+    const a = grad * Math.PI / 180;
+    const p = [TRETLAGER[0] + KURBEL * Math.cos(a), TRETLAGER[1] + KURBEL * Math.sin(a)];
+    const fuss = [p[0], p[1] - 9], dx = fuss[0] - HUEFTE[0], dy = fuss[1] - HUEFTE[1], weg = Math.hypot(dx, dy);
+    const b = Math.atan2(dy, dx) - Math.acos((OBER * OBER + weg * weg - UNTER * UNTER) / (2 * OBER * weg));
+    const f = n => n.toFixed(1);
+    $('bein' + id).firstElementChild.setAttribute('d', 'M' + HUEFTE.join(' ') + 'L' + f(HUEFTE[0] + OBER * Math.cos(b)) + ' ' + f(HUEFTE[1] + OBER * Math.sin(b)) + 'L' + f(fuss[0]) + ' ' + f(fuss[1]));
+    const k = $('kurbel' + id).children;
+    k[0].setAttribute('d', 'M' + TRETLAGER.join(' ') + 'L' + f(p[0]) + ' ' + f(p[1]));
+    k[1].setAttribute('d', 'M' + f(p[0] - 13) + ' ' + f(p[1]) + 'H' + f(p[0] + 13));
+  }
+  function stelleBild() {
+    bein('Vorn', winkel);
+    bein('Hinten', winkel + 180);
+    $('hinterrad').setAttribute('transform', 'rotate(' + ((winkel - START) * 2 % 360).toFixed(1) + ' 301 411)');
+  }
+  function takt() {
+    const t = performance.now();
+    winkel = (winkel + Math.min(100, t - letzte) * (ruhig ? 0.04 : 0.24)) % 360;
+    letzte = t;
+    stelleBild();
+    laeuft = setTimeout(takt, 16);
+  }
+  function bewege() {
+    if (gemessen[1] && laeuft === null) { letzte = performance.now(); takt(); }
+    else if (!gemessen[1]) { clearTimeout(laeuft); laeuft = null; stelleBild(); }
+  }
+
+  $('tasteZurueck').addEventListener('click', zuruecksetzen);
+  zeichne();
+  BRUECKE.start();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
