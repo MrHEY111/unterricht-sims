@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: lichtfleck
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "lichtfleck", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "lichtfleck", typ: "zustand",
+    daten: { schritt, abstand, lichtfleck, abstaende_gemessen, strahl, strahlen_gemessen } }
+      bei Änderung, höchstens 4 je Sekunde.
+      schritt             1 Blatt verschieben und Lichtfleck messen · 2 Strahl antippen und
+                          Knick messen · 3 Ergebnisse
+      abstand             Abstand Blatt – Linse in cm (2 bis 16, ganze Zahlen); in Schritt 3
+                          steht kein Blatt mehr, der letzte Wert bleibt stehen
+      lichtfleck          Größe des Lichtflecks bei diesem Abstand in cm (eine Nachkommastelle)
+      abstaende_gemessen  gefüllte Zeilen der Tabelle „Abstand | Lichtfleck“ (0 bis 5)
+      strahl              gewählter Strahl: 4 | 2 | 0 (cm neben der Mitte), -1: keiner
+      strahlen_gemessen   gefüllte Zeilen der Tabelle „Strahl trifft die Linse | Knick“ (0 bis 3)
+  { bruecke: 1, sim: "lichtfleck", typ: "meilenstein", id: "flecke_gemessen",
+    daten: { messungen: [ { abstand, lichtfleck }, … ], lichtfleck: { cm4, cm8, cm10, cm12, cm16 } } }
+      alle fünf Zeilen der ersten Tabelle sind gefüllt (Ende von Schritt 1). messungen in der
+      Reihenfolge der Tabelle; dieselben Werte unter festen Schlüsseln (z. B. lichtfleck.cm10).
+      Abstand und Lichtfleck in cm.
+  { bruecke: 1, sim: "lichtfleck", typ: "meilenstein", id: "strahlen_gemessen",
+    daten: { messungen: [ { neben_mitte, knick }, … ], knick: { cm4, cm2, mitte } } }
+      alle drei Zeilen der zweiten Tabelle sind gefüllt (Ende von Schritt 2). neben_mitte in cm,
+      knick in ganzen Grad.
+  { bruecke: 1, sim: "lichtfleck", typ: "meilenstein", id: "ergebnisse_fertig",
+    daten: { lichtfleck: { cm4, cm8, cm10, cm12, cm16 }, knick: { cm4, cm2, mitte } } }
+      beim Tipp auf „Weiter“ auf dem letzten Schirm. Die Taste gibt es nur mit der Brücke und
+      erst in Schritt 3. Darauf wartet das Spiel. Nach dem Tipp ist „Weiter“ gesperrt; ein
+      zweiter Tipp meldet nichts.
+  Die Sim meldet nur, was eingestellt und gemessen wurde, keine Deutung.
+  Die Taste „Zurücksetzen“ stellt aus jedem Zustand den Zustand nach dem Laden wieder her, auch
+  mitten im Ziehen und während der Wechsel zu Schritt 3 wartet: Blatt bei 2 cm, beide Tabellen
+  leer, kein Strahl gewählt, Schritt 1. Danach können die Meilensteine erneut eintreten; sie
+  werden dann erneut gemeldet.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { ... } }
+      Die Sim nimmt keine Vorgaben an (keine Führung, keine Karte „Was ich jetzt weiß“).
+      Alle Schlüssel werden übergangen.
+
+ABLAUF (ein Auftrag auf einmal)
+  Die Auftragszeile steht oben über die ganze Breite und ist immer sichtbar, mit und ohne
+  Spiel. Sie ist die einzige Stelle mit Anweisungen.
+  1  „Verschiebe das Blatt hinter der Linse. Miss, wie groß der Lichtfleck wird.“
+     Das Blatt steht 2 bis 16 cm hinter der Linse (Schritte von 1 cm, Start 2 cm). Bedient wird
+     es auf drei Arten: am Blatt ziehen (Maus, Finger, Pfeiltasten), Regler, Tasten − und +.
+     Die Strahlen enden am Blatt. Darunter „Das Blatt von vorn“ mit dem Lichtfleck und seiner
+     Größe. Die Tabelle „Abstand | Lichtfleck“ hat die Zeilen 4 · 8 · 10 · 12 · 16 cm; eine Zeile
+     füllt sich, wenn das Blatt bei diesem Abstand steht (beim Ziehen: beim Loslassen).
+  2  „Tippe auf einen Strahl. Miss, wie stark er abknickt.“
+     Beginnt, sobald alle fünf Zeilen gefüllt sind. Wählbar sind drei Strahlen (4 cm neben der
+     Mitte, 2 cm neben der Mitte, in der Mitte); sie tragen links einen Ring. Der gewählte
+     Strahl ist rot, gestrichelt läuft der Weg ohne Linse, daneben steht der Knick in ganzen
+     Grad. Die Tabelle „Strahl trifft die Linse | Knick“ füllt sich. Das Blatt bleibt stehen
+     und lässt sich weiter verschieben; die Strahlen enden weiter am Blatt.
+  3  „Das sind deine Ergebnisse. Vergleiche die Lichtflecke und die Strahlen.“
+     Etwa eine Sekunde nach dem dritten Strahl: Strahlengang ohne Blatt mit den drei roten
+     Strahlen und ihrem Knick, darunter die fünf Lichtflecke mit Abstand, rechts beide Tabellen.
+     Mit der Brücke folgt „Tippe dann auf „Weiter“.“ und die Taste „Weiter“.
+
+FACHLICHE FESTLEGUNGEN
+  Paralleles Licht, Bündel 8 cm breit, neun Strahlen im Abstand von 1 cm. Dünne Linse; alle
+  Strahlen laufen durch denselben Punkt 10 cm hinter der Linse (TREFF).
+  Lichtfleck = 8 cm · |1 − Abstand / 10 cm|, eine Nachkommastelle; bei 10 cm steht als
+  kleinster Fleck 0,1 cm statt 0. Werte der Tabelle: 4,8 · 1,6 · 0,1 · 1,6 · 4,8 cm.
+  Knick = Winkel zwischen dem Weg ohne Linse und dem Strahl hinter der Linse, auf ganze Grad
+  gerundet: 22° · 11° · 0°.
+  Der kleinere Fleck ist heller gezeichnet. Zeichnung maßstäblich (waagerecht wie senkrecht).
+  Modellgrenze: Die Strahlen knicken einmal in der Linsenmitte statt an beiden Flächen.
+  In Schritt 1 und 2 läuft kein Strahl hinter dem Blatt weiter. Die Sim nennt keinen Namen für
+  den Treffpunkt oder seinen Abstand und vermerkt nicht, welcher Abstand der gesuchte ist.
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Licht hinter der Linse</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --leise: #b5bbd3;
+    --blue: #4a9eff;
+    --yellow: #f5c842;
+    --blatt: #f8f9fc;
+    --tinte: #1b1f2a;
+    --strahl: #e0a000;
+    --strahl-blass: #ecdcae;
+    --rot: #d62728;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 10px 16px 24px;
+  }
+
+  button { font: inherit; color: inherit; touch-action: manipulation; }
+
+  .seite { width: 100%; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 14px 10px;
+    background: #2b2817;
+    border: 1.5px solid var(--yellow);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  h1 { font-size: 15px; font-weight: 600; line-height: 1.25; color: var(--yellow); }
+  .auftrag-text { font-size: 20px; font-weight: 650; line-height: 1.3; color: var(--text); text-wrap: balance; }
+
+  /* TASTEN */
+  .taste {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.2s, background 0.2s, transform 0.1s;
+  }
+  .taste:active:not(:disabled) { transform: scale(0.97); }
+  .taste:disabled { opacity: 0.42; cursor: default; }
+  .taste:focus-visible, input[type="range"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .taste.haupt { border-color: var(--blue); background: #1d3352; font-weight: 600; }
+  .taste.haupt:disabled { border-color: var(--border); background: var(--surface2); }
+  .taste.stufe { flex: none; width: 48px; padding: 0; font-size: 24px; font-weight: 600; line-height: 1; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 10px; align-items: start; min-width: 0; }
+
+  /* BILD: Strahlengang und das Blatt von vorn, auf hellem Grund */
+  .bild-karte { padding: 8px; background: var(--blatt); color: var(--tinte); display: flex; flex-direction: column; gap: 6px; }
+  svg.zeichnung {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 auto;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  svg.zeichnung text { font-family: var(--font); font-size: var(--fs, 16.5px); fill: #2c3140; }
+  svg.zeichnung text.schild { font-weight: 600; letter-spacing: 0.02em; }
+  svg.zeichnung text.ziffer { font-size: var(--fz, 13.8px); fill: #444a5c; font-variant-numeric: tabular-nums; }
+  .achse { stroke: #444a5c; stroke-width: 1.4; fill: none; }
+  .linse { fill: rgba(150,196,236,0.5); stroke: #4f86b5; stroke-width: 2.6; stroke-linejoin: round; }
+  .strahl { fill: none; stroke: var(--strahl); stroke-width: 2.8; stroke-linejoin: round; stroke-linecap: butt; }
+  .strahl.blass { stroke: var(--strahl-blass); stroke-width: 2.4; }
+  .strahl.waehlbar { stroke-width: 3.4; }
+  .strahl.gewaehlt { stroke: var(--rot); stroke-width: 4.6; }
+  .blattflaeche { fill: #ffffff; stroke: #1b1f2a; stroke-width: 1.6; }
+  .zeigerlinie { stroke: #1b1f2a; stroke-width: 1.4; }
+  .griff { cursor: ew-resize; touch-action: none; outline: none; -webkit-tap-highlight-color: transparent; }
+  .griff .flaeche { fill: transparent; }
+  .griff .knopf { fill: #c5cbd9; stroke: #1b1f2a; stroke-width: 1.8; }
+  .griff .pfeil { fill: #1b1f2a; }
+  .griff:focus-visible .knopf { stroke: #1f5fbf; stroke-width: 3; }
+  .ohne-linse { stroke: #6b7183; stroke-width: 2; stroke-dasharray: 7 5; fill: none; }
+  .knick-feld { fill: var(--blatt); opacity: 0.93; }
+  svg.zeichnung text.knick-zahl { fill: var(--rot); font-weight: 700; }
+  .treffer { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+  .treffer .flaeche { fill: none; stroke: transparent; stroke-width: 44; pointer-events: stroke; }
+  .treffer .ring { fill: #ffffff; stroke: var(--strahl); stroke-width: 3; }
+  .treffer[aria-pressed="true"] .ring { stroke: var(--rot); fill: var(--rot); }
+  .treffer:focus-visible .ring { stroke: #1f5fbf; stroke-width: 4; }
+
+  .vorn { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 96px; }
+  .vorn-name { font-size: 16px; font-weight: 700; line-height: 1.3; }
+  .vorn-wert { font-size: 18px; line-height: 1.3; font-variant-numeric: tabular-nums; min-width: 9.2em; }
+  .vorn-wert b { font-weight: 700; }
+  svg.fleckbild { display: block; flex: none; width: 88px; height: 88px; border: 1.5px solid #4a4f5e; background: #26272e; }
+  .vorn.alle { gap: 8px; justify-content: space-evenly; align-items: flex-start; }
+  .vorn.alle figure { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+  .vorn.alle svg.fleckbild { width: 72px; height: 72px; max-width: 100%; }
+  .vorn.alle figcaption { font-size: 15px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+
+  /* BEDIENUNG UND TABELLEN */
+  .bedien { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .regler-karte { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .regler-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .regler-name { font-size: 15px; font-weight: 600; line-height: 1.3; }
+  .regler-wert { font-size: 20px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .regler-zeile { display: flex; align-items: center; gap: 8px; }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 44px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+  input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: #5a6283; }
+  input[type="range"]::-moz-range-track { height: 8px; border-radius: 4px; background: #5a6283; }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 30px; height: 30px; margin-top: -11px;
+    border-radius: 50%; background: var(--blue); border: 2px solid #dbe9ff;
+  }
+  input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--blue); border: 2px solid #dbe9ff; }
+
+  .satz { font-size: 16px; line-height: 1.3; color: var(--text); text-wrap: balance; }
+
+  .table-wrap { overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead th {
+    padding: 5px 6px; text-align: center; font-size: 14px; font-weight: 600; line-height: 1.2;
+    color: var(--leise); border-bottom: 1px solid var(--border); background: var(--surface2);
+  }
+  tbody tr.current-row { background: rgba(245,200,66,0.16); }
+  tbody tr.current-row td:first-child { box-shadow: inset 4px 0 0 var(--yellow); }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td { padding: 4px 6px; font-size: 16px; line-height: 1.25; text-align: center; height: 1.85em; font-variant-numeric: tabular-nums; }
+  td.offen { color: var(--leise); }
+  #tabelle2 td:first-child, .t2 th:first-child { width: 66%; }
+  #tabelle2 td:first-child { font-size: 15px; }
+
+  .spaeter { display: flex; flex-direction: column; gap: 8px; }
+  .spaeter:empty { display: none; }
+  .leiste { display: flex; gap: 8px; }
+  .leiste .taste { flex: 1 1 0; }
+
+  /* Schmale Fenster: alles untereinander */
+  @media (max-width: 759px) {
+    body { padding-left: 12px; padding-right: 12px; }
+    .auftrag-text { font-size: 18px; }
+    main { grid-template-columns: minmax(0, 1fr); }
+    .bild-karte { padding: 6px; }
+    .vorn { gap: 10px; flex-wrap: wrap; }
+    .vorn-wert { min-width: 0; }
+    .vorn.alle { gap: 4px; flex-wrap: nowrap; }
+  }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knappe Ränder, die Seite passt samt Fußzeile
+     ohne Rollen in 816 × 570. Das Bild wird in breiten niedrigen Fenstern nicht höher als das Fenster. */
+  @media (min-width: 760px) and (max-height: 760px) {
+    body { padding: 6px 8px 2px; }
+    .seite, main { gap: 6px; }
+    .auftrag { top: 6px; padding: 5px 12px 6px; gap: 0; }
+    h1 { font-size: 14px; }
+    .auftrag-text { font-size: 18px; }
+    .bild-karte { padding: 6px; gap: 4px; }
+    svg#bild { max-width: calc((100vh - 270px) * 1.6358); }   /* Bild 566 : 346 */
+    .vorn { min-height: 92px; }
+    .bedien { gap: 6px; }
+    .spaeter { gap: 6px; }
+    .regler-karte { padding: 5px 8px 6px; gap: 2px; }
+    td { height: 1.7em; padding-top: 3px; padding-bottom: 3px; }
+    thead th { padding-top: 4px; padding-bottom: 4px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="auftrag" id="auftragKasten">
+  <h1>Licht hinter der Linse</h1>
+  <p class="auftrag-text" id="auftrag" role="status" aria-live="polite"></p>
+</header>
+
+<main id="haupt">
+  <section class="card bild-karte" id="bildKarte">
+    <svg class="zeichnung" id="bild" viewBox="0 -12 566 346" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="">
+      <text class="schild" x="6" y="15">Licht</text>
+      <text class="schild" x="100" y="15" text-anchor="middle">Linse</text>
+      <text class="schild" id="blattSchild" x="155" y="15" text-anchor="middle">Blatt</text>
+      <g id="achse"></g>
+      <g id="strahlen"></g>
+      <path class="linse" d="M100 34 Q142 160 100 286 Q58 160 100 34 Z"/>
+      <g id="knick"></g>
+      <g id="treffer"></g>
+      <g class="griff" id="blatt" tabindex="0" role="slider" aria-orientation="horizontal" aria-valuemin="2" aria-valuemax="16" aria-valuenow="2"
+         aria-valuetext="2 cm" aria-label="Blatt. Mit Finger, Maus oder Pfeiltasten verschieben.">
+        <rect class="flaeche" x="-36" y="24" width="80" height="276"/>
+        <rect class="blattflaeche" x="0" y="30" width="8" height="262"/>
+        <line class="zeigerlinie" x1="0" y1="292" x2="0" y2="304"/>
+        <rect class="knopf" x="-14" y="268" width="36" height="24" rx="8"/>
+        <path class="pfeil" d="M-8 280l7-6v12z M16 280l-7-6v12z"/>
+      </g>
+    </svg>
+    <div class="vorn" id="vorn"></div>
+  </section>
+
+  <div class="bedien" id="bedien">
+    <section class="card regler-karte" id="abstandKarte">
+      <div class="regler-kopf"><span class="regler-name" id="reglerName">Abstand Blatt – Linse</span><span class="regler-wert" id="reglerWert"></span></div>
+      <div class="regler-zeile">
+        <button type="button" class="taste stufe" id="tasteMinus" aria-label="Abstand 1 cm kleiner">−</button>
+        <input type="range" id="regler" min="2" max="16" step="1" value="2" aria-labelledby="reglerName">
+        <button type="button" class="taste stufe" id="tastePlus" aria-label="Abstand 1 cm größer">+</button>
+      </div>
+    </section>
+    <p class="satz" id="satz1">Eine Zeile füllt sich, wenn du den Abstand einstellst.</p>
+    <section class="card table-wrap">
+      <table><thead><tr><th scope="col">Abstand</th><th scope="col">Lichtfleck</th></tr></thead><tbody id="tabelle1"></tbody></table>
+    </section>
+    <div class="spaeter" id="spaeter"></div>
+    <div class="leiste" id="leiste"></div>
+  </div>
+</main>
+
+</div>
+
+<script>
+  /* ---------- Physik ---------- */
+
+  const BUENDEL = 8;                    // Breite des Lichtbündels in cm
+  const TREFF = 10;                     // so weit hinter der Linse laufen alle Strahlen durch einen Punkt, in cm
+  const A_MIN = 2, A_MAX = 16, A_START = 2;        // Abstand Blatt – Linse in cm
+  const ABSTAENDE = [4, 8, 10, 12, 16];            // Zeilen der ersten Tabelle
+  const NEBEN = [4, 2, 0];                         // wählbare Strahlen: cm neben der Mitte
+  const KLEINSTER = 0.1;                           // kleinster Fleck in cm (statt 0)
+  const WECHSEL_MS = 1200;                         // so lange bleibt der dritte Knick stehen, bevor Schritt 3 beginnt
+
+  // Größe des Lichtflecks in cm bei Abstand a (cm), eine Nachkommastelle
+  function fleck(a) { return Math.max(KLEINSTER, Math.round(BUENDEL * Math.abs(1 - a / TREFF) * 10) / 10); }
+  // Knick eines Strahls, der k cm neben der Mitte auf die Linse trifft, in ganzen Grad
+  function knick(k) { return Math.round(Math.atan2(k, TREFF) * 180 / Math.PI); }
+  // Höhe eines Strahls (cm über der Mitte) im Abstand x hinter der Linse, wenn er in der Höhe h auftrifft
+  function hoehe(h, x) { return h * (1 - x / TREFF); }
+
+  /* ---------- Maße der Zeichnung (Einheiten der viewBox) ---------- */
+
+  const W = 566, LX = 100, CY = 160, S = 27.5;     // S: Einheiten je cm, waagerecht wie senkrecht
+  const X_AN = 6, X_ENDE = 562;                    // Anfang der Strahlen links, Ende rechts (letzter Schirm)
+  const ACHSE_Y = 304;
+  const HOEHEN = [4, 3, 2, 1, 0, -1, -2, -3, -4];  // die neun Strahlen, cm über der Mitte
+
+  const $ = id => document.getElementById(id);
+  const rund = x => Math.round(x * 100) / 100;
+  const komma = x => x.toFixed(1).replace('.', ',');
+  const schluessel = k => k === 0 ? 'mitte' : 'cm' + k;
+  function strahlName(k) { return k === 0 ? 'in der Mitte' : k + ' cm neben der Mitte'; }
+
+  /* ---------- Zustand ---------- */
+
+  // schritt 1 bis 3 · a: Abstand Blatt – Linse · flecke: gemessene Lichtflecke je Abstand ·
+  // strahl: gewählter Strahl (cm neben der Mitte) oder null · knicke: gemessene Knicke je Strahl
+  const z = {};
+  function leerZustand() {
+    Object.assign(z, { schritt: 1, a: A_START, flecke: {}, strahl: null, knicke: {}, weiterGemeldet: false });
+  }
+  leerZustand();
+
+  let zeiger = null, zugOrt = 0, zugWert = 0, reglerGehalten = false, wechselLauf = null;
+
+  function zahlFlecke() { return ABSTAENDE.filter(a => z.flecke[a] !== undefined).length; }
+  function zahlKnicke() { return NEBEN.filter(k => z.knicke[k] !== undefined).length; }
+  function amAnfang() { return z.schritt === 1 && z.a === A_START && zahlFlecke() === 0; }
+
+  function auftragText() {
+    if (z.schritt === 1) return 'Verschiebe das Blatt hinter der Linse. Miss, wie groß der Lichtfleck wird.';
+    if (z.schritt === 2) return 'Tippe auf einen Strahl. Miss, wie stark er abknickt.';
+    return 'Das sind deine Ergebnisse. Vergleiche die Lichtflecke und die Strahlen.' + (BRUECKE.aktiv ? ' Tippe dann auf „Weiter“.' : '');
+  }
+
+  /* ---------- Bedienung: Blatt ---------- */
+
+  // Stellt das Blatt auf a cm. fest: Das Blatt steht dort (losgelassen, Taste, Pfeiltaste) – dann füllt sich die Zeile.
+  function setzeAbstand(a, fest) {
+    if (z.schritt > 2) return;
+    a = Math.max(A_MIN, Math.min(A_MAX, Math.round(Number(a))));
+    if (isNaN(a)) return;
+    z.a = a;
+    if (fest) halteFest(); else zeichnen();
+  }
+
+  // Der erste Fund bleibt stehen. Sind alle fünf Zeilen gefüllt, beginnt Schritt 2.
+  function halteFest() {
+    if (z.schritt <= 2 && ABSTAENDE.indexOf(z.a) >= 0 && z.flecke[z.a] === undefined) {
+      z.flecke[z.a] = fleck(z.a);
+      if (z.schritt === 1 && zahlFlecke() === ABSTAENDE.length) {
+        z.schritt = 2;
+        BRUECKE.meilenstein('flecke_gemessen', fleckDaten());
+      }
+    }
+    zeichnen();
+  }
+
+  function fleckWerte() { const o = {}; ABSTAENDE.forEach(a => { o['cm' + a] = z.flecke[a]; }); return o; }
+  function knickWerte() { const o = {}; NEBEN.forEach(k => { o[schluessel(k)] = z.knicke[k]; }); return o; }
+  function fleckDaten() { return { messungen: ABSTAENDE.map(a => ({ abstand: a, lichtfleck: z.flecke[a] })), lichtfleck: fleckWerte() }; }
+  function knickDaten() { return { messungen: NEBEN.map(k => ({ neben_mitte: k, knick: z.knicke[k] })), knick: knickWerte() }; }
+
+  // Bildpunkte auf dem Schirm je cm
+  function cmWeite() { return S * $('bild').getBoundingClientRect().width / W; }
+
+  function zugBewegt(ev) {
+    if (ev.pointerId !== zeiger) return;
+    setzeAbstand(zugWert + (ev.clientX - zugOrt) / cmWeite(), false);
+  }
+  function zugEnde(ev) {
+    if (zeiger === null || (ev && ev.pointerId !== zeiger)) return;
+    zeiger = null;
+    window.removeEventListener('pointermove', zugBewegt);
+    window.removeEventListener('pointerup', zugEnde);
+    window.removeEventListener('pointercancel', zugEnde);
+    if (ev) halteFest();
+  }
+  function zugStart(ev) {
+    if (zeiger !== null || ev.button > 0 || z.schritt > 2) return;
+    zeiger = ev.pointerId;
+    zugOrt = ev.clientX;
+    zugWert = z.a;
+    window.addEventListener('pointermove', zugBewegt);
+    window.addEventListener('pointerup', zugEnde);
+    window.addEventListener('pointercancel', zugEnde);
+  }
+  function blattTaste(ev) {
+    const vor = ev.key === 'ArrowRight' || ev.key === 'ArrowUp', zur = ev.key === 'ArrowLeft' || ev.key === 'ArrowDown';
+    if (vor || zur) { ev.preventDefault(); setzeAbstand(z.a + (vor ? 1 : -1), true); }
+    else if (ev.key === 'Home') { ev.preventDefault(); setzeAbstand(A_MIN, true); }
+    else if (ev.key === 'End') { ev.preventDefault(); setzeAbstand(A_MAX, true); }
+  }
+
+  /* ---------- Bedienung: Strahl, nächster Schritt, Zurücksetzen ---------- */
+
+  // Der gewählte Strahl bleibt gewählt, bis ein anderer angetippt wird.
+  function waehleStrahl(k) {
+    if (z.schritt !== 2 || NEBEN.indexOf(k) < 0) return;
+    z.strahl = k;
+    if (z.knicke[k] === undefined) {
+      z.knicke[k] = knick(k);
+      if (zahlKnicke() === NEBEN.length) {
+        BRUECKE.meilenstein('strahlen_gemessen', knickDaten());
+        clearTimeout(wechselLauf);
+        wechselLauf = setTimeout(zeigeErgebnisse, WECHSEL_MS);
+      }
+    }
+    zeichnen();
+  }
+
+  function zeigeErgebnisse() {
+    clearTimeout(wechselLauf); wechselLauf = null;
+    if (z.schritt !== 2 || zahlKnicke() !== NEBEN.length) return;
+    zugEnde(null);
+    z.schritt = 3;
+    z.strahl = null;
+    zeichnen();
+    nachOben();
+  }
+
+  // „Weiter“ auf dem letzten Schirm gibt es nur mit der Brücke: Das Spiel wartet auf diese Meldung.
+  function weiter() {
+    if (!BRUECKE.aktiv || z.schritt !== 3 || z.weiterGemeldet) return;
+    z.weiterGemeldet = true;
+    BRUECKE.meilenstein('ergebnisse_fertig', { lichtfleck: fleckWerte(), knick: knickWerte() });
+    zeichnen();
+  }
+
+  // Stellt den Zustand nach dem Laden wieder her; die Meilensteine können danach erneut eintreten.
+  function zuruecksetzen() {
+    zugEnde(null);
+    reglerGehalten = false;
+    clearTimeout(wechselLauf); wechselLauf = null;
+    leerZustand();
+    zeichnen();
+    nachOben();
+  }
+
+  function nachOben() { if (window.scrollY > 0) { try { window.scrollTo(0, 0); } catch (f) { /* ältere Browser */ } } }
+
+  /* ---------- Darstellung ---------- */
+
+  let fs = 16.5, fz = 13.8;             // Schriftgrößen in der Zeichnung, in Einheiten der viewBox
+
+  // Beschriftungen mindestens 14 px auf dem Schirm, Ziffern der Achse mindestens 12 px.
+  function passeSchriftAn() {
+    const svg = $('bild'), w = svg.getBoundingClientRect().width;
+    if (!w) return;
+    fs = Math.max(15, Math.ceil(14.5 * W / w * 10) / 10);
+    fz = Math.max(12.5, Math.ceil(12.1 * W / w * 10) / 10);
+    svg.style.setProperty('--fs', fs + 'px');
+    svg.style.setProperty('--fz', fz + 'px');
+  }
+
+  function achseSvg() {
+    let s = '<line class="achse" x1="' + LX + '" y1="' + ACHSE_Y + '" x2="' + rund(LX + A_MAX * S) + '" y2="' + ACHSE_Y + '"/>';
+    for (let i = 0; i <= A_MAX; i++) {
+      const x = rund(LX + i * S), gross = i % 2 === 0;
+      s += '<line class="achse" x1="' + x + '" y1="' + ACHSE_Y + '" x2="' + x + '" y2="' + (ACHSE_Y + (gross ? 7 : 4)) + '"/>';
+      if (gross) s += '<text class="ziffer" x="' + x + '" y="' + rund(ACHSE_Y + 8 + fz * 0.82) + '" text-anchor="middle">' + i + '</text>';
+    }
+    return s + '<text class="ziffer" x="' + (LX - 16) + '" y="' + rund(ACHSE_Y + 8 + fz * 0.82) + '" text-anchor="end">cm</text>';
+  }
+
+  // Die neun Strahlen. In Schritt 1 und 2 enden sie am Blatt, auf dem letzten Schirm laufen sie bis zum Rand.
+  function strahlenSvg() {
+    const ende = z.schritt === 3 ? (X_ENDE - LX) / S : z.a;
+    return HOEHEN.map(function (h) {
+      const k = NEBEN.indexOf(h) >= 0 ? h : -1;
+      const klasse = z.schritt === 1 ? '' : z.schritt === 3 ? (k >= 0 ? ' gewaehlt' : ' blass')
+                   : k < 0 ? ' blass' : k === z.strahl ? ' gewaehlt' : ' waehlbar';
+      return '<polyline class="strahl' + klasse + '" data-h="' + h + '" points="' + punkte(h, ende) + '"/>';
+    }).join('');
+  }
+  function punkte(h, ende) {
+    const y = rund(CY - h * S);
+    return X_AN + ',' + y + ' ' + LX + ',' + y + ' ' + rund(LX + ende * S) + ',' + rund(CY - hoehe(h, ende) * S);
+  }
+
+  // Gestrichelt der Weg ohne Linse, darüber der Knick in Grad. Das Feld liegt über dem gestrichelten
+  // Weg und endet, bevor der nächste rote Strahl darüber hineinläuft, und vor dem Blatt.
+  function knickSvg(k, grenze) {
+    const y = CY - k * S, bw = rund(2.15 * fs), bh = rund(1.3 * fs);
+    let rechts = 99;
+    if (k < NEBEN[0]) rechts = Math.min(rechts, TREFF * S * (1 - (k * S + 3 + bh) / ((k + 2) * S)) - 3);
+    rechts = Math.max(bw, Math.min(rechts, grenze - 4));
+    const weg = Math.max(rechts, Math.min(4.6 * S, grenze - 2));
+    return '<line class="ohne-linse" x1="' + LX + '" y1="' + rund(y) + '" x2="' + rund(LX + weg) + '" y2="' + rund(y) + '"/>'
+         + '<rect class="knick-feld" x="' + rund(LX + rechts - bw) + '" y="' + rund(y - 3 - bh) + '" width="' + bw + '" height="' + bh + '" rx="5"/>'
+         + '<text class="knick-zahl" data-knick="' + k + '" x="' + rund(LX + rechts - bw / 2) + '" y="' + rund(y - 3 - bh / 2) + '" dy="0.35em" text-anchor="middle">' + knick(k) + '°</text>';
+  }
+
+  // Schritt 2: die drei wählbaren Strahlen zum Antippen (Finger, Maus, Tastatur)
+  function trefferSvg() {
+    return NEBEN.map(function (k) {
+      const y = rund(CY - k * S);
+      return '<g class="treffer" data-strahl="' + k + '" tabindex="0" role="button" aria-pressed="' + (z.strahl === k) + '" aria-label="Strahl ' + strahlName(k) + '">'
+           + '<polyline class="flaeche" points="' + punkte(k, z.a) + '"/><circle class="ring" cx="' + (X_AN + 12) + '" cy="' + y + '" r="8"/></g>';
+    }).join('');
+  }
+
+  // Das Blatt von vorn: 10 cm breit, der kleinere Fleck ist heller.
+  function fleckBild(a) {
+    const d = fleck(a), t = Math.pow(Math.max(0, Math.min(1, 1 - d / 6.4)), 0.8);
+    const r = Math.max(2.4, d * 5), mix = (u, v) => Math.round(u + (v - u) * t);
+    const farbe = 'rgb(' + mix(150, 255) + ',' + mix(124, 232) + ',' + mix(46, 96) + ')';
+    return '<svg class="fleckbild" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Blatt von vorn bei ' + a + ' cm: Lichtfleck ' + komma(d) + ' cm">'
+         + (t > 0.7 ? '<circle cx="50" cy="50" r="' + rund(r + 3) + '" fill="' + farbe + '" opacity="' + rund((t - 0.7) * 1.4) + '"/>' : '')
+         + '<circle cx="50" cy="50" r="' + rund(r) + '" fill="' + farbe + '"/></svg>';
+  }
+
+  function vornHtml() {
+    if (z.schritt === 3) {
+      return ABSTAENDE.map(a => '<figure>' + fleckBild(a) + '<figcaption>' + a + ' cm</figcaption></figure>').join('');
+    }
+    return '<span class="vorn-name">Das Blatt von vorn:</span>' + fleckBild(z.a)
+         + '<span class="vorn-wert">Lichtfleck <b>' + komma(fleck(z.a)) + ' cm</b></span>';
+  }
+
+  function tabelle1Html() {
+    return ABSTAENDE.map(function (a) {
+      const da = z.flecke[a] !== undefined;
+      return '<tr data-abstand="' + a + '"' + (z.schritt < 3 && z.a === a ? ' class="current-row"' : '') + '><td>' + a + ' cm</td><td'
+           + (da ? '>' + komma(z.flecke[a]) + ' cm' : ' class="offen">…') + '</td></tr>';
+    }).join('');
+  }
+
+  // Die zweite Tabelle gibt es erst ab Schritt 2.
+  function spaeterHtml() {
+    if (z.schritt < 2) return '';
+    return (z.schritt === 2 ? '<p class="satz" id="satz2">Eine Zeile füllt sich, wenn du den Strahl antippst.</p>' : '')
+      + '<section class="card table-wrap"><table class="t2"><thead><tr><th scope="col">Strahl trifft die Linse</th><th scope="col">Knick</th></tr></thead><tbody id="tabelle2">'
+      + NEBEN.map(function (k) {
+          const da = z.knicke[k] !== undefined;
+          return '<tr data-strahl="' + k + '"' + (z.schritt === 2 && z.strahl === k ? ' class="current-row"' : '') + '><td>' + strahlName(k) + '</td><td'
+               + (da ? '>' + z.knicke[k] + '°' : ' class="offen">…') + '</td></tr>';
+        }).join('') + '</tbody></table></section>';
+  }
+
+  function leisteHtml() {
+    return (z.schritt === 3 && BRUECKE.aktiv ? '<button type="button" class="taste haupt" id="tasteWeiter"' + (z.weiterGemeldet ? ' disabled' : '') + '>Weiter</button>' : '')
+         + '<button type="button" class="taste" id="tasteZurueck"' + (amAnfang() ? ' disabled' : '') + '>Zurücksetzen</button>';
+  }
+
+  const merk = new WeakMap();
+  function fuelle(id, html) {
+    const el = $(id);
+    if (merk.get(el) === html) return;
+    const akt = document.activeElement;
+    const wahl = akt && el.contains(akt) ? (akt.id ? '#' + akt.id : akt.dataset.strahl !== undefined ? '[data-strahl="' + akt.dataset.strahl + '"]' : '') : '';
+    el.innerHTML = html;
+    merk.set(el, html);
+    if (wahl) { const neu = el.querySelector(wahl); if (neu && !neu.disabled) neu.focus(); }
+  }
+  function setzeText(el, text) { if (el.textContent !== text) el.textContent = text; }
+
+  function zeichnen() {
+    const mitBlatt = z.schritt < 3, bx = rund(LX + z.a * S);
+    passeSchriftAn();
+
+    setzeText($('auftrag'), auftragText());
+    $('haupt').dataset.schritt = z.schritt;
+
+    // Bild
+    $('bild').setAttribute('aria-label', mitBlatt
+      ? 'Zeichnung: Licht fällt von links auf eine Linse. Dahinter steht ein Blatt, die Strahlen enden am Blatt.'
+      : 'Zeichnung: Licht fällt von links auf eine Linse. Drei Strahlen sind rot, an jedem steht sein Knick.');
+    fuelle('achse', achseSvg());
+    fuelle('strahlen', strahlenSvg());
+    const blatt = $('blatt'), schild = $('blattSchild');
+    blatt.toggleAttribute('hidden', !mitBlatt);
+    schild.toggleAttribute('hidden', !mitBlatt);
+    blatt.setAttribute('transform', 'translate(' + bx + ' 0)');
+    blatt.setAttribute('aria-valuenow', z.a);
+    blatt.setAttribute('aria-valuetext', z.a + ' cm');
+    schild.setAttribute('x', rund(Math.min(W - 2.2 * fs, Math.max(bx + 4, LX + 3.1 * fs))));
+    fuelle('knick', z.schritt === 3 ? NEBEN.map(k => knickSvg(k, 1e9)).join('')
+                  : z.schritt === 2 && z.strahl !== null ? knickSvg(z.strahl, z.a * S) : '');
+    fuelle('treffer', z.schritt === 2 ? trefferSvg() : '');
+    const vorn = $('vorn');
+    vorn.classList.toggle('alle', z.schritt === 3);
+    fuelle('vorn', vornHtml());
+
+    // Bedienung
+    $('abstandKarte').hidden = !mitBlatt;
+    $('satz1').hidden = z.schritt !== 1;
+    setzeText($('reglerWert'), z.a + ' cm');
+    const regler = $('regler');
+    if (Number(regler.value) !== z.a) regler.value = z.a;
+    regler.setAttribute('aria-valuetext', z.a + ' cm');
+    $('tasteMinus').disabled = z.a <= A_MIN;
+    $('tastePlus').disabled = z.a >= A_MAX;
+    fuelle('tabelle1', tabelle1Html());
+    fuelle('spaeter', spaeterHtml());
+    fuelle('leiste', leisteHtml());
+
+    BRUECKE.melde();
+  }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'lichtfleck', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    return { schritt: z.schritt, abstand: z.a, lichtfleck: fleck(z.a), abstaende_gemessen: zahlFlecke(),
+             strahl: z.strahl === null ? -1 : z.strahl, strahlen_gemessen: zahlKnicke() };
+  });
+
+  /* ---------- Ereignisse ---------- */
+
+  $('bedien').addEventListener('click', function (ev) {
+    const b = ev.target.closest && ev.target.closest('button');
+    if (!b || b.disabled) return;
+    if (b.id === 'tasteMinus') setzeAbstand(z.a - 1, true);
+    else if (b.id === 'tastePlus') setzeAbstand(z.a + 1, true);
+    else if (b.id === 'tasteWeiter') weiter();
+    else if (b.id === 'tasteZurueck') zuruecksetzen();
+  });
+
+  // Regler: Beim Schieben folgt das Blatt, beim Loslassen (und mit der Tastatur sofort) steht es.
+  $('regler').addEventListener('pointerdown', function () { reglerGehalten = true; });
+  $('regler').addEventListener('input', function () { setzeAbstand(this.value, !reglerGehalten); });
+  $('regler').addEventListener('change', function () { reglerGehalten = false; setzeAbstand(this.value, true); });
+  function reglerLos() { if (reglerGehalten) { reglerGehalten = false; halteFest(); } }
+  window.addEventListener('pointerup', reglerLos);
+  window.addEventListener('pointercancel', reglerLos);
+
+  // Das Blatt: Maus, Finger, Tastatur. Beim Ziehen mit dem Finger rollt die Seite nicht mit.
+  const bild = $('bild');
+  function amBlatt(ev) { return ev.target.closest && ev.target.closest('#blatt'); }
+  function amStrahl(ev) { return ev.target.closest && ev.target.closest('.treffer'); }
+  // Ein Strahl zählt schon beim Loslassen des Zeigers als angetippt: Nach einer Wischgeste am Regler
+  // kann der Browser den Klick des nächsten Fingertipps verschlucken. Der Klick zählt weiterhin.
+  let tippStart = null;
+  bild.addEventListener('pointerdown', function (ev) {
+    if (amBlatt(ev)) { tippStart = null; zugStart(ev); return; }
+    const t = amStrahl(ev);
+    tippStart = t && !(ev.button > 0) ? { id: ev.pointerId, k: Number(t.dataset.strahl), x: ev.clientX, y: ev.clientY } : null;
+  });
+  bild.addEventListener('pointerup', function (ev) {
+    const s = tippStart, t = amStrahl(ev);
+    tippStart = null;
+    if (s && t && ev.pointerId === s.id && Number(t.dataset.strahl) === s.k
+        && Math.abs(ev.clientX - s.x) < 10 && Math.abs(ev.clientY - s.y) < 10) waehleStrahl(s.k);
+  });
+  bild.addEventListener('pointercancel', function () { tippStart = null; });
+  bild.addEventListener('touchstart', function (ev) { if (amBlatt(ev)) ev.preventDefault(); }, { passive: false });
+  bild.addEventListener('contextmenu', function (ev) { if (amBlatt(ev)) ev.preventDefault(); });
+  bild.addEventListener('keydown', function (ev) {
+    if (amBlatt(ev)) { blattTaste(ev); return; }
+    const t = amStrahl(ev);
+    if (t && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); waehleStrahl(Number(t.dataset.strahl)); }
+  });
+  bild.addEventListener('click', function (ev) {
+    const t = amStrahl(ev);
+    if (t) waehleStrahl(Number(t.dataset.strahl));
+  });
+
+  window.addEventListener('resize', zeichnen);
+  // Die Schrift in der Zeichnung richtet sich nach der Breite des Bildes. Die ändert sich auch ohne
+  // Fensteränderung, etwa wenn nach dem Laden ein Rollbalken dazukommt.
+  let bildBreite = 0;
+  function breiteGeprueft() {
+    const w = Math.round(bild.getBoundingClientRect().width);
+    if (w && w !== bildBreite) { bildBreite = w; zeichnen(); }
+  }
+  if (window.ResizeObserver) new ResizeObserver(breiteGeprueft).observe(bild);
+  window.addEventListener('load', breiteGeprueft);
+
+  zeichnen();
+  BRUECKE.start();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
