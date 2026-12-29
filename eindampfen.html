@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: eindampfen
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "eindampfen", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "eindampfen", typ: "zustand",
+    daten: { probe, laeuft, eingedampft, gewogen } }
+      bei Änderung, höchstens 4 je Sekunde.
+      probe        "" | "destilliert" | "leitung" | "mineral_a" | "mineral_b": die gewählte Probe
+      laeuft       1 solange eine Probe eingedampft oder eine Schale zur Waage getragen wird,
+                   sonst 0
+      eingedampft  Zahl der Proben, die eingedampft sind (0 bis 4; gewogene zählen mit)
+      gewogen      Zahl der Proben, deren Rückstand in der Tabelle steht (0 bis 4)
+  { bruecke: 1, sim: "eindampfen", typ: "meilenstein", id: "vier_proben",
+    daten: { destilliert, leitung, mineral_a, mineral_b } }
+      Sobald alle vier Werte in der Tabelle „Messwerte“ stehen. Die vier Werte sind die
+      Rückstände in mg, als Zahlen (0, 250, 320, 1500).
+  Die Sim meldet nur, was eingedampft und gewogen wurde.
+  Die Taste „Zurücksetzen“ stellt den Zustand nach dem Laden wieder her, auch mitten im
+  Eindampfen oder Wiegen: keine Probe gewählt, alle Proben unverbraucht, Tabelle ohne Werte.
+  Danach kann der Meilenstein erneut eintreten; er wird dann erneut gemeldet.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { ... } }
+      Die Sim kennt keine Vorgaben. Alle Schlüssel werden übergangen (auch fuehrung und
+      merksaetze: Die Sim hat keine Führung und keine Karte „Was ich jetzt weiß“).
+
+WERTE (ausgedacht, realistisch; je 1 Liter)
+  destilliertes Wasser 0 mg · Leitungswasser 250 mg · Mineralwasser A 320 mg ·
+  Mineralwasser B 1500 mg.
+
+FACHLICHE FESTLEGUNG (nicht auf dem Schirm)
+  Der Rückstand ist kleiner als die Summe der Inhaltsstoffe auf einem Etikett, weil sich
+  Hydrogencarbonat beim Eindampfen teilweise zersetzt und Kohlenstoffdioxid entweicht.
+  Deshalb kein Vergleich der Summen in der Sim.
+
+ABLAUF (ein Auftrag auf einmal)
+  Die Auftragszeile steht oben über die ganze Breite und ist die einzige Stelle mit
+  Anweisungen. Unter dem Bild steht immer nur die Taste des aktuellen Schritts.
+  Probe wählen:        „Wähle eine Probe und dampfe sie ein.“  Taste „Eindampfen“
+                       Zeitraffer von 5 s: Das Wasser wird weniger, die Heizplatte ist an.
+                       Währenddessen sind die Probentasten gesperrt.
+  Probe eingedampft:   „Wiege den Rückstand.“  Taste „Wiegen“
+                       Die Schale kommt auf die Waage (1,2 s), der Wert steht in der Tabelle.
+  alle vier gewogen:   „Das sind deine Messwerte. Übertrage sie auf dein Blatt.“
+                       Kurz nach der letzten Wägung (1,2 s) zeigt das Bild alle vier Schalen
+                       mit ihren Werten nebeneinander.
+  Die Reihenfolge der Proben ist frei. Eine eingedampfte Probe bleibt eingedampft, auch wenn
+  zwischendurch eine andere gewählt wird.
+  Die Menge des weißen Rückstands in der Schale wächst mit der Masse (Fläche im Bild
+  proportional zur Masse).
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wasserproben eindampfen</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --leise: #b5bbd3;
+    --blue: #4a9eff;
+    --yellow: #f5c842;
+    --blatt: #f8f9fc;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 10px 16px 20px;
+  }
+
+  button { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+  .seite { width: 100%; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 14px 10px;
+    background: #2b2817;
+    border: 1.5px solid var(--yellow);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  h1 { font-size: 15px; font-weight: 600; line-height: 1.25; color: var(--yellow); }
+  .auftrag-text { font-size: 20px; font-weight: 650; line-height: 1.3; color: var(--text); text-wrap: balance; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; min-width: 0; }
+  .spalte { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; min-width: 0; }
+  .card-titel { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; margin-bottom: 6px; }
+
+  /* TASTEN */
+  .tasten { display: flex; flex-wrap: wrap; gap: 6px; }
+  .taste {
+    min-height: 46px;
+    min-width: 44px;
+    padding: 6px 14px;
+    border-radius: 9px;
+    border: 1.5px solid #3a4160;
+    background: var(--surface2);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .taste[aria-pressed="true"] { border-color: var(--blue); background: #24487a; color: #fff; }
+  .taste:disabled { opacity: 0.42; cursor: default; }
+  .taste:disabled[aria-pressed="true"] { opacity: 0.85; }
+  .taste:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .taste.haupt { border-color: var(--yellow); background: #3a3414; padding-left: 26px; padding-right: 26px; }
+  @media (hover: hover) { .taste:not(:disabled):not([aria-pressed="true"]):hover { border-color: var(--blue); } }
+
+  .reset-row { display: flex; justify-content: flex-start; }
+  .taste.zurueck { padding: 6px 20px; font-weight: 500; font-size: 15px; background: transparent; }
+
+  /* BILD: Heizplatte und Waage nebeneinander, darunter die Taste des aktuellen Schritts */
+  .bild-karte { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  svg.zeichnung {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 auto;
+    background: var(--blatt);
+    border-radius: 8px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  svg text { font-family: var(--font); }
+  .schild { fill: #111; font-weight: 600; font-size: var(--fs, 15px); }
+  .anzeige-zahl { fill: #9be7a8; font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums; }
+  .schritt { display: flex; justify-content: center; min-height: 46px; }
+
+  /* LETZTER SCHIRM: alle vier Schalen mit ihren Werten nebeneinander */
+  .uebersicht { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .probe-karte {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 8px 4px 8px; border-radius: 8px; background: var(--blatt); color: #111; text-align: center;
+    border: 3px solid transparent;
+  }
+  .probe-karte.gewaehlt { border-color: var(--yellow); }
+  .probe-karte svg { display: block; width: 100%; max-width: 170px; height: auto; }
+  .probe-name { font-size: 15px; font-weight: 600; line-height: 1.2; min-height: 2.4em; display: flex; align-items: center; }
+  .probe-wert { font-size: 20px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+  /* TABELLE */
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th, td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; font-variant-numeric: tabular-nums; }
+  thead th { height: 32px; font-size: 15px; font-weight: 600; background: var(--surface2); }
+  thead th:last-child { width: 36%; }
+  td { height: 36px; font-size: 16px; line-height: 1.2; }
+  tbody tr.current-row td { background: rgba(245,200,66,0.10); font-weight: 700; }
+  tbody tr.current-row td:first-child { box-shadow: inset 3px 0 0 var(--yellow); }
+
+  /* Schmale Fenster: alles untereinander */
+  @media (max-width: 759px) {
+    body { padding-left: 10px; padding-right: 10px; }
+    .card { padding: 10px; }
+    .bild-karte { padding: 6px; }
+    .auftrag-text { font-size: 18px; }
+    .taste { font-size: 15px; padding-left: 12px; padding-right: 12px; }
+    .taste.haupt { font-size: 16px; padding-left: 26px; padding-right: 26px; }
+    .uebersicht { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  /* Breite Fenster: links Probentasten und Bild, rechts die Tabelle. Das Bild wird nie höher,
+     als das Fenster Platz lässt. */
+  @media (min-width: 760px) {
+    main { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+    svg.zeichnung { max-width: calc((100vh - 380px) * 1.7557); }
+  }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knappe Ränder, die Seite passt samt Fußzeile
+     ohne Rollen in 816 × 570. */
+  @media (min-width: 760px) and (max-height: 760px) {
+    body { padding: 6px 8px 2px; }
+    .seite, main, .spalte { gap: 6px; }
+    .auftrag { top: 6px; padding: 5px 12px 6px; gap: 0; }
+    h1 { font-size: 14px; }
+    .auftrag-text { font-size: 18px; }
+    .card { padding: 6px 8px; }
+    .bild-karte { padding: 6px; gap: 6px; }
+    .card-titel { font-size: 14px; margin-bottom: 3px; }
+    .taste { min-height: 44px; padding-left: 12px; padding-right: 12px; }
+    .taste.haupt { padding-left: 26px; padding-right: 26px; }
+    .schritt { min-height: 44px; }
+    svg.zeichnung { max-width: calc((100vh - 312px) * 1.7557); }
+    .probe-karte { padding: 6px 3px; }
+    .probe-name { font-size: 14px; }
+    td { height: 32px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="auftrag">
+  <h1>Wasserproben eindampfen</h1>
+  <p class="auftrag-text" id="auftrag" role="status" aria-live="polite"></p>
+</header>
+
+<main>
+  <div class="spalte">
+    <div class="card">
+      <span class="card-titel" id="titelProbe">Probe (je 1 Liter)</span>
+      <div class="tasten" id="proben" role="group" aria-labelledby="titelProbe"></div>
+    </div>
+    <div class="card bild-karte">
+      <svg class="zeichnung" id="bild" viewBox="0 0 460 262" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Heizplatte und Waage"></svg>
+      <div class="schritt" id="schritt"></div>
+      <div class="uebersicht" id="uebersicht" hidden></div>
+    </div>
+  </div>
+  <div class="spalte">
+    <div class="card">
+      <span class="card-titel" id="titelTabelle">Messwerte</span>
+      <table aria-labelledby="titelTabelle">
+        <thead><tr><th scope="col">Probe (1 Liter)</th><th scope="col">Rückstand</th></tr></thead>
+        <tbody id="tabelle"></tbody>
+      </table>
+    </div>
+    <div class="reset-row"><button type="button" class="taste zurueck" id="zurueck" disabled>Zurücksetzen</button></div>
+  </div>
+</main>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Werte (Auftrag): Rückstand in mg je 1 Liter ---------- */
+  var PROBEN = [
+    { id: 'destilliert', name: 'destilliertes Wasser', mg: 0 },
+    { id: 'leitung',     name: 'Leitungswasser',       mg: 250 },
+    { id: 'mineral_a',   name: 'Mineralwasser A',      mg: 320 },
+    { id: 'mineral_b',   name: 'Mineralwasser B',      mg: 1500 }
+  ];
+  var DAUER_DAMPF = 5000;                      // Zeitraffer des Eindampfens in ms
+  var DAUER_WIEGE = 1200;                      // Schale zur Waage tragen und ablesen
+  var PAUSE_SCHLUSS = 1200;                    // so lange bleibt die letzte Wägung stehen
+  var TAKT = 40;
+
+  var AUFTRAG = {
+    waehle: 'Wähle eine Probe und dampfe sie ein.',
+    wiege: 'Wiege den Rückstand.',
+    fertig: 'Das sind deine Messwerte. Übertrage sie auf dein Blatt.'
+  };
+
+  var ruhig = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /* ---------- Zustand ----------
+     stand je Probe: "voll" → "eingedampft" → "gewogen" */
+  var zustand, lauf = null;
+  function amAnfang() {
+    if (lauf !== null) { clearTimeout(lauf); lauf = null; }
+    zustand = { probe: null, stand: {}, vorgang: null, p: 0, start: 0, schluss: false, gemeldet: false };
+    PROBEN.forEach(function (x) { zustand.stand[x.id] = 'voll'; });
+  }
+  function zahl(staende) { return PROBEN.filter(function (x) { return staende.indexOf(zustand.stand[x.id]) >= 0; }).length; }
+  function alleGewogen() { return zahl(['gewogen']) === PROBEN.length; }
+
+  function $(id) { return document.getElementById(id); }
+  function el(name, attr, eltern, text) {
+    var e = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (var k in attr) e.setAttribute(k, attr[k]);
+    if (text !== undefined) e.textContent = text;
+    if (eltern) eltern.appendChild(e);
+    return e;
+  }
+
+  /* ---------- Tasten ---------- */
+  PROBEN.forEach(function (x) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'taste'; b.textContent = x.name;
+    b.setAttribute('data-probe', x.id); b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', function () { waehle(x); });
+    $('proben').appendChild(b);
+  });
+  $('zurueck').addEventListener('click', zuruecksetzen);
+
+  /* ---------- Bedienung ---------- */
+  function waehle(x) {
+    if (zustand.vorgang) return;
+    zustand.probe = x;
+    zeige();
+  }
+
+  function beginne(art) {
+    var x = zustand.probe;
+    if (!x || zustand.vorgang) return;
+    if (art === 'dampf' && zustand.stand[x.id] !== 'voll') return;
+    if (art === 'wiege' && zustand.stand[x.id] !== 'eingedampft') return;
+    zustand.vorgang = art; zustand.p = 0; zustand.start = performance.now();
+    if (ruhig) { beende(); return; }
+    zeige();
+    lauf = setTimeout(schritt, TAKT);
+  }
+
+  /* Der Fortschritt folgt der vergangenen Zeit; der Zeitgeber läuft auch in einem verdeckten Fenster. */
+  function schritt() {
+    lauf = null;
+    var dauer = zustand.vorgang === 'dampf' ? DAUER_DAMPF : DAUER_WIEGE;
+    zustand.p = Math.min(1, (performance.now() - zustand.start) / dauer);
+    if (zustand.p >= 1) { beende(); return; }
+    male();
+    lauf = setTimeout(schritt, TAKT);
+  }
+
+  function beende() {
+    var x = zustand.probe, art = zustand.vorgang;
+    zustand.vorgang = null; zustand.p = 0;
+    zustand.stand[x.id] = art === 'dampf' ? 'eingedampft' : 'gewogen';
+    if (art === 'wiege' && alleGewogen()) {
+      if (ruhig) zustand.schluss = true;
+      else lauf = setTimeout(function () { lauf = null; zustand.schluss = true; zeige(); }, PAUSE_SCHLUSS);
+    }
+    zeige();
+    if (alleGewogen() && !zustand.gemeldet) {
+      zustand.gemeldet = true;
+      var daten = {};
+      PROBEN.forEach(function (y) { daten[y.id] = y.mg; });
+      BRUECKE.meilenstein('vier_proben', daten);
+    }
+  }
+
+  function zuruecksetzen() {
+    amAnfang();
+    zeige();
+  }
+
+  /* =====================================================================
+     BILD — reine Funktion von Probe, Stand, Vorgang und Fortschritt p.
+     viewBox 460 × 262: links die Heizplatte, rechts die Waage.
+     ===================================================================== */
+  var VB = 460;
+  var W = 62, T = 46;                          // halbe Breite und Tiefe der Schale
+  var RAND_Y = 96, PLATTE_Y = RAND_Y + T;      // Rand der Schale, Oberkante von Heizplatte und Waage
+  var X_HEIZ = 117, X_WAAGE = 343;
+  var WASSER_VOLL = 0.85;                      // Füllhöhe der vollen Schale als Anteil der Tiefe
+
+  function weich(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+  function teil(p, von, bis) { return Math.max(0, Math.min(1, (p - von) / (bis - von))); }
+
+  /* Höhe des Rückstands in der Schale: Die Fläche im Bild wächst mit der Masse. */
+  function rueckstandHoehe(mg) { return 0.5 * T * Math.pow(mg / 1500, 2 / 3); }
+
+  /* Teil der Schale (halbe Ellipse) unterhalb einer Füllhöhe, als Pfad */
+  function fuellung(cx, y, hoehe) {
+    var h = Math.max(0, Math.min(T, hoehe)), a0 = Math.asin((T - h) / T), d = '', n = 24, i, a;
+    for (i = 0; i <= n; i++) {
+      a = a0 + (Math.PI - 2 * a0) * i / n;
+      d += (i ? 'L' : 'M') + (cx + W * Math.cos(a)).toFixed(2) + ' ' + (y + T * Math.sin(a)).toFixed(2);
+    }
+    return d + 'Z';
+  }
+
+  /* Schale mit Wasser (Füllhöhe 0 bis 1) und Rückstand (Deckkraft 0 bis 1) */
+  function schale(b, cx, y, wasser, mg, deckkraft) {
+    el('path', { d: fuellung(cx, y, T), fill: '#dde5ec' }, b);
+    if (wasser > 0.005) el('path', { d: fuellung(cx, y, wasser * T), fill: '#a9d4f2' }, b);
+    if (mg > 0 && deckkraft > 0) {
+      el('path', { d: fuellung(cx, y, rueckstandHoehe(mg)), fill: '#ffffff', stroke: '#8f8a7c', 'stroke-width': 1.2,
+                   'stroke-linejoin': 'round', opacity: deckkraft, 'class': 'rueckstand' }, b);
+    }
+    el('path', { d: 'M' + (cx - W - 5) + ' ' + y + 'H' + (cx + W + 5), stroke: '#4a5a6a', 'stroke-width': 3, 'stroke-linecap': 'round', fill: 'none' }, b);
+    el('path', { d: 'M' + (cx - W) + ' ' + y + 'A' + W + ' ' + T + ' 0 0 0 ' + (cx + W) + ' ' + y, stroke: '#4a5a6a', 'stroke-width': 3, fill: 'none' }, b);
+  }
+
+  function male() {
+    var b = $('bild'), x = zustand.probe, art = zustand.vorgang, p = zustand.p;
+    var stand = x ? zustand.stand[x.id] : '';
+    var heizt = art === 'dampf';
+    b.textContent = '';
+
+    /* Heizplatte */
+    el('rect', { x: 37, y: PLATTE_Y, width: 160, height: 10, rx: 3, fill: heizt ? '#e2553d' : '#6f7c8c' }, b);
+    el('path', { d: 'M40 ' + (PLATTE_Y + 10) + 'H194L222 208H12Z', fill: '#c9d2dc', stroke: '#6f7c8c', 'stroke-width': 1.2 }, b);
+    el('text', { x: X_HEIZ, y: 181, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'class': 'schild', id: 'heizplatte' }, b,
+       'Heizplatte: ' + (heizt ? 'an' : 'aus'));
+
+    /* Waage */
+    var aufWaage = stand === 'gewogen' || (art === 'wiege' && p >= 0.62);
+    el('rect', { x: 263, y: PLATTE_Y, width: 160, height: 10, rx: 4, fill: '#8c98a8' }, b);
+    el('path', { d: 'M266 ' + (PLATTE_Y + 10) + 'H420L448 208H238Z', fill: '#c9d2dc', stroke: '#6f7c8c', 'stroke-width': 1.2 }, b);
+    el('rect', { x: 268, y: 161, width: 150, height: 38, rx: 6, fill: '#1f2937' }, b);
+    el('text', { x: X_WAAGE, y: 189, 'text-anchor': 'middle', 'class': 'anzeige-zahl', id: 'anzeige' }, b, (aufWaage ? x.mg : 0) + ' mg');
+    var t = el('text', { x: X_WAAGE, y: 226, 'text-anchor': 'middle', 'class': 'schild' }, b);
+    el('tspan', { x: X_WAAGE }, t, 'Schale schon');
+    el('tspan', { x: X_WAAGE, dy: '1.15em' }, t, 'abgezogen');
+
+    /* Schale der gewählten Probe */
+    if (x) {
+      var cx = X_HEIZ, y = RAND_Y, wasser = 0, deck = 1;
+      if (stand === 'voll' && !art) { wasser = WASSER_VOLL; deck = 0; }
+      if (art === 'dampf') { wasser = WASSER_VOLL * (1 - p); deck = teil(p, 0.72, 1); }
+      if (art === 'wiege') { var q = weich(teil(p, 0, 0.6)); cx = X_HEIZ + (X_WAAGE - X_HEIZ) * q; y = RAND_Y - 40 * Math.sin(Math.PI * q); }
+      if (stand === 'gewogen') cx = X_WAAGE;
+      schale(b, cx, y, wasser, x.mg, deck);
+
+      if (heizt) {                             // Dampf über der Schale
+        var staerke = 0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, p * 1.15));
+        [-30, 0, 30].forEach(function (dx, i) {
+          var hub = ((p * 9 + i * 0.37) % 1) * 14;
+          el('path', { d: 'M' + (X_HEIZ + dx) + ' ' + (82 - hub) + 'q7 -9 0 -18t0 -18', fill: 'none', stroke: '#93a2b3', 'stroke-width': 3,
+                       'stroke-linecap': 'round', opacity: (staerke * (1 - hub / 22)).toFixed(2), 'class': 'dampf' }, b);
+        });
+        el('text', { x: X_HEIZ, y: 24, 'text-anchor': 'middle', 'class': 'schild' }, b, 'Zeitraffer');
+      }
+    }
+
+    b.setAttribute('aria-label', bildtext(x, stand, art));
+  }
+
+  function bildtext(x, stand, art) {
+    if (!x) return 'Eine Heizplatte und eine Waage. Beide sind leer.';
+    var rest = x.mg > 0 ? 'In der Schale liegt ein weißer Rückstand.' : 'Die Schale ist leer.';
+    if (art === 'dampf') return x.name + ' wird auf der Heizplatte eingedampft. Das Wasser wird weniger.';
+    if (art === 'wiege') return 'Die Schale wird auf die Waage gestellt.';
+    if (stand === 'voll') return 'Eine Schale mit ' + x.name + ' steht auf der Heizplatte. Die Heizplatte ist aus.';
+    if (stand === 'eingedampft') return x.name + ' ist eingedampft. ' + rest + ' Die Schale steht auf der Heizplatte.';
+    return x.name + ': ' + rest + ' Die Schale steht auf der Waage. Die Waage zeigt ' + x.mg + ' mg. Die Schale ist schon abgezogen.';
+  }
+
+  /* Beschriftungen im Bild bleiben in jedem Fenster mindestens 14 px groß. */
+  function schriftgroesse() {
+    var breite = $('bild').getBoundingClientRect().width;
+    if (!breite) return;
+    $('bild').style.setProperty('--fs', Math.max(15, 14.5 * VB / breite).toFixed(2) + 'px');
+  }
+  window.addEventListener('resize', schriftgroesse);
+
+  /* Letzter Schirm: alle vier Schalen mit ihren Werten nebeneinander */
+  function maleUebersicht() {
+    var u = $('uebersicht');
+    u.textContent = '';
+    PROBEN.forEach(function (x) {
+      var k = document.createElement('div');
+      k.className = 'probe-karte' + (zustand.probe === x ? ' gewaehlt' : '');
+      k.setAttribute('data-probe-karte', x.id);
+      var s = el('svg', { viewBox: '0 0 150 64', role: 'img',
+                          'aria-label': x.mg > 0 ? 'Schale mit weißem Rückstand' : 'leere Schale' }, k);
+      schale(s, 75, 10, 0, x.mg, 1);
+      var n = document.createElement('span'); n.className = 'probe-name'; n.textContent = x.name; k.appendChild(n);
+      var w = document.createElement('span'); w.className = 'probe-wert'; w.textContent = x.mg + ' mg'; k.appendChild(w);
+      u.appendChild(k);
+    });
+  }
+
+  /* ---------- Anzeige ---------- */
+  function zeige() {
+    var x = zustand.probe, stand = x ? zustand.stand[x.id] : '', laeuft = !!zustand.vorgang;
+
+    $('auftrag').textContent = alleGewogen() ? AUFTRAG.fertig
+      : (stand === 'eingedampft' || zustand.vorgang === 'wiege') ? AUFTRAG.wiege : AUFTRAG.waehle;
+
+    [].forEach.call(document.querySelectorAll('button[data-probe]'), function (b) {
+      b.setAttribute('aria-pressed', x && b.getAttribute('data-probe') === x.id ? 'true' : 'false');
+      b.disabled = laeuft;
+    });
+    $('zurueck').disabled = !x;
+
+    /* Taste des aktuellen Schritts */
+    var s = $('schritt'), art = zustand.vorgang || (stand === 'voll' ? 'dampf' : stand === 'eingedampft' ? 'wiege' : '');
+    s.textContent = '';
+    if (art && !zustand.schluss) {
+      var t = document.createElement('button');
+      t.type = 'button'; t.className = 'taste haupt'; t.id = 'tasteSchritt';
+      t.textContent = art === 'dampf' ? 'Eindampfen' : 'Wiegen';
+      t.disabled = laeuft;
+      t.addEventListener('click', function () { beginne(art); });
+      s.appendChild(t);
+    }
+
+    var tb = $('tabelle');
+    tb.textContent = '';
+    PROBEN.forEach(function (y) {
+      var tr = document.createElement('tr');
+      if (y === x) tr.className = 'current-row';
+      tr.appendChild(document.createElement('td')).textContent = y.name;
+      tr.appendChild(document.createElement('td')).textContent = zustand.stand[y.id] === 'gewogen' ? y.mg + ' mg' : '';
+      tb.appendChild(tr);
+    });
+
+    $('bild').toggleAttribute('hidden', zustand.schluss);      // SVG kennt die Eigenschaft hidden nicht
+    s.toggleAttribute('hidden', zustand.schluss);
+    $('uebersicht').toggleAttribute('hidden', !zustand.schluss);
+    if (zustand.schluss) maleUebersicht(); else { $('uebersicht').textContent = ''; male(); schriftgroesse(); }
+    BRUECKE.melde();
+  }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'eindampfen', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    return { probe: zustand.probe ? zustand.probe.id : '', laeuft: zustand.vorgang ? 1 : 0,
+             eingedampft: zahl(['eingedampft', 'gewogen']), gewogen: zahl(['gewogen']) };
+  });
+
+  amAnfang();
+  zeige();
+  BRUECKE.start();
+})();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
