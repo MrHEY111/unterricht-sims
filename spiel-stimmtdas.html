@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stimmt das?</title>
+<style>
+/* <gemeinsam-css> */
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{--blau:#1f5fa0;--orange:#c2570c;--text:#1c2733;--leise:#4d5966;--rand:#cfdae5;--rot:#b3261e}
+html{-webkit-text-size-adjust:100%;overscroll-behavior:none}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:#f3f7fb;color:var(--text);font:clamp(18px,1.35vw,26px)/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button{font:inherit;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#app{flex:1;width:100%;max-width:var(--breite,1180px);margin:0 auto;padding:12px 14px 4px;display:flex;flex-direction:column;gap:14px}
+.kopf{background:var(--blau);color:#fff;border-radius:12px;min-height:64px;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.kopf h1{margin:0;font-size:clamp(20px,2.5vw,32px);line-height:1.25;font-weight:700}
+.kopf .rechts{font-size:clamp(18px,2.1vw,28px);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.karte{background:#fff;border:1px solid var(--rand);border-radius:12px;padding:18px 20px;min-width:0}
+.mitte{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px}
+.reihe{display:flex;flex-wrap:wrap;gap:12px}
+.reihe>.breit{flex:1 1 180px}
+.taste{min-height:54px;min-width:44px;padding:10px 22px;border:3px solid var(--blau);border-radius:12px;background:#fff;color:var(--blau);font-size:clamp(18px,1.9vw,26px);font-weight:700;line-height:1.2;cursor:pointer}
+.taste.voll,.taste[aria-pressed=true]{background:var(--blau);color:#fff}
+.taste.orange{border-color:var(--orange);color:var(--orange)}
+.taste.orange.voll{background:var(--orange);color:#fff}
+.taste.grau{border-color:#7b8691;color:var(--leise)}
+.taste.klein{min-height:44px;border-width:1.5px;font-size:16px;font-weight:600;padding:6px 16px}
+.taste:disabled{opacity:.4;cursor:default}
+.taste:focus-visible,[tabindex]:focus-visible,textarea:focus-visible{outline:3px solid #f0b400;outline-offset:2px}
+.blau{color:var(--blau)}.orangetext{color:var(--orange)}
+.leise{color:var(--leise)}
+h2{margin:0 0 8px;font-size:1.1em;line-height:1.3}
+p{margin:0}
+.stand{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 20px;font-weight:700;font-size:clamp(18px,1.8vw,26px)}
+.fuss{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto}
+.regel{font-size:clamp(18px,2vw,26px);line-height:1.45;max-width:34em}
+.thema{font-size:clamp(24px,3vw,40px);font-weight:700;line-height:1.2}
+.wahl{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px}
+.ende{display:grid;grid-template-columns:minmax(220px,1fr) 2.4fr;gap:14px;align-items:start}
+.ende .zahl{font-size:clamp(22px,2.4vw,34px);font-weight:700;margin:10px 0}
+.liste{list-style:none;margin:0;padding:0}
+.liste li{padding:10px 0;border-top:1px solid #dde5ec}
+.liste li:first-child{border-top:0}
+.liste b{font-size:1.1em}
+@media(max-width:700px){.ende{grid-template-columns:1fr}.kopf{padding:10px 14px}}
+.decke{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(20,30,40,.55)}
+.decke>div{background:#fff;border-radius:14px;padding:24px;max-width:460px;font-size:20px}
+.decke .reihe{margin-top:18px}
+@media(max-height:720px) and (min-width:701px){#app{gap:10px;padding-top:8px}.karte{padding:12px 18px}.mitte{gap:10px}.taste:not(.klein){min-height:48px;padding:7px 20px}.kopf{min-height:52px;padding:7px 18px}.fuss{gap:8px}}
+/* </gemeinsam-css> */
+:root{--breite:1860px}
+.aussage{font-size:clamp(26px,3.7vw,60px);font-weight:700;line-height:1.25;max-width:26em}
+.begruendung{font-size:clamp(20px,2.3vw,36px);line-height:1.35}
+.urteil{font-size:clamp(20px,2.1vw,32px);font-weight:700;margin-bottom:6px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+/* <spielsaetze> */
+const SAETZE = [
+ {
+  "satz": "stoffe-teilchen",
+  "titel": "Stoffe, Teilchen, Eigenschaften",
+  "begriffe": [
+   {
+    "begriff": "Stoff",
+    "umschreibung": "Material, aus dem ein Gegenstand besteht",
+    "sperrwoerter": [
+     "Material",
+     "Gegenstand",
+     "Holz",
+     "Löffel"
+    ]
+   },
+   {
+    "begriff": "Eigenschaft",
+    "umschreibung": "Härte, Farbe und Geruch sind Beispiele dafür",
+    "sperrwoerter": [
+     "Härte",
+     "Farbe",
+     "Stoff",
+     "prüfen"
+    ]
+   },
+   {
+    "begriff": "Steckbrief",
+    "umschreibung": "Darin sammelt man mehrere geprüfte Eigenschaften eines Stoffes",
+    "sperrwoerter": [
+     "Eigenschaft",
+     "Stoff",
+     "erkennen",
+     "sammeln"
+    ]
+   },
+   {
+    "begriff": "Löslichkeit",
+    "umschreibung": "Diese Eigenschaft prüft man mit Wasser: Bleibt es klar oder wird es trüb?",
+    "sperrwoerter": [
+     "Wasser",
+     "klar",
+     "Bodensatz",
+     "Zucker"
+    ]
+   },
+   {
+    "begriff": "Aggregatzustand",
+    "umschreibung": "Oberbegriff für fest, flüssig und gasförmig",
+    "sperrwoerter": [
+     "fest",
+     "flüssig",
+     "gasförmig",
+     "Temperatur"
+    ]
+   },
+   {
+    "begriff": "schmelzen",
+    "umschreibung": "Übergang von fest zu flüssig",
+    "sperrwoerter": [
+     "flüssig",
+     "Eis",
+     "warm",
+     "Schokolade"
+    ]
+   },
+   {
+    "begriff": "erstarren",
+    "umschreibung": "Übergang von flüssig zu fest",
+    "sperrwoerter": [
+     "fest",
+     "flüssig",
+     "kalt",
+     "gefrieren"
+    ]
+   },
+   {
+    "begriff": "kondensieren",
+    "umschreibung": "Übergang von gasförmig zu flüssig",
+    "sperrwoerter": [
+     "gasförmig",
+     "flüssig",
+     "Spiegel",
+     "Tropfen"
+    ]
+   },
+   {
+    "begriff": "sublimieren",
+    "umschreibung": "Übergang von fest direkt zu gasförmig",
+    "sperrwoerter": [
+     "fest",
+     "gasförmig",
+     "direkt",
+     "überspringen"
+    ]
+   },
+   {
+    "begriff": "Schmelztemperatur",
+    "umschreibung": "Bei Wasser beträgt sie 0 °C, bei Aluminium 660 °C",
+    "sperrwoerter": [
+     "fest",
+     "flüssig",
+     "Grad",
+     "Eis"
+    ]
+   },
+   {
+    "begriff": "Siedetemperatur",
+    "umschreibung": "Bei Wasser beträgt sie etwa 100 °C",
+    "sperrwoerter": [
+     "kochen",
+     "hundert",
+     "Wasser",
+     "gasförmig"
+    ]
+   },
+   {
+    "begriff": "Masse",
+    "umschreibung": "Man misst sie mit der Waage",
+    "sperrwoerter": [
+     "Waage",
+     "Gramm",
+     "wiegen",
+     "schwer"
+    ]
+   },
+   {
+    "begriff": "Volumen",
+    "umschreibung": "Raum, den ein Körper einnimmt, zum Beispiel in cm³",
+    "sperrwoerter": [
+     "Raum",
+     "Kubikzentimeter",
+     "groß",
+     "Dichte"
+    ]
+   },
+   {
+    "begriff": "Dichte",
+    "umschreibung": "Masse geteilt durch Volumen",
+    "sperrwoerter": [
+     "Masse",
+     "Volumen",
+     "schwer",
+     "schwimmen"
+    ]
+   },
+   {
+    "begriff": "Teilchen",
+    "umschreibung": "Im Modell sind es kleine Kugeln, aus denen ein Stoff aufgebaut ist",
+    "sperrwoerter": [
+     "Kugel",
+     "Modell",
+     "klein",
+     "Abstand"
+    ]
+   },
+   {
+    "begriff": "verdunsten",
+    "umschreibung": "Eine Pfütze trocknet, obwohl das Wasser nicht siedet",
+    "sperrwoerter": [
+     "Pfütze",
+     "trocknen",
+     "Wasser",
+     "Luft"
+    ]
+   }
+  ],
+  "aussagen": [
+   {
+    "aussage": "Ein schweres Stück besteht immer aus einem Stoff mit großer Dichte.",
+    "stimmt": false,
+    "begruendung": "Die Masse hängt auch von der Größe des Stücks ab. Ein großes Stück Holz kann schwerer sein als ein kleines Stück Kupfer."
+   },
+   {
+    "aussage": "Holz schwimmt auf Wasser, weil seine Dichte kleiner ist als die von Wasser.",
+    "stimmt": true,
+    "begruendung": "Holz hat hier 0,8 g/cm³, Wasser 1 g/cm³. Ein Stoff mit kleinerer Dichte als Wasser schwimmt."
+   },
+   {
+    "aussage": "Der Magnet zieht Aluminium an, weil es ein Metall ist.",
+    "stimmt": false,
+    "begruendung": "Auch Aluminium und Kupfer sind Metalle, der Magnet zieht sie aber nicht an. Von den geprüften Stoffen zieht er nur Eisen an."
+   },
+   {
+    "aussage": "Kupfer und Aluminium leiten beide den Strom.",
+    "stimmt": true,
+    "begruendung": "Verschiedene Stoffe können in einer Eigenschaft gleich sein. Deshalb prüft man mehrere."
+   },
+   {
+    "aussage": "Trübes Wasser zeigt, dass sich das Pulver gelöst hat.",
+    "stimmt": false,
+    "begruendung": "Gelöst heißt klar und ohne Bodensatz. Trüb ist es, weil das Pulver noch im Wasser schwebt."
+   },
+   {
+    "aussage": "Eisen kann flüssig sein.",
+    "stimmt": true,
+    "begruendung": "Ob ein Stoff fest oder flüssig ist, hängt von der Temperatur ab. Sehr heißes Eisen schmilzt."
+   },
+   {
+    "aussage": "Siedendes Wasser im offenen Topf wird immer heißer, wenn man weiter heizt.",
+    "stimmt": false,
+    "begruendung": "Solange das Wasser siedet, bleibt die Temperatur gleich, bei etwa 100 °C."
+   },
+   {
+    "aussage": "Beim Verdampfen werden die Teilchen größer.",
+    "stimmt": false,
+    "begruendung": "Die Teilchen bleiben gleich groß. Nur ihr Abstand wird viel größer."
+   },
+   {
+    "aussage": "Der Zucker schmilzt im heißen Tee.",
+    "stimmt": false,
+    "begruendung": "Er löst sich: Seine Teilchen verteilen sich zwischen den Wasserteilchen. Der Zucker wird dabei nicht flüssig."
+   },
+   {
+    "aussage": "Zucker löst sich in heißem Wasser schneller als in kaltem.",
+    "stimmt": true,
+    "begruendung": "Im heißen Wasser bewegen sich die Teilchen schneller. Deshalb verteilen sich die Zuckerteilchen schneller."
+   },
+   {
+    "aussage": "Eine Pfütze trocknet auch, wenn es kühl ist.",
+    "stimmt": true,
+    "begruendung": "Auch dann verlassen Wasserteilchen die Oberfläche, nur weniger als im Warmen."
+   },
+   {
+    "aussage": "Ein einzelnes Zuckerteilchen schmeckt süß.",
+    "stimmt": false,
+    "begruendung": "Süß ist eine Eigenschaft des Stoffes. Ein einzelnes Teilchen hat sie nicht."
+   }
+  ]
+ }
+];
+/* </spielsaetze> */
+/* <gemeinsam-js> */
+const app = document.getElementById('app');
+const TEAM = ['Blau', 'Orange'];
+const FARBE = ['blau', 'orangetext'];
+const param = new URLSearchParams(location.search);
+let satz = SAETZE.find(s => s.satz === param.get('satz')) || null;
+let aktionen = {};      // Tasten des gezeigten Schirms
+let gesperrtBis = 0;    // kurze Sperre gegen Doppeltippen nach einem Schirmwechsel
+let neuStart = null;    // setzt jedes Spiel: zurück zum Startschirm
+
+const esc = t => String(t).replace(/[&<>"]/g, z => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[z]));
+
+function mische(liste) {
+  const a = liste.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Zeigt genau einen Schirm. fuss: Tasten unten, "neu" und "ende" sind vorbelegt.
+function zeige({ auftrag, rechts = '', inhalt, tasten = {}, fuss = '', sperre = 350 }) {
+  aktionen = Object.assign({
+    neu: () => frage('Wollt ihr neu starten? Der Spielstand geht verloren.', 'Neu starten', neuStart)
+  }, tasten);
+  app.innerHTML = `<header class="kopf"><h1 aria-live="polite">${esc(auftrag)}</h1><span class="rechts" id="rechts">${rechts}</span></header>${inhalt}${fuss ? `<div class="fuss">${fuss}</div>` : ''}`;
+  gesperrtBis = performance.now() + sperre;
+  window.scrollTo(0, 0);
+}
+const TASTE_NEU = '<button class="taste grau klein" data-a="neu">Neu starten</button>';
+const TASTE_ENDE = '<button class="taste grau klein" data-a="ende">Spiel beenden</button>';
+
+function ausloesen(e) {
+  const t = e.target.closest('[data-a]');
+  if (!t || t.disabled || performance.now() < gesperrtBis) return;
+  const f = aktionen[t.dataset.a];
+  if (f) f(t.dataset.w, t);
+}
+app.addEventListener('click', ausloesen);
+app.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('g[data-a]')) { e.preventDefault(); ausloesen(e); }
+});
+
+let frageOffen = false;
+function frage(text, ja, dann) {
+  if (frageOffen) return;
+  frageOffen = true;
+  const vorher = document.activeElement;
+  const d = document.createElement('div');
+  d.className = 'decke';
+  d.innerHTML = `<div role="dialog" aria-modal="true"><p>${esc(text)}</p><div class="reihe"><button class="taste voll">${esc(ja)}</button><button class="taste grau">Abbrechen</button></div></div>`;
+  const zu = () => { d.remove(); frageOffen = false; app.inert = false; };
+  const [jaT, neinT] = d.querySelectorAll('button');
+  jaT.onclick = () => { zu(); dann(); };
+  neinT.onclick = () => { zu(); if (vorher && vorher.isConnected) vorher.focus(); };
+  document.body.append(d);
+  app.inert = true;
+  neinT.focus();
+}
+
+// Themenauswahl, wenn der Link keinen bekannten Spielsatz nennt
+function mitThema(dann) {
+  if (satz) return dann();
+  zeige({
+    auftrag: 'Wählt ein Thema.',
+    inhalt: `<main class="karte mitte">${SAETZE.map((s, i) => `<button class="taste" data-a="thema" data-w="${i}">${esc(s.titel)}</button>`).join('')}</main>`,
+    tasten: { thema: i => { satz = SAETZE[i]; dann(); } }
+  });
+}
+
+const punktestand = (p, dran = -1) => `<div class="stand">${TEAM.map((t, i) => `<span class="${FARBE[i]}">Team ${t}: ${p[i]}${dran === i ? ' (ist dran)' : ''}</span>`).join('')}</div>`;
+const siegerText = p => p[0] === p[1] ? 'Gleichstand' : `Team ${TEAM[p[0] > p[1] ? 0 : 1]} gewinnt`;
+const begriffListe = l => `<ul class="liste">${l.map(b => `<li><b>${esc(b.begriff)}</b><div class="leise">${esc(b.umschreibung)}</div></li>`).join('')}</ul>`;
+const endeKarten = (links, titel, liste) => `<main class="ende"><section class="karte">${links}</section><section class="karte"><h2>${titel}</h2>${liste}</section></main>`;
+const punkteKarte = p => `<h2>${siegerText(p)}</h2>${TEAM.map((t, i) => `<p class="zahl ${FARBE[i]}">Team ${t}: ${p[i]}</p>`).join('')}`;
+/* </gemeinsam-js> */
+let g = null;
+
+function start() {
+  g = null;
+  zeige({
+    auftrag: 'Bildet zwei Teams. Startet dann das Spiel.',
+    inhalt: `<main class="karte mitte"><p class="thema">${esc(satz.titel)}</p>
+      <p class="regel">Die Teams beurteilen abwechselnd eine Aussage und begründen laut. Die richtige Entscheidung bringt 1 Punkt. Eine richtige Begründung bringt 2 weitere Punkte.</p>
+      <button class="taste voll" data-a="los">Start</button></main>`,
+    tasten: {
+      los: () => {
+        const alle = mische(satz.aussagen);
+        g = { aussagen: alle.slice(0, alle.length - alle.length % 2), nr: 0, punkte: [0, 0], wahl: null, offen: false, liste: [] };
+        zug();
+      }
+    }
+  });
+}
+
+function zug() {
+  const a = g.aussagen[g.nr], dran = g.nr % 2, richtig = g.wahl === a.stimmt;
+  const knopf = (w, text) => `<button class="taste breit" data-a="wahl" data-w="${w}" aria-pressed="${g.wahl === !!w}" ${g.offen ? 'disabled' : ''}>${text}</button>`;
+  let auftrag = 'Stimmt das? Begründet eure Entscheidung.', unten;
+  if (!g.offen) {
+    unten = `<div class="reihe">${knopf(1, 'Stimmt')}${knopf(0, 'Stimmt nicht')}</div>
+      <div class="reihe"><button class="taste voll breit" data-a="aufloesen" ${g.wahl === null ? 'disabled' : ''}>Wir haben begründet, auflösen</button></div>`;
+  } else {
+    auftrag = richtig ? 'War die Begründung richtig?' : 'Vergleicht eure Begründung mit dieser.';
+    unten = `<section class="karte"><p class="urteil">${richtig ? '✓ Richtig entschieden, 1 Punkt.' : '✕ Falsch entschieden, kein Punkt.'} Die Aussage stimmt${a.stimmt ? '' : ' nicht'}.</p><p class="begruendung">${esc(a.begruendung)}</p></section>
+      <div class="reihe">${richtig
+        ? '<button class="taste voll breit" data-a="weiter" data-w="2">Ja, 2 Punkte</button><button class="taste grau breit" data-a="weiter" data-w="0">Nein</button>'
+        : '<button class="taste voll breit" data-a="weiter" data-w="0">Weiter</button>'}</div>`;
+  }
+  zeige({
+    auftrag, rechts: `Aussage ${g.nr + 1} von ${g.aussagen.length}`,
+    inhalt: `<main class="karte mitte"><p class="${FARBE[dran]}" style="font-weight:700">Team ${TEAM[dran]}</p><p class="aussage">${esc(a.aussage)}</p></main>${unten}${punktestand(g.punkte, dran)}`,
+    tasten: {
+      wahl: w => { g.wahl = w === '1'; zug(); },
+      aufloesen: () => {
+        g.offen = true;
+        if (richtig) g.punkte[dran]++; else g.liste.push(a);
+        zug();
+      },
+      weiter: p => {
+        g.punkte[dran] += +p; g.nr++; g.wahl = null; g.offen = false;
+        if (g.nr < g.aussagen.length) zug(); else ende();
+      },
+      ende: () => frage('Wollt ihr das Spiel beenden?', 'Beenden', ende)
+    },
+    fuss: TASTE_NEU + TASTE_ENDE
+  });
+}
+
+function ende() {
+  const l = g.liste;
+  zeige({
+    auftrag: l.length ? 'Besprecht diese Aussagen noch einmal.' : 'Das Spiel ist zu Ende.',
+    inhalt: endeKarten(punkteKarte(g.punkte), l.length ? 'Falsch beurteilt' : 'Aussagen zum Besprechen', l.length
+      ? `<ul class="liste">${l.map(a => `<li><b>${esc(a.aussage)}</b><div class="leise">Das stimmt${a.stimmt ? '' : ' nicht'}. ${esc(a.begruendung)}</div></li>`).join('')}</ul>`
+      : '<p>Alle gespielten Aussagen sind richtig beurteilt.</p>'),
+    fuss: TASTE_NEU
+  });
+}
+
+neuStart = start;
+mitThema(start);
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>

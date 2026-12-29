@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sperrwort und Wer bin ich?</title>
+<style>
+/* <gemeinsam-css> */
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{--blau:#1f5fa0;--orange:#c2570c;--text:#1c2733;--leise:#4d5966;--rand:#cfdae5;--rot:#b3261e}
+html{-webkit-text-size-adjust:100%;overscroll-behavior:none}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:#f3f7fb;color:var(--text);font:clamp(18px,1.35vw,26px)/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+button{font:inherit;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#app{flex:1;width:100%;max-width:var(--breite,1180px);margin:0 auto;padding:12px 14px 4px;display:flex;flex-direction:column;gap:14px}
+.kopf{background:var(--blau);color:#fff;border-radius:12px;min-height:64px;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.kopf h1{margin:0;font-size:clamp(20px,2.5vw,32px);line-height:1.25;font-weight:700}
+.kopf .rechts{font-size:clamp(18px,2.1vw,28px);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.karte{background:#fff;border:1px solid var(--rand);border-radius:12px;padding:18px 20px;min-width:0}
+.mitte{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px}
+.reihe{display:flex;flex-wrap:wrap;gap:12px}
+.reihe>.breit{flex:1 1 180px}
+.taste{min-height:54px;min-width:44px;padding:10px 22px;border:3px solid var(--blau);border-radius:12px;background:#fff;color:var(--blau);font-size:clamp(18px,1.9vw,26px);font-weight:700;line-height:1.2;cursor:pointer}
+.taste.voll,.taste[aria-pressed=true]{background:var(--blau);color:#fff}
+.taste.orange{border-color:var(--orange);color:var(--orange)}
+.taste.orange.voll{background:var(--orange);color:#fff}
+.taste.grau{border-color:#7b8691;color:var(--leise)}
+.taste.klein{min-height:44px;border-width:1.5px;font-size:16px;font-weight:600;padding:6px 16px}
+.taste:disabled{opacity:.4;cursor:default}
+.taste:focus-visible,[tabindex]:focus-visible,textarea:focus-visible{outline:3px solid #f0b400;outline-offset:2px}
+.blau{color:var(--blau)}.orangetext{color:var(--orange)}
+.leise{color:var(--leise)}
+h2{margin:0 0 8px;font-size:1.1em;line-height:1.3}
+p{margin:0}
+.stand{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 20px;font-weight:700;font-size:clamp(18px,1.8vw,26px)}
+.fuss{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto}
+.regel{font-size:clamp(18px,2vw,26px);line-height:1.45;max-width:34em}
+.thema{font-size:clamp(24px,3vw,40px);font-weight:700;line-height:1.2}
+.wahl{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px}
+.ende{display:grid;grid-template-columns:minmax(220px,1fr) 2.4fr;gap:14px;align-items:start}
+.ende .zahl{font-size:clamp(22px,2.4vw,34px);font-weight:700;margin:10px 0}
+.liste{list-style:none;margin:0;padding:0}
+.liste li{padding:10px 0;border-top:1px solid #dde5ec}
+.liste li:first-child{border-top:0}
+.liste b{font-size:1.1em}
+@media(max-width:700px){.ende{grid-template-columns:1fr}.kopf{padding:10px 14px}}
+.decke{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(20,30,40,.55)}
+.decke>div{background:#fff;border-radius:14px;padding:24px;max-width:460px;font-size:20px}
+.decke .reihe{margin-top:18px}
+@media(max-height:720px) and (min-width:701px){#app{gap:10px;padding-top:8px}.karte{padding:12px 18px}.mitte{gap:10px}.taste:not(.klein){min-height:48px;padding:7px 20px}.kopf{min-height:52px;padding:7px 18px}.fuss{gap:8px}}
+/* </gemeinsam-css> */
+.begriff{font-size:min(max(8vw,34px),8.4vw,96px);font-weight:700;line-height:1.1;overflow-wrap:anywhere;hyphens:manual}
+.stirn .begriff{font-size:min(9vw,17vh,150px)}
+.stirn .leise{font-size:clamp(18px,2vw,26px)}
+.sperr{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.sperr span{border:2px solid var(--rot);border-radius:10px;padding:8px 20px;font-size:clamp(20px,2.5vw,32px);font-weight:700;color:var(--rot)}
+.knapp{background:#ffd84d;color:#1c2733;border-radius:8px;padding:2px 12px}
+.imspiel{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;max-width:46em;font-size:18px}
+.zaehler{font-size:clamp(80px,18vw,200px);font-weight:700;line-height:1}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+/* <spielsaetze> */
+const SAETZE = [
+ {
+  "satz": "stoffe-teilchen",
+  "titel": "Stoffe, Teilchen, Eigenschaften",
+  "begriffe": [
+   {
+    "begriff": "Stoff",
+    "umschreibung": "Material, aus dem ein Gegenstand besteht",
+    "sperrwoerter": [
+     "Material",
+     "Gegenstand",
+     "Holz",
+     "Löffel"
+    ]
+   },
+   {
+    "begriff": "Eigenschaft",
+    "umschreibung": "Härte, Farbe und Geruch sind Beispiele dafür",
+    "sperrwoerter": [
+     "Härte",
+     "Farbe",
+     "Stoff",
+     "prüfen"
+    ]
+   },
+   {
+    "begriff": "Steckbrief",
+    "umschreibung": "Darin sammelt man mehrere geprüfte Eigenschaften eines Stoffes",
+    "sperrwoerter": [
+     "Eigenschaft",
+     "Stoff",
+     "erkennen",
+     "sammeln"
+    ]
+   },
+   {
+    "begriff": "Löslichkeit",
+    "umschreibung": "Diese Eigenschaft prüft man mit Wasser: Bleibt es klar oder wird es trüb?",
+    "sperrwoerter": [
+     "Wasser",
+     "klar",
+     "Bodensatz",
+     "Zucker"
+    ]
+   },
+   {
+    "begriff": "Aggregatzustand",
+    "umschreibung": "Oberbegriff für fest, flüssig und gasförmig",
+    "sperrwoerter": [
+     "fest",
+     "flüssig",
+     "gasförmig",
+     "Temperatur"
+    ]
+   },
+   {
+    "begriff": "schmelzen",
+    "umschreibung": "Übergang von fest zu flüssig",
+    "sperrwoerter": [
+     "flüssig",
+     "Eis",
+     "warm",
+     "Schokolade"
+    ]
+   },
+   {
+    "begriff": "erstarren",
+    "umschreibung": "Übergang von flüssig zu fest",
+    "sperrwoerter": [
+     "fest",
+     "flüssig",
+     "kalt",
+     "gefrieren"
+    ]
+   },
+   {
+    "begriff": "kondensieren",
+    "umschreibung": "Übergang von gasförmig zu flüssig",
+    "sperrwoerter": [
+     "gasförmig",
+     "flüssig",
+     "Spiegel",
+     "Tropfen"
+    ]
+   },
+   {
+    "begriff": "sublimieren",
+    "umschreibung": "Übergang von fest direkt zu gasförmig",
+    "sperrwoerter": [
+     "fest",
+     "gasförmig",
+     "direkt",
+     "überspringen"
+    ]
+   },
+   {
+    "begriff": "Schmelztemperatur",
+    "umschreibung": "Bei Wasser beträgt sie 0 °C, bei Aluminium 660 °C",
+    "sperrwoerter": [
+     "fest",
+     "flüssig",
+     "Grad",
+     "Eis"
+    ]
+   },
+   {
+    "begriff": "Siedetemperatur",
+    "umschreibung": "Bei Wasser beträgt sie etwa 100 °C",
+    "sperrwoerter": [
+     "kochen",
+     "hundert",
+     "Wasser",
+     "gasförmig"
+    ]
+   },
+   {
+    "begriff": "Masse",
+    "umschreibung": "Man misst sie mit der Waage",
+    "sperrwoerter": [
+     "Waage",
+     "Gramm",
+     "wiegen",
+     "schwer"
+    ]
+   },
+   {
+    "begriff": "Volumen",
+    "umschreibung": "Raum, den ein Körper einnimmt, zum Beispiel in cm³",
+    "sperrwoerter": [
+     "Raum",
+     "Kubikzentimeter",
+     "groß",
+     "Dichte"
+    ]
+   },
+   {
+    "begriff": "Dichte",
+    "umschreibung": "Masse geteilt durch Volumen",
+    "sperrwoerter": [
+     "Masse",
+     "Volumen",
+     "schwer",
+     "schwimmen"
+    ]
+   },
+   {
+    "begriff": "Teilchen",
+    "umschreibung": "Im Modell sind es kleine Kugeln, aus denen ein Stoff aufgebaut ist",
+    "sperrwoerter": [
+     "Kugel",
+     "Modell",
+     "klein",
+     "Abstand"
+    ]
+   },
+   {
+    "begriff": "verdunsten",
+    "umschreibung": "Eine Pfütze trocknet, obwohl das Wasser nicht siedet",
+    "sperrwoerter": [
+     "Pfütze",
+     "trocknen",
+     "Wasser",
+     "Luft"
+    ]
+   }
+  ],
+  "aussagen": [
+   {
+    "aussage": "Ein schweres Stück besteht immer aus einem Stoff mit großer Dichte.",
+    "stimmt": false,
+    "begruendung": "Die Masse hängt auch von der Größe des Stücks ab. Ein großes Stück Holz kann schwerer sein als ein kleines Stück Kupfer."
+   },
+   {
+    "aussage": "Holz schwimmt auf Wasser, weil seine Dichte kleiner ist als die von Wasser.",
+    "stimmt": true,
+    "begruendung": "Holz hat hier 0,8 g/cm³, Wasser 1 g/cm³. Ein Stoff mit kleinerer Dichte als Wasser schwimmt."
+   },
+   {
+    "aussage": "Der Magnet zieht Aluminium an, weil es ein Metall ist.",
+    "stimmt": false,
+    "begruendung": "Auch Aluminium und Kupfer sind Metalle, der Magnet zieht sie aber nicht an. Von den geprüften Stoffen zieht er nur Eisen an."
+   },
+   {
+    "aussage": "Kupfer und Aluminium leiten beide den Strom.",
+    "stimmt": true,
+    "begruendung": "Verschiedene Stoffe können in einer Eigenschaft gleich sein. Deshalb prüft man mehrere."
+   },
+   {
+    "aussage": "Trübes Wasser zeigt, dass sich das Pulver gelöst hat.",
+    "stimmt": false,
+    "begruendung": "Gelöst heißt klar und ohne Bodensatz. Trüb ist es, weil das Pulver noch im Wasser schwebt."
+   },
+   {
+    "aussage": "Eisen kann flüssig sein.",
+    "stimmt": true,
+    "begruendung": "Ob ein Stoff fest oder flüssig ist, hängt von der Temperatur ab. Sehr heißes Eisen schmilzt."
+   },
+   {
+    "aussage": "Siedendes Wasser im offenen Topf wird immer heißer, wenn man weiter heizt.",
+    "stimmt": false,
+    "begruendung": "Solange das Wasser siedet, bleibt die Temperatur gleich, bei etwa 100 °C."
+   },
+   {
+    "aussage": "Beim Verdampfen werden die Teilchen größer.",
+    "stimmt": false,
+    "begruendung": "Die Teilchen bleiben gleich groß. Nur ihr Abstand wird viel größer."
+   },
+   {
+    "aussage": "Der Zucker schmilzt im heißen Tee.",
+    "stimmt": false,
+    "begruendung": "Er löst sich: Seine Teilchen verteilen sich zwischen den Wasserteilchen. Der Zucker wird dabei nicht flüssig."
+   },
+   {
+    "aussage": "Zucker löst sich in heißem Wasser schneller als in kaltem.",
+    "stimmt": true,
+    "begruendung": "Im heißen Wasser bewegen sich die Teilchen schneller. Deshalb verteilen sich die Zuckerteilchen schneller."
+   },
+   {
+    "aussage": "Eine Pfütze trocknet auch, wenn es kühl ist.",
+    "stimmt": true,
+    "begruendung": "Auch dann verlassen Wasserteilchen die Oberfläche, nur weniger als im Warmen."
+   },
+   {
+    "aussage": "Ein einzelnes Zuckerteilchen schmeckt süß.",
+    "stimmt": false,
+    "begruendung": "Süß ist eine Eigenschaft des Stoffes. Ein einzelnes Teilchen hat sie nicht."
+   }
+  ]
+ }
+];
+/* </spielsaetze> */
+/* <gemeinsam-js> */
+const app = document.getElementById('app');
+const TEAM = ['Blau', 'Orange'];
+const FARBE = ['blau', 'orangetext'];
+const param = new URLSearchParams(location.search);
+let satz = SAETZE.find(s => s.satz === param.get('satz')) || null;
+let aktionen = {};      // Tasten des gezeigten Schirms
+let gesperrtBis = 0;    // kurze Sperre gegen Doppeltippen nach einem Schirmwechsel
+let neuStart = null;    // setzt jedes Spiel: zurück zum Startschirm
+
+const esc = t => String(t).replace(/[&<>"]/g, z => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[z]));
+
+function mische(liste) {
+  const a = liste.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Zeigt genau einen Schirm. fuss: Tasten unten, "neu" und "ende" sind vorbelegt.
+function zeige({ auftrag, rechts = '', inhalt, tasten = {}, fuss = '', sperre = 350 }) {
+  aktionen = Object.assign({
+    neu: () => frage('Wollt ihr neu starten? Der Spielstand geht verloren.', 'Neu starten', neuStart)
+  }, tasten);
+  app.innerHTML = `<header class="kopf"><h1 aria-live="polite">${esc(auftrag)}</h1><span class="rechts" id="rechts">${rechts}</span></header>${inhalt}${fuss ? `<div class="fuss">${fuss}</div>` : ''}`;
+  gesperrtBis = performance.now() + sperre;
+  window.scrollTo(0, 0);
+}
+const TASTE_NEU = '<button class="taste grau klein" data-a="neu">Neu starten</button>';
+const TASTE_ENDE = '<button class="taste grau klein" data-a="ende">Spiel beenden</button>';
+
+function ausloesen(e) {
+  const t = e.target.closest('[data-a]');
+  if (!t || t.disabled || performance.now() < gesperrtBis) return;
+  const f = aktionen[t.dataset.a];
+  if (f) f(t.dataset.w, t);
+}
+app.addEventListener('click', ausloesen);
+app.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('g[data-a]')) { e.preventDefault(); ausloesen(e); }
+});
+
+let frageOffen = false;
+function frage(text, ja, dann) {
+  if (frageOffen) return;
+  frageOffen = true;
+  const vorher = document.activeElement;
+  const d = document.createElement('div');
+  d.className = 'decke';
+  d.innerHTML = `<div role="dialog" aria-modal="true"><p>${esc(text)}</p><div class="reihe"><button class="taste voll">${esc(ja)}</button><button class="taste grau">Abbrechen</button></div></div>`;
+  const zu = () => { d.remove(); frageOffen = false; app.inert = false; };
+  const [jaT, neinT] = d.querySelectorAll('button');
+  jaT.onclick = () => { zu(); dann(); };
+  neinT.onclick = () => { zu(); if (vorher && vorher.isConnected) vorher.focus(); };
+  document.body.append(d);
+  app.inert = true;
+  neinT.focus();
+}
+
+// Themenauswahl, wenn der Link keinen bekannten Spielsatz nennt
+function mitThema(dann) {
+  if (satz) return dann();
+  zeige({
+    auftrag: 'Wählt ein Thema.',
+    inhalt: `<main class="karte mitte">${SAETZE.map((s, i) => `<button class="taste" data-a="thema" data-w="${i}">${esc(s.titel)}</button>`).join('')}</main>`,
+    tasten: { thema: i => { satz = SAETZE[i]; dann(); } }
+  });
+}
+
+const punktestand = (p, dran = -1) => `<div class="stand">${TEAM.map((t, i) => `<span class="${FARBE[i]}">Team ${t}: ${p[i]}${dran === i ? ' (ist dran)' : ''}</span>`).join('')}</div>`;
+const siegerText = p => p[0] === p[1] ? 'Gleichstand' : `Team ${TEAM[p[0] > p[1] ? 0 : 1]} gewinnt`;
+const begriffListe = l => `<ul class="liste">${l.map(b => `<li><b>${esc(b.begriff)}</b><div class="leise">${esc(b.umschreibung)}</div></li>`).join('')}</ul>`;
+const endeKarten = (links, titel, liste) => `<main class="ende"><section class="karte">${links}</section><section class="karte"><h2>${titel}</h2>${liste}</section></main>`;
+const punkteKarte = p => `<h2>${siegerText(p)}</h2>${TEAM.map((t, i) => `<p class="zahl ${FARBE[i]}">Team ${t}: ${p[i]}</p>`).join('')}`;
+/* </gemeinsam-js> */
+const RUNDEN = 6;
+const ZEITEN = { sperrwort: [60, 90], werbinich: [90, 120] };
+const zahlSperr = param.get('stufe') === 'h' ? 2 : 4;
+let art = param.get('spielart') === 'werbinich' ? 'werbinich' : 'sperrwort';
+let zeit = ZEITEN[art][0];
+let g = null;     // laufendes Spiel
+let uhr = null;   // laufende Uhr
+
+function uhrStopp() { clearInterval(uhr); uhr = null; }
+
+// Die Uhr hält an, solange eine Rückfrage offen oder das iPad gesperrt ist.
+function uhrStart(sekunden, takt, fertig) {
+  uhrStopp();
+  let rest = sekunden * 1000, zuletzt = performance.now();
+  takt(sekunden);
+  uhr = setInterval(() => {
+    const jetzt = performance.now();
+    if (!frageOffen && !document.hidden) rest -= Math.min(jetzt - zuletzt, 1000);
+    zuletzt = jetzt;
+    if (rest <= 0) { uhrStopp(); fertig(); } else takt(Math.ceil(rest / 1000));
+  }, 100);
+}
+
+function start() {
+  uhrStopp(); g = null;
+  const regel = art === 'sperrwort'
+    ? 'Eine Person erklärt den Begriff, ihr Team rät. Das andere Team schaut mit auf das iPad und achtet auf die Sperrwörter. Jeder erratene Begriff bringt einen Punkt.'
+    : 'Eine Person hält das iPad an die Stirn und fragt, zum Beispiel: „Kann man mich messen?“ Ihr Team antwortet nur mit Ja oder Nein, das andere Team prüft die Antworten. Jeder erratene Begriff bringt einen Punkt.';
+  const knopf = (a, w, text, an) => `<button class="taste" data-a="${a}" data-w="${w}" aria-pressed="${an}">${text}</button>`;
+  zeige({
+    auftrag: 'Bildet zwei Teams. Wählt ein Spiel und startet.',
+    inhalt: `<main class="karte mitte"><p class="thema">${esc(satz.titel)}</p>
+      <div class="wahl">${knopf('art', 'sperrwort', 'Sperrwort', art === 'sperrwort')}${knopf('art', 'werbinich', 'Wer bin ich?', art === 'werbinich')}</div>
+      <p class="regel">${regel}</p>
+      <div class="wahl"><span>Zeit je Runde:</span>${ZEITEN[art].map(z => knopf('zeit', z, z + ' s', z === zeit)).join('')}</div>
+      <button class="taste voll" data-a="los">Start</button></main>`,
+    tasten: {
+      art: a => { art = a; zeit = ZEITEN[a][0]; start(); },
+      zeit: z => { zeit = +z; start(); },
+      los: () => neuesSpiel(satz.begriffe, false, 0)
+    }
+  });
+}
+
+function neuesSpiel(begriffe, nurListe, team) {
+  g = { begriffe, nurListe, team, runde: 1, punkte: [0, 0], stapel: mische(begriffe), liste: [], jetzt: null, zuletzt: '' };
+  uebergabe();
+}
+
+function uebergabe(sperre) {
+  const t = TEAM[g.team], a = TEAM[1 - g.team];
+  const wort = art === 'sperrwort';
+  zeige({
+    auftrag: `Team ${t} ${wort ? 'erklärt' : 'rät'}. Seid ihr bereit?`,
+    rechts: g.nurListe ? `Runde ${g.runde}` : `Runde ${g.runde} von ${RUNDEN}`,
+    sperre,
+    inhalt: `<main class="karte mitte">${g.zuletzt ? `<p class="leise">${g.zuletzt}</p>` : ''}
+      <p class="thema ${FARBE[g.team]}">Team ${t}</p>
+      <p class="regel">${wort
+        ? `Auf das iPad schauen nur die Person, die erklärt, und Team ${a}.`
+        : 'Wer rät, hält das iPad an die Stirn. Der Bildschirm zeigt zu den anderen.'}</p>
+      ${wort ? '' : `<div class="imspiel leise"><b>Im Spiel sind:</b>${g.begriffe.map(b => b.begriff).sort((x, y) => x.localeCompare(y, 'de')).map(b => `<span>${esc(b)}</span>`).join('')}</div>`}
+      <button class="taste voll ${g.team ? 'orange' : ''}" data-a="los">Los</button></main>${punktestand(g.punkte)}`,
+    tasten: { los: wort ? runde : vorlauf, ende: () => frage('Wollt ihr das Spiel beenden?', 'Beenden', ende) },
+    fuss: TASTE_NEU + TASTE_ENDE
+  });
+}
+
+// Wer bin ich?: Zeit, das iPad an die Stirn zu halten, bevor der Begriff erscheint
+function vorlauf() {
+  zeige({
+    auftrag: 'Halte das iPad jetzt an die Stirn.',
+    inhalt: '<main class="karte mitte"><p class="zaehler" id="zaehler"></p></main>'
+  });
+  uhrStart(4, s => { document.getElementById('zaehler').textContent = s; }, runde);
+}
+
+function runde() {
+  g.rundenpunkte = 0;
+  naechster();
+  uhrStart(zeit, s => {
+    const r = document.getElementById('rechts');
+    r.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    r.classList.toggle('knapp', s <= 10);
+  }, () => {
+    g.stapel.push(g.jetzt);   // nicht gewertet, kommt später wieder dran
+    rundeEnde('Die Zeit ist um.');
+  });
+}
+
+function naechster() {
+  if (!g.stapel.length) {
+    if (g.nurListe) return rundeEnde('');
+    g.stapel = mische(g.begriffe);
+    if (g.stapel[0] === g.jetzt) g.stapel.push(g.stapel.shift());
+  }
+  g.jetzt = g.stapel.shift();
+  zeigeBegriff();
+}
+
+function zeigeBegriff() {
+  const b = g.jetzt, wort = art === 'sperrwort', alt = document.getElementById('rechts');
+  const zeitText = uhr && alt ? alt.textContent : '';
+  zeige({
+    auftrag: wort ? 'Erkläre den Begriff. Sag keines der Sperrwörter.' : 'Antwortet nur mit Ja oder Nein.',
+    rechts: zeitText,
+    inhalt: `<main class="karte mitte ${wort ? '' : 'stirn'}"><p class="leise">Team ${TEAM[g.team]} ${wort ? 'erklärt' : 'rät'}</p>
+      <p class="begriff">${esc(b.begriff)}</p>
+      ${wort
+        ? `<p class="leise">Diese Wörter sind gesperrt, auch als Teil eines Wortes:</p><div class="sperr">${b.sperrwoerter.slice(0, zahlSperr).map(w => `<span>✕ ${esc(w)}</span>`).join('')}</div>`
+        : `<p class="leise">${esc(b.umschreibung)}</p>`}</main>
+      <div class="reihe"><button class="taste voll breit" data-a="erraten">Erraten</button>${wort ? '<button class="taste orange breit" data-a="offen">Sperrwort gesagt</button>' : ''}<button class="taste grau breit" data-a="offen">Weiter</button></div>${punktestand(g.punkte)}`,
+    tasten: {
+      erraten: () => { g.punkte[g.team]++; g.rundenpunkte++; naechster(); },
+      offen: () => { if (!g.liste.includes(g.jetzt)) g.liste.push(g.jetzt); naechster(); },
+      ende: () => frage('Wollt ihr das Spiel beenden?', 'Beenden', ende)
+    },
+    fuss: TASTE_NEU + TASTE_ENDE
+  });
+}
+
+function rundeEnde(grund) {
+  uhrStopp();
+  const n = g.rundenpunkte;
+  g.zuletzt = `${grund} Team ${TEAM[g.team]} hat ${n === 1 ? 'einen Begriff' : (n || 'keine') + ' Begriffe'} erraten.`.trim();
+  if (g.nurListe ? !g.stapel.length : g.runde >= RUNDEN) return ende();
+  g.runde++; g.team = 1 - g.team;
+  uebergabe(900);
+}
+
+function ende() {
+  uhrStopp();
+  const offen = g.liste;
+  zeige({
+    auftrag: offen.length ? 'Besprecht diese Begriffe noch einmal.' : 'Das Spiel ist zu Ende.',
+    sperre: 900,
+    inhalt: endeKarten(punkteKarte(g.punkte), offen.length ? 'Nicht erraten' : 'Begriffe zum Besprechen',
+      offen.length ? begriffListe(offen) : '<p>Es ist kein Begriff offen geblieben.</p>'),
+    tasten: { nochmal: () => neuesSpiel(offen, true, 1 - g.team) },
+    fuss: (offen.length ? '<button class="taste voll" data-a="nochmal">Neue Runde mit diesen Begriffen</button>' : '') + TASTE_NEU
+  });
+}
+
+neuStart = start;
+mitThema(start);
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
