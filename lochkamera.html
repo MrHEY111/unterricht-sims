@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: lochkamera
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "lochkamera", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "lochkamera", typ: "zustand",
+    daten: { phase, punkt, loch_mm, punkte_gemessen, loecher_gemessen } }
+      bei Änderung, höchstens 4 je Sekunde.
+      phase             "punkte" | "loecher" | "ergebnisse"
+                        punkte      leuchtenden Punkt wählen, Loch fest 2 mm
+                        loecher     Lochgröße wählen, Bündel der Kerzenspitze
+                        ergebnisse  letzter Schirm: drei Schirmbilder und beide Tabellen
+      punkt             "" | "spitze" | "mitte" | "fuss"  (zuletzt gewählter Punkt)
+      loch_mm           0 | 2 | 4 | 8  (zuletzt gewähltes Loch; 0 = noch keins gewählt)
+      punkte_gemessen   Zahl der gefüllten Zeilen der Tabelle „Punkt“ (0 bis 3)
+      loecher_gemessen  Zahl der gefüllten Zeilen der Tabelle „Loch“ (0 bis 3)
+  { bruecke: 1, sim: "lochkamera", typ: "meilenstein", id: "punkte_gemessen",
+    daten: { punkte: { spitze: P, mitte: P, fuss: P } } }
+      Die Tabelle „Punkt“ ist voll (dritter Punkt gewählt).
+      P, nur Zahlen: { kerze_cm, schirm_cm }  Höhe gegen die Achse, oben positiv
+      (spitze 6 / -3 · mitte 1 / -0.5 · fuss -5 / 2.5).
+  { bruecke: 1, sim: "lochkamera", typ: "meilenstein", id: "loecher_gemessen",
+    daten: { loecher: { mm2: L, mm4: L, mm8: L } } }
+      Die Tabelle „Loch“ ist voll (drittes Loch gewählt).
+      L, nur Zahlen: { loch_mm, fleck_mm, helligkeit }
+      (mm2 2 / 3 / 1 · mm4 4 / 6 / 4 · mm8 8 / 12 / 16).
+  { bruecke: 1, sim: "lochkamera", typ: "meilenstein", id: "werte_fertig",
+    daten: { punkte: { … wie oben … }, loecher: { … wie oben … } } }
+      Beim Tipp auf „Weiter“ auf dem letzten Schirm. Diese Taste gibt es nur mit der Brücke
+      und nur in der Phase ergebnisse. Darauf wartet das Spiel. Nach dem Tipp ist die Taste
+      gesperrt; ein zweiter Tipp meldet nichts.
+  Die Sim meldet nur, was gewählt und damit gemessen wurde. Sie wertet nichts.
+  Die Taste „Zurücksetzen“ stellt aus jedem Zustand den Zustand nach dem Laden wieder her:
+  kein Punkt gewählt, Bild ohne Lichtbündel und ohne Lichtflecke, Tabelle leer, Lochwahl und
+  letzter Schirm wieder weg. Danach können die Meilensteine erneut eintreten; sie werden dann
+  erneut gemeldet.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { … } }
+      Die Sim nimmt keine Vorgaben an (keine Führung, keine Reihen). Unbekannte Schlüssel und
+      ungültige Werte werden übergangen.
+
+ABLAUF (ein Auftrag auf einmal)
+  Die Auftragszeile steht oben über die ganze Breite und ist immer sichtbar, mit und ohne
+  Spiel. Sie ist die einzige Stelle mit Anweisungen.
+  1 punkte      „Tippe auf einen Punkt der Kerze. Miss, wo sein Licht auf dem Schirm ankommt.“
+                Spitze, Mitte oder Fuß im Bild oder als Taste. Das Lichtbündel läuft durch das
+                Loch (2 mm), der farbige Lichtfleck bleibt auf dem Schirm, die Zeile
+                Punkt | an der Kerze | auf dem Schirm füllt sich.
+  2 loecher     „Wähle die Größe des Lochs. Miss den Lichtfleck.“ Die Tasten 2 mm, 4 mm, 8 mm
+                gibt es erst, wenn alle drei Punkte gemessen sind; die Punkt-Tasten sind dann
+                weg. Bild: Bündel der Kerzenspitze durch dieses Loch, daneben der Schirm von
+                vorn. Die Zeile Loch | Lichtfleck | Helligkeit füllt sich.
+                Sind alle drei Löcher gemessen: „Alle drei Löcher sind gemessen. Tippe auf
+                „Weiter“.“ mit der Taste „Weiter“.
+  3 ergebnisse  „Das sind deine Ergebnisse. Vergleiche die drei Bilder auf dem Schirm.“
+                Mit der Brücke folgt „Tippe dann auf „Weiter“.“ Drei Schirmbilder (2, 4, 8 mm)
+                nebeneinander, darunter Lichtfleck und Helligkeit, rechts beide Tabellen. Ein
+                Tipp auf eine Lochgröße zeigt das Bündel dieses Lochs noch einmal.
+  Die Sim liefert nur Daten. Sie deutet nichts und stellt keine Frage.
+
+FACHLICHE FESTLEGUNGEN
+  Kerze 20 cm vor dem Loch, Schirm 10 cm dahinter; beides fest.
+  Höhe auf dem Schirm = − Höhe an der Kerze · 10 ÷ 20 (Strahlensatz, Licht läuft geradlinig).
+  Lichtfleck eines Punkts = Lochgröße · (20 + 10) ÷ 20 = Lochgröße · 1,5.
+  Helligkeit auf dem Schirm im Vergleich zum Loch mit 2 mm = (Lochgröße ÷ 2 mm)²
+  (Fläche des Lochs).
+  Seitenansicht in Schritt 1: Loch und Lichtfleck in wahrer Größe (2 mm und 3 mm im selben
+  Verhältnis wie die Zentimeterskala). Seitenansicht in Schritt 2: Loch und Lichtfleck dreifach
+  vergrößert gezeichnet, damit das Bündel sichtbar ist; das steht im Bild.
+  Schirm von vorn: Das Bild ist die Kerze, an der Achse gespiegelt und halb so groß, weich
+  gezeichnet mit einer Streuung von einem Viertel des Lichtflecks (entspricht einer gleichmäßig
+  hellen Scheibe mit diesem Durchmesser). Die Helligkeit ist gestaucht dargestellt
+  (Anzeige = (Helligkeit ÷ 16) hoch 0,25, also 0,5 · 0,71 · 1), sonst wäre das Bild beim
+  kleinsten Loch nicht zu erkennen.
+  Ohne Beugung, ohne Linse; die Abstände lassen sich nicht ändern.
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lochkamera</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --leise: #b5bbd3;
+    --blue: #4a9eff;
+    --yellow: #f5c842;
+    --blatt: #f8f9fc;
+    --tinte: #1b1f2a;
+    --p-rot: #d32222;
+    --p-gruen: #17813a;
+    --p-blau: #1f55d0;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 10px 16px 16px;
+  }
+
+  button { font: inherit; color: inherit; touch-action: manipulation; }
+
+  .seite {
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 14px 10px;
+    background: #2b2817;
+    border: 1.5px solid var(--yellow);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  h1 { font-size: 15px; font-weight: 600; line-height: 1.25; color: var(--yellow); }
+  .auftrag-text { font-size: 20px; font-weight: 650; line-height: 1.3; color: var(--text); text-wrap: balance; }
+
+  /* AUFBAU: Bild links, Bedienung und Tabelle rechts */
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 10px; align-items: start; min-width: 0; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    min-width: 0;
+  }
+  .bild { padding: 8px; }
+  .bedienung { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+  /* TASTEN */
+  .taste {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 2px solid var(--border);
+    background: var(--surface2);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.25;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.2s, background 0.2s, transform 0.1s;
+  }
+  .taste:active:not(:disabled) { transform: scale(0.97); }
+  .taste:disabled { opacity: 0.42; cursor: default; }
+  .taste:focus-visible, .punkt:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .taste[aria-pressed="true"] { border-color: #fff; font-weight: 700; box-shadow: 0 0 0 2px rgba(255,255,255,0.35); }
+  .taste.loch[aria-pressed="true"] { background: #24487a; border-color: var(--blue); box-shadow: 0 0 0 2px rgba(74,158,255,0.35); }
+  .taste.spitze { background: var(--p-rot); border-color: var(--p-rot); color: #fff; font-weight: 600; }
+  .taste.mitte { background: var(--p-gruen); border-color: var(--p-gruen); color: #fff; font-weight: 600; }
+  .taste.fuss { background: var(--p-blau); border-color: var(--p-blau); color: #fff; font-weight: 600; }
+  .taste.spitze[aria-pressed="true"], .taste.mitte[aria-pressed="true"], .taste.fuss[aria-pressed="true"] { border-color: #fff; }
+  .taste.haupt { border-color: var(--yellow); background: #3a3414; font-weight: 700; }
+
+  .gruppe { display: flex; flex-direction: column; gap: 4px; }
+  .gruppe-name { font-size: 15px; font-weight: 600; line-height: 1.3; }
+  .wahl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .satz { font-size: 16px; line-height: 1.3; color: var(--leise); }
+  .leiste { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+
+  /* TABELLEN */
+  .table-wrap { overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead th {
+    padding: 5px 4px; text-align: center; font-size: 14px; font-weight: 600; line-height: 1.2;
+    color: var(--leise); border-bottom: 1px solid var(--border); background: var(--surface2);
+    vertical-align: bottom;
+  }
+  tbody tr.current-row { background: rgba(245,200,66,0.16); box-shadow: inset 3px 0 0 var(--yellow); }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td { padding: 4px 4px; font-size: 16px; line-height: 1.25; text-align: center; height: 1.9em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td:first-child { font-weight: 600; }
+  td.offen { color: var(--leise); }
+
+  /* ZEICHNUNGEN */
+  svg.zeichnung {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: var(--blatt);
+    border-radius: 8px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  svg.zeichnung text { font-family: var(--font); font-size: var(--fs, 17px); fill: var(--tinte); }
+  svg.zeichnung text.kopf { font-weight: 600; fill: #3b4257; }
+  svg.zeichnung text.ziffer { font-size: var(--fz, 14px); fill: #3b4257; }
+  svg.zeichnung text.name { font-weight: 700; }
+  .achse { stroke: #8a8f9e; stroke-width: 1.2; stroke-dasharray: 6 5; }
+  .blende { fill: #2a2d38; }
+  .schirm { fill: #7d8290; }
+  .strich { stroke: #3b4257; stroke-width: 1.3; }
+  .wachs { fill: #ead9ad; stroke: #8a6a1c; stroke-width: 1.3; }
+  .flamme { fill: #ffb21e; stroke: #c77700; stroke-width: 1.3; }
+  .punkt { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+  .punkt .flaeche { fill: transparent; }
+  .punkt .kreis { stroke: #111; stroke-width: 1.6; }
+  .punkt .ring { fill: none; stroke: #111; stroke-width: 2.4; }
+  .f-spitze { fill: var(--p-rot); }
+  .f-mitte { fill: var(--p-gruen); }
+  .f-fuss { fill: var(--p-blau); }
+  .s-spitze { stroke: var(--p-rot); }
+  .s-mitte { stroke: var(--p-gruen); }
+  .s-fuss { stroke: var(--p-blau); }
+  .buendel { fill-opacity: 0.3; stroke-width: 1.5; stroke-linejoin: round; }
+  .fleck { stroke: #111; stroke-width: 1; }
+
+  /* SCHRITT 2: Seitenansicht und Schirm von vorn */
+  .zwei { display: flex; gap: 10px; align-items: flex-start; }
+  .zwei .seitlich { flex: 440 1 0; min-width: 0; }
+  .zwei .vorn { flex: 170 1 0; min-width: 0; }
+  figure { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+  .bild-kopf { font-size: 15px; font-weight: 600; line-height: 1.3; text-align: center; }
+  figcaption { font-size: 16px; line-height: 1.3; text-align: center; }
+  figcaption b { font-weight: 700; white-space: nowrap; }
+  svg.schirmbild { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid #3a4160; background: #14151c; }
+  .marke { fill: none; stroke: #ff5a5a; stroke-width: 1.6; stroke-dasharray: 4 3; }
+
+  /* LETZTER SCHIRM: drei Schirmbilder nebeneinander */
+  .ergebnis-kopf { font-size: 16px; font-weight: 600; line-height: 1.3; padding: 0 2px 4px; }
+  .drei { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .drei svg.schirmbild { max-width: 210px; }
+
+  @media (min-width: 1000px) {
+    main { grid-template-columns: minmax(0, 1fr) 330px; }
+  }
+
+  /* SCHMAL: Bild oben, Bedienung darunter; in hohen Fenstern schon unter 760 px, sonst wird das Bild neben der Bedienung zu schmal */
+  @media (max-width: 699px), (max-width: 759px) and (min-height: 701px) {
+    body { padding: 8px 10px 12px; }
+    main { grid-template-columns: minmax(0, 1fr); }
+    .auftrag-text { font-size: 18px; }
+    .bild { padding: 6px; }
+    .drei { gap: 6px; }
+  }
+  @media (max-width: 519px) {
+    .zwei { flex-direction: column; align-items: center; }
+    .zwei .seitlich { flex: none; width: 100%; }
+    .zwei .vorn { flex: none; width: 46%; }
+    figcaption { font-size: 15px; }
+  }
+
+  /* NIEDRIG (Fenster im Spiel, 816 × 570): die Seite passt samt Fußzeile ohne Rollen */
+  @media (min-width: 700px) and (max-height: 700px) {
+    body { padding: 6px 8px 2px; }
+    .seite, main { gap: 6px; }
+    .auftrag { top: 6px; padding: 5px 12px 6px; gap: 0; }
+    h1 { font-size: 14px; }
+    .auftrag-text { font-size: 18px; }
+    .bild { padding: 6px; }
+    .bedienung { gap: 6px; }
+    td { height: 1.7em; padding-top: 3px; padding-bottom: 3px; }
+    thead th { padding-top: 4px; padding-bottom: 4px; }
+    .drei svg.schirmbild { max-width: calc((100vh - 232px) * 0.5833); }   /* Schirmbild 140 : 240 */
+    .zwei .vorn svg.schirmbild { max-width: calc((100vh - 228px) * 0.5833); }
+    #bild1 { max-width: calc((100vh - 150px) * 1.9169); margin: 0 auto; }   /* Bild 600 : 313 */
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .taste { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="seite">
+  <header class="auftrag">
+    <h1>Lochkamera</h1>
+    <p class="auftrag-text" id="auftrag" aria-live="polite"></p>
+  </header>
+
+  <main>
+    <section class="card bild" aria-label="Bild">
+      <div id="sichtPunkte">
+        <svg class="zeichnung" id="bild1" viewBox="0 -8 600 313" role="group" aria-label="Kerze, Lochblende und Schirm von der Seite"></svg>
+      </div>
+      <div id="sichtLoch" class="zwei" hidden>
+        <div class="seitlich">
+          <svg class="zeichnung" id="bild2" viewBox="0 -8 440 318" role="img" aria-label="Lichtbündel der Kerzenspitze durch das Loch"></svg>
+        </div>
+        <figure class="vorn" id="vorn"></figure>
+      </div>
+      <div id="sichtErgebnis" hidden>
+        <p class="ergebnis-kopf">So sieht der Schirm von vorn aus</p>
+        <div class="drei" id="drei"></div>
+      </div>
+    </section>
+
+    <section class="bedienung" id="bedienung" aria-label="Bedienung und Tabelle"></section>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Hilfen ---------- */
+  function $(id) { return document.getElementById(id); }
+  function r1(x) { return Math.round(x * 10) / 10; }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'lochkamera', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  /* =====================================================================
+     PHYSIK: alles aus den Abständen gerechnet (Festlegungen im Dateikopf)
+     ===================================================================== */
+  var KERZE_CM = 20;      // Kerze vor dem Loch
+  var SCHIRM_CM = 10;     // Schirm hinter dem Loch
+  var LOCH_FEST_MM = 2;   // Loch in Schritt 1 und Bezug für die Helligkeit
+  var PUNKTE = [
+    { id: 'spitze', name: 'Spitze', hoehe: 6 },
+    { id: 'mitte', name: 'Mitte', hoehe: 1 },
+    { id: 'fuss', name: 'Fuß', hoehe: -5 }
+  ];
+  var LOECHER = [2, 4, 8];
+
+  function schirmHoehe(hoeheCm) { return -hoeheCm * SCHIRM_CM / KERZE_CM; }
+  function fleckMm(lochMm) { return lochMm * (KERZE_CM + SCHIRM_CM) / KERZE_CM; }
+  function helligkeit(lochMm) { return (lochMm * lochMm) / (LOCH_FEST_MM * LOCH_FEST_MM); }
+  function anzeigeHell(lochMm) { return Math.pow(helligkeit(lochMm) / helligkeit(LOECHER[LOECHER.length - 1]), 0.25); }
+
+  function zahl(x) { return String(r1(Math.abs(x))).replace('.', ','); }
+  function mitVorzeichen(x) { var w = r1(x); return (w > 0 ? '+' : (w < 0 ? '\u2212' : '')) + zahl(w); }
+  function punktVon(id) { for (var i = 0; i < PUNKTE.length; i++) if (PUNKTE[i].id === id) return PUNKTE[i]; return null; }
+
+  // Für die Prüfung von außen aufrufbar.
+  window.LOCHKAMERA = { schirmHoehe: schirmHoehe, fleckMm: fleckMm, helligkeit: helligkeit, anzeigeHell: anzeigeHell };
+
+  /* ---------- Zustand ---------- */
+  function amAnfang() {
+    return { phase: 'punkte', punkt: '', loch: 0, punkte: {}, loecher: {}, gemeldet: {}, weiterGetippt: false };
+  }
+  var Z = amAnfang();
+
+  function anzahl(o) { var n = 0; for (var k in o) if (o[k]) n++; return n; }
+  function allePunkte() { return anzahl(Z.punkte) === PUNKTE.length; }
+  function alleLoecher() { return anzahl(Z.loecher) === LOECHER.length; }
+  function istAnfang() { return Z.phase === 'punkte' && anzahl(Z.punkte) === 0; }
+
+  function punkteDaten() {
+    var o = {};
+    PUNKTE.forEach(function (p) { o[p.id] = { kerze_cm: p.hoehe, schirm_cm: r1(schirmHoehe(p.hoehe)) }; });
+    return o;
+  }
+  function loecherDaten() {
+    var o = {};
+    LOECHER.forEach(function (d) { o['mm' + d] = { loch_mm: d, fleck_mm: r1(fleckMm(d)), helligkeit: r1(helligkeit(d)) }; });
+    return o;
+  }
+  function meilenstein(id, daten) {
+    if (Z.gemeldet[id]) return;
+    Z.gemeldet[id] = true;
+    BRUECKE.meilenstein(id, daten);
+  }
+
+  /* ---------- Handlungen ---------- */
+  function waehlePunkt(id) {
+    if (Z.phase !== 'punkte' || !punktVon(id)) return;
+    Z.punkt = id;
+    Z.punkte[id] = true;
+    if (allePunkte()) {
+      Z.phase = 'loecher';
+      meilenstein('punkte_gemessen', { punkte: punkteDaten() });
+    }
+    zeige('punkt-' + id);
+  }
+
+  function waehleLoch(d) {
+    if (Z.phase === 'punkte' || LOECHER.indexOf(d) < 0) return;
+    Z.phase = 'loecher';
+    Z.loch = d;
+    Z.loecher[d] = true;
+    if (alleLoecher()) meilenstein('loecher_gemessen', { loecher: loecherDaten() });
+    zeige('loch-' + d);
+  }
+
+  function weiter() {
+    if (Z.phase !== 'loecher' || !alleLoecher()) return;
+    Z.phase = 'ergebnisse';
+    zeige('loch-' + Z.loch);
+  }
+
+  function weiterImSpiel() {
+    if (Z.phase !== 'ergebnisse' || Z.weiterGetippt) return;
+    Z.weiterGetippt = true;
+    BRUECKE.meilenstein('werte_fertig', { punkte: punkteDaten(), loecher: loecherDaten() });
+    zeige('zurueck');
+  }
+
+  function zuruecksetzen() {
+    Z = amAnfang();
+    zeige('');
+  }
+
+  /* =====================================================================
+     ZEICHNUNGEN
+     ===================================================================== */
+  // Umriss der Kerze in Zentimetern gegen die Achse; f bildet (x, y) auf Bildpunkte ab.
+  function flammenPfad(f) {
+    var k = [[0, 6], [0.5, 4.6], [0.9, 3.4], [0.9, 2.6], [0.9, 1.6], [0.45, 1], [0, 1], [-0.45, 1], [-0.9, 1.6], [-0.9, 2.6], [-0.9, 3.4], [-0.5, 4.6], [0, 6]];
+    var p = k.map(function (q) { var a = f(q[0], q[1]); return r1(a[0]) + ' ' + r1(a[1]); });
+    return 'M' + p[0] + ' C' + p.slice(1, 4).join(' ') + ' ' + p.slice(4, 7).join(' ') + ' ' + p.slice(7, 10).join(' ') + ' ' + p.slice(10, 13).join(' ') + ' Z';
+  }
+  function wachsPfad(f) {
+    var e = [[-0.8, 1], [0.8, 1], [0.8, -5], [-0.8, -5]].map(function (q) { var a = f(q[0], q[1]); return r1(a[0]) + ' ' + r1(a[1]); });
+    return 'M' + e.join(' L') + ' Z';
+  }
+
+  // Seitenansicht: xK Kerze, y0 Achse, s Bildpunkte je Zentimeter; lochBild = gezeichnete Lochgröße in Zentimetern.
+  function seitenansicht(o) {
+    var s = o.s, xK = o.xK, y0 = o.y0, xL = xK + KERZE_CM * s, xS = xL + SCHIRM_CM * s;
+    var oben = y0 - o.halb * s - 8, unten = y0 + o.halb * s + 8;
+    var f = function (x, y) { return [xK + x * s, y0 - y * s]; };
+    var h = '';
+    h += '<text class="kopf" x="' + xK + '" y="24" text-anchor="middle">Kerze</text>';
+    h += '<text class="kopf" x="' + xL + '" y="24" text-anchor="middle">Lochblende</text>';
+    h += '<text class="kopf" x="' + o.rand + '" y="24" text-anchor="end">Schirm</text>';
+    h += '<line class="achse" x1="' + (xK - 40) + '" y1="' + y0 + '" x2="' + xS + '" y2="' + y0 + '"/>';
+    h += '<path class="wachs" d="' + wachsPfad(f) + '"/><path class="flamme" d="' + flammenPfad(f) + '"/>';
+    // Lichtbündel: vom Punkt durch die Ränder des Lochs bis zum Schirm
+    var lochHalb = o.lochBild * s / 2;
+    (o.buendel || []).forEach(function (p) {
+      var yP = y0 - p.hoehe * s, k = (xS - xK) / (xL - xK);
+      var yA = yP + (y0 - lochHalb - yP) * k, yB = yP + (y0 + lochHalb - yP) * k;
+      h += '<path class="buendel f-' + p.id + ' s-' + p.id + '" d="M' + xK + ' ' + r1(yP) + ' L' + xS + ' ' + r1(yA) + ' L' + xS + ' ' + r1(yB) + ' Z"/>';
+    });
+    // Lochblende mit Loch auf der Achse
+    h += '<rect class="blende" x="' + (xL - 4) + '" y="' + oben + '" width="8" height="' + r1(y0 - lochHalb - oben) + '"/>';
+    h += '<rect class="blende" x="' + (xL - 4) + '" y="' + r1(y0 + lochHalb) + '" width="8" height="' + r1(unten - y0 - lochHalb) + '"/>';
+    // Schirm
+    h += '<rect class="schirm" x="' + xS + '" y="' + oben + '" width="6" height="' + (unten - oben) + '"/>';
+    // Lichtflecke auf dem Schirm
+    (o.flecke || []).forEach(function (p) {
+      var hoch = Math.max(o.lochBild * (KERZE_CM + SCHIRM_CM) / KERZE_CM * s, 5);
+      var yF = y0 - schirmHoehe(p.hoehe) * s;
+      h += '<rect class="fleck f-' + p.id + '" x="' + (xS - 7) + '" y="' + r1(yF - hoch / 2) + '" width="15" height="' + r1(hoch) + '" rx="2"/>';
+    });
+    return { html: h, xL: xL, xS: xS, oben: oben, unten: unten, f: f, lochHalb: lochHalb };
+  }
+
+  function zeichneBild1() {
+    var aktiv = punktVon(Z.punkt);
+    var a = seitenansicht({
+      s: 16, xK: 70, y0: 175, halb: 7, rand: 597, lochBild: LOCH_FEST_MM / 10,
+      buendel: aktiv ? [aktiv] : [],
+      flecke: PUNKTE.filter(function (p) { return Z.punkte[p.id]; })
+    });
+    var h = a.html;
+    // Skala am Schirm in Zentimetern
+    h += '<text class="ziffer" x="565" y="' + (a.oben + 2) + '">cm</text>';
+    for (var c = -13; c <= 13; c++) {
+      var y = 175 - c * 8, gross = c % 2 === 0;
+      h += '<line class="strich" x1="556" y1="' + y + '" x2="' + (gross ? 562 : 559) + '" y2="' + y + '"/>';
+      if (c % 4 === 0) h += '<text class="ziffer" x="565" y="' + y + '" dominant-baseline="central">' + (c === 0 ? '0' : mitVorzeichen(c / 2).replace('+', '')) + '</text>';
+    }
+    // Punkte der Kerze: antippbar, solange Schritt 1 läuft
+    var lage = { spitze: [86, -9], mitte: [92, -9], fuss: [86, 28] };
+    PUNKTE.forEach(function (p) {
+      var q = a.f(0, p.hoehe), tippbar = Z.phase === 'punkte';
+      h += '<g' + (tippbar ? ' class="punkt" role="button" tabindex="0" data-punkt="' + p.id + '" data-fokus="bild-' + p.id + '" aria-label="' + p.name + '" aria-pressed="' + (Z.punkt === p.id) + '"' : '') + '>';
+      h += '<circle class="flaeche" cx="' + q[0] + '" cy="' + q[1] + '" r="26"/>';
+      if (Z.punkt === p.id) h += '<circle class="ring" cx="' + q[0] + '" cy="' + q[1] + '" r="11.5"/>';
+      h += '<circle class="kreis f-' + p.id + '" cx="' + q[0] + '" cy="' + q[1] + '" r="7"/>';
+      h += '<text class="name f-' + p.id + '" x="' + lage[p.id][0] + '" y="' + (q[1] + lage[p.id][1]) + '">' + p.name + '</text>';
+      h += '</g>';
+    });
+    $('bild1').innerHTML = h;
+  }
+
+  var VERGROESSERT = 3;   // Schritt 2: Loch und Lichtfleck dreifach vergrößert gezeichnet
+  function zeichneBild2() {
+    var spitze = PUNKTE[0];
+    var a = seitenansicht({
+      s: 12, xK: 50, y0: 160, halb: 9.5, rand: 436, lochBild: Z.loch / 10 * VERGROESSERT,
+      buendel: [spitze], flecke: [spitze]
+    });
+    var h = a.html, q = a.f(0, spitze.hoehe);
+    h += '<circle class="kreis f-spitze" cx="' + q[0] + '" cy="' + q[1] + '" r="6" stroke="#111" stroke-width="1.5"/>';
+    h += '<text class="name f-spitze" x="' + (q[0] + 13) + '" y="' + (q[1] - 8) + '">' + spitze.name + '</text>';
+    h += '<text class="name" x="' + (a.xL - 12) + '" y="' + r1(160 + a.lochHalb + 30) + '" text-anchor="end">Loch ' + Z.loch + ' mm</text>';
+    h += '<text x="' + a.xL + '" y="299" text-anchor="middle">Loch vergrößert gezeichnet</text>';
+    $('bild2').innerHTML = h;
+  }
+
+  // Schirm von vorn: 3 Bildpunkte je Millimeter, Achse bei y = 112.
+  var bildNr = 0;
+  function schirmbild(lochMm, mitMarke) {
+    var id = 'weich' + (++bildNr), mm = 3, xM = 70, yA = 112;
+    var f = function (x, y) { return [xM - x * SCHIRM_CM / KERZE_CM * 10 * mm, yA - schirmHoehe(y) * 10 * mm]; };
+    var streuung = r1(fleckMm(lochMm) / 4 * mm), hell = anzeigeHell(lochMm).toFixed(3);
+    var h = '<svg class="schirmbild" viewBox="0 0 140 240" role="img" aria-label="Schirmbild bei Loch ' + lochMm + ' mm">';
+    h += '<defs><filter id="' + id + '" x="-150%" y="-50%" width="400%" height="200%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="' + streuung + '"/></filter></defs>';
+    h += '<g filter="url(#' + id + ')" opacity="' + hell + '">';
+    h += '<path fill="#f6ecd0" d="' + wachsPfad(f) + '"/><path fill="#ffb326" d="' + flammenPfad(f) + '"/>';
+    h += '</g>';
+    if (mitMarke) {
+      var q = f(0, PUNKTE[0].hoehe);
+      h += '<circle class="marke" cx="' + r1(q[0]) + '" cy="' + r1(q[1]) + '" r="' + r1(fleckMm(lochMm) * mm / 2) + '"/>';
+    }
+    return h + '</svg>';
+  }
+
+  function zeichneVorn() {
+    $('vorn').innerHTML = '<p class="bild-kopf">Schirm von vorn</p>' + schirmbild(Z.loch, true) +
+      '<figcaption>Lichtfleck <b>' + zahl(fleckMm(Z.loch)) + ' mm</b><br>Helligkeit <b>' + zahl(helligkeit(Z.loch)) + '-fach</b></figcaption>';
+  }
+
+  function zeichneErgebnis() {
+    $('drei').innerHTML = LOECHER.map(function (d) {
+      return '<figure><p class="bild-kopf">Loch ' + d + ' mm</p>' + schirmbild(d, false) +
+        '<figcaption>Lichtfleck <b>' + zahl(fleckMm(d)) + ' mm</b><br>Helligkeit <b>' + zahl(helligkeit(d)) + '-fach</b></figcaption></figure>';
+    }).join('');
+  }
+
+  /* =====================================================================
+     BEDIENUNG UND TABELLEN: Es steht nur da, was der aktuelle Schritt braucht.
+     ===================================================================== */
+  function tabellePunkte() {
+    var h = '<div class="card table-wrap"><table id="tabPunkte"><thead><tr><th>Punkt</th><th>an der Kerze</th><th>auf dem Schirm</th></tr></thead><tbody>';
+    PUNKTE.forEach(function (p) {
+      var da = !!Z.punkte[p.id], jetzt = Z.phase === 'punkte' && Z.punkt === p.id;
+      h += '<tr' + (jetzt ? ' class="current-row"' : '') + '><td>' + p.name + '</td>' +
+        (da ? '<td>' + mitVorzeichen(p.hoehe) + ' cm</td><td>' + mitVorzeichen(schirmHoehe(p.hoehe)) + ' cm</td>'
+            : '<td class="offen">…</td><td class="offen">…</td>') + '</tr>';
+    });
+    return h + '</tbody></table></div>';
+  }
+
+  function tabelleLoch() {
+    var h = '<div class="card table-wrap"><table id="tabLoch"><thead><tr><th>Loch</th><th>Lichtfleck</th><th>Helligkeit</th></tr></thead><tbody>';
+    LOECHER.forEach(function (d) {
+      var da = !!Z.loecher[d], jetzt = Z.phase === 'loecher' && Z.loch === d;
+      h += '<tr' + (jetzt ? ' class="current-row"' : '') + '><td>' + d + ' mm</td>' +
+        (da ? '<td>' + zahl(fleckMm(d)) + ' mm</td><td>' + zahl(helligkeit(d)) + '-fach</td>'
+            : '<td class="offen">…</td><td class="offen">…</td>') + '</tr>';
+    });
+    return h + '</tbody></table></div>';
+  }
+
+  function zeichneBedienung() {
+    var h = '';
+    if (Z.phase === 'punkte') {
+      h += '<div class="gruppe"><p class="gruppe-name" id="namePunkt">Leuchtender Punkt</p><div class="wahl" role="group" aria-labelledby="namePunkt">';
+      PUNKTE.forEach(function (p) {
+        h += '<button type="button" class="taste ' + p.id + '" data-punkt="' + p.id + '" data-fokus="punkt-' + p.id + '" aria-pressed="' + (Z.punkt === p.id) + '">' + p.name + '</button>';
+      });
+      h += '</div></div>';
+      h += '<p class="satz">Eine Zeile füllt sich, wenn du den Punkt wählst.</p>';
+      h += tabellePunkte();
+    } else {
+      h += '<div class="gruppe"><p class="gruppe-name" id="nameLoch">Größe des Lochs</p><div class="wahl" role="group" aria-labelledby="nameLoch">';
+      LOECHER.forEach(function (d) {
+        h += '<button type="button" class="taste loch" data-loch="' + d + '" data-fokus="loch-' + d + '" aria-pressed="' + (Z.loch === d) + '">' + d + ' mm</button>';
+      });
+      h += '</div></div>';
+      if (!alleLoecher()) h += '<p class="satz">Eine Zeile füllt sich, wenn du das Loch wählst.</p>';
+      h += tabelleLoch() + tabellePunkte();
+    }
+    h += '<div class="leiste">';
+    h += '<button type="button" class="taste zurueck" id="zurueck" data-akt="zurueck" data-fokus="zurueck"' + (istAnfang() ? ' disabled' : '') + '>Zurücksetzen</button>';
+    if (Z.phase === 'loecher' && alleLoecher()) h += '<button type="button" class="taste haupt" id="weiter" data-akt="weiter" data-fokus="weiter">Weiter</button>';
+    if (Z.phase === 'ergebnisse' && BRUECKE.aktiv) h += '<button type="button" class="taste haupt" id="weiterSpiel" data-akt="spiel" data-fokus="spiel"' + (Z.weiterGetippt ? ' disabled' : '') + '>Weiter</button>';
+    h += '</div>';
+    $('bedienung').innerHTML = h;
+  }
+
+  function auftragText() {
+    if (Z.phase === 'punkte') return 'Tippe auf einen Punkt der Kerze. Miss, wo sein Licht auf dem Schirm ankommt.';
+    if (Z.phase === 'loecher') return alleLoecher() ? 'Alle drei Löcher sind gemessen. Tippe auf „Weiter“.' : 'Wähle die Größe des Lochs. Miss den Lichtfleck.';
+    return 'Das sind deine Ergebnisse. Vergleiche die drei Bilder auf dem Schirm.' + (BRUECKE.aktiv && !Z.weiterGetippt ? ' Tippe dann auf „Weiter“.' : '');
+  }
+
+  // Schrift in den Zeichnungen: Beschriftungen mindestens 14 px, Ziffern mindestens 11 px, in jedem Fenster.
+  function schrift() {
+    ['bild1', 'bild2'].forEach(function (id) {
+      var s = $(id), b = s.getBoundingClientRect().width;
+      if (!b) return;
+      var k = b / s.viewBox.baseVal.width;
+      s.style.setProperty('--fs', Math.max(17, 14.3 / k).toFixed(1) + 'px');
+      s.style.setProperty('--fz', Math.max(14, 11.5 / k).toFixed(1) + 'px');
+    });
+  }
+
+  function zeige(fokus) {
+    var lochSicht = Z.phase === 'loecher' && Z.loch > 0;
+    $('sichtPunkte').hidden = !(Z.phase === 'punkte' || (Z.phase === 'loecher' && !lochSicht));
+    $('sichtLoch').hidden = !lochSicht;
+    $('sichtErgebnis').hidden = Z.phase !== 'ergebnisse';
+    $('auftrag').textContent = auftragText();
+    zeichneBild1();
+    if (lochSicht) { zeichneBild2(); zeichneVorn(); } else { $('bild2').innerHTML = ''; $('vorn').innerHTML = ''; }
+    if (Z.phase === 'ergebnisse') zeichneErgebnis(); else $('drei').innerHTML = '';
+    zeichneBedienung();
+    schrift();
+    if (fokus) {
+      var e = document.querySelector('[data-fokus="' + fokus + '"]');
+      if (e && !e.disabled) { try { e.focus({ preventScroll: true }); } catch (f) { /* ohne Fokus weiter */ } }
+    }
+    BRUECKE.melde();
+  }
+
+  /* ---------- Eingaben ---------- */
+  function handle(ziel) {
+    var e = ziel.closest ? ziel.closest('[data-punkt], [data-loch], [data-akt]') : null;
+    if (!e || e.disabled) return false;
+    var bild = e.namespaceURI === 'http://www.w3.org/2000/svg';
+    if (e.hasAttribute('data-punkt')) {
+      var id = e.getAttribute('data-punkt');
+      waehlePunkt(id);
+      if (bild) { var g = document.querySelector('[data-fokus="bild-' + id + '"]'); if (g) { try { g.focus({ preventScroll: true }); } catch (f) { /* ohne Fokus weiter */ } } }
+    }
+    else if (e.hasAttribute('data-loch')) waehleLoch(Number(e.getAttribute('data-loch')));
+    else if (e.getAttribute('data-akt') === 'weiter') weiter();
+    else if (e.getAttribute('data-akt') === 'spiel') weiterImSpiel();
+    else if (e.getAttribute('data-akt') === 'zurueck') zuruecksetzen();
+    return true;
+  }
+  document.addEventListener('click', function (ev) { handle(ev.target); });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    var g = ev.target.closest ? ev.target.closest('g.punkt') : null;
+    if (g) { ev.preventDefault(); handle(g); }
+  });
+  window.addEventListener('resize', schrift);
+
+  BRUECKE.quelle(function () {
+    return { phase: Z.phase, punkt: Z.punkt, loch_mm: Z.loch, punkte_gemessen: anzahl(Z.punkte), loecher_gemessen: anzahl(Z.loecher) };
+  });
+
+  zeige('');
+  BRUECKE.start();
+})();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
