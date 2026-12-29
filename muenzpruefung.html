@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: muenzpruefung
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "muenzpruefung", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "muenzpruefung", typ: "zustand",
+    daten: { muenze, pruefung, laeuft, geprueft_1, geprueft_2 } }
+      bei Änderung, höchstens 4 je Sekunde.
+      muenze      1 | 2: die gewählte Münze
+      pruefung    "" | "magnet" | "strom" | "waage" | "wasser": die gewählte Prüfung; "" solange
+                  das Bild die Münze von vorn zeigt
+      laeuft      1 solange die Bildfolge der Prüfung läuft, sonst 0
+      geprueft_1  Zahl der abgeschlossenen Prüfungen an Münze 1 (0 bis 4)
+      geprueft_2  dasselbe für Münze 2
+  { bruecke: 1, sim: "muenzpruefung", typ: "meilenstein", id: "muenze1_voll",
+    daten: { masse_g, wasser_vorher, wasser_nachher, magnet, strom } }
+  { bruecke: 1, sim: "muenzpruefung", typ: "meilenstein", id: "muenze2_voll",
+    daten: { masse_g, wasser_vorher, wasser_nachher, magnet, strom } }
+      Sobald alle vier Prüfungen an dieser Münze abgeschlossen sind (die Spalte im Prüfprotokoll
+      ist voll). Nur Zahlen:
+      masse_g         Anzeige der Waage in g (42 bzw. 96.5)
+      wasser_vorher   Wasserstand vor dem Eintauchen in cm³ (50)
+      wasser_nachher  Wasserstand mit Münze in cm³ (55)
+      magnet          1 = wird angezogen, 0 = wird nicht angezogen
+      strom           1 = Lampe leuchtet, 0 = Lampe leuchtet nicht
+  Die Sim meldet nur, was geprüft und abgelesen wurde.
+  Die Taste „Zurücksetzen“ stellt den Zustand nach dem Laden wieder her, auch mitten in einer
+  Bildfolge: Münze 1, keine Prüfung gewählt, im Protokoll steht nur die Farbe. Danach können
+  die Meilensteine erneut eintreten; sie werden dann erneut gemeldet.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { ... } }
+      Die Sim kennt keine Vorgaben. Alle Schlüssel werden übergangen (auch fuehrung und
+      merksaetze: Die Sim hat keine Führung und keine Karte „Was ich jetzt weiß“).
+
+FACHLICHE FESTLEGUNGEN (nicht auf dem Schirm)
+  Münze 1 ist aus Messing (8,4 g/cm³): 42,0 g bei 5 cm³.
+  Münze 2 ist aus vergoldetem Wolfram (19,3 g/cm³): 96,5 g bei 5 cm³.
+  Beide sind große Münzen mit 5 cm³ und sehen gleich aus. Weitere Angaben zu Herkunft oder
+  Echtheit kommen in der Sim nicht vor. Die Sim nennt weder Stoffnamen noch das Volumen der
+  Münze; den Unterschied der Wasserstände bilden die Lernenden selbst.
+
+ABLAUF (ein Auftrag auf einmal)
+  Die Auftragszeile steht oben über die ganze Breite und ist die einzige Stelle mit
+  Anweisungen.
+  Prüfungen offen:           „Wähle eine Prüfung und lies das Ergebnis ab.“
+  gewählte Münze vollständig: „Münze 1 ist geprüft. Übertrage die Werte auf dein Blatt.“
+                              (bei Münze 2 entsprechend mit „Münze 2“)
+  beide vollständig:          „Beide Münzen sind geprüft. Vergleiche dein Protokoll mit der
+                              Stofftabelle auf dem Blatt.“
+  Reihenfolge der Prüfungen und der Münzen ist frei. Ein Tipp auf eine Prüfung startet eine
+  kurze Bildfolge (1,6 s); erst an ihrem Ende steht das Ergebnis im Prüfprotokoll. Wer vorher
+  eine andere Prüfung oder Münze wählt, bricht die laufende Prüfung ohne Ergebnis ab.
+  Die Bilder sind eine reine Funktion von Prüfung, Münze und Fortschritt (male).
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Münzprüfung</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --leise: #b5bbd3;
+    --blue: #4a9eff;
+    --yellow: #f5c842;
+    --blatt: #f8f9fc;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 10px 16px 20px;
+  }
+
+  button { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+  .seite { width: 100%; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 14px 10px;
+    background: #2b2817;
+    border: 1.5px solid var(--yellow);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  h1 { font-size: 15px; font-weight: 600; line-height: 1.25; color: var(--yellow); }
+  .auftrag-text { font-size: 20px; font-weight: 650; line-height: 1.3; color: var(--text); text-wrap: balance; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; min-width: 0; }
+  .spalte { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; min-width: 0; }
+  .card-titel { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; margin-bottom: 6px; }
+
+  /* TASTEN */
+  .tasten { display: flex; flex-wrap: wrap; gap: 6px; }
+  .taste {
+    min-height: 46px;
+    min-width: 44px;
+    padding: 6px 16px;
+    border-radius: 9px;
+    border: 1.5px solid #3a4160;
+    background: var(--surface2);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .taste[aria-pressed="true"] { border-color: var(--blue); background: #24487a; color: #fff; }
+  .taste:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  @media (hover: hover) { .taste:not(:disabled):not([aria-pressed="true"]):hover { border-color: var(--blue); } }
+
+  .reset-row { display: flex; justify-content: flex-start; }
+  .taste.zurueck { padding: 6px 20px; font-weight: 500; font-size: 15px; background: transparent; }
+  .taste.zurueck:disabled { opacity: 0.42; cursor: default; }
+
+  /* BILD */
+  .bild-karte { padding: 8px; }
+  svg.zeichnung {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 auto;
+    background: var(--blatt);
+    border-radius: 8px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  svg.zeichnung text { font-family: var(--font); }
+  .schild { fill: #111; font-weight: 600; font-size: var(--fs, 15px); }
+  .schild.kopf { font-weight: 700; }
+  .ziffer { fill: #222; font-weight: 600; font-size: var(--fz, 12px); font-variant-numeric: tabular-nums; }
+  .anzeige-zahl { fill: #9be7a8; font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums; }
+
+  /* PRÜFPROTOKOLL */
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th, td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; font-variant-numeric: tabular-nums; }
+  thead th { height: 32px; font-size: 15px; font-weight: 600; background: var(--surface2); }
+  th:first-child { width: 30%; }
+  tbody th { font-size: 15px; font-weight: 500; color: var(--leise); }
+  td { height: 34px; font-size: 16px; line-height: 1.2; }
+  .aktiv-spalte { background: rgba(245,200,66,0.08); }
+  thead th.aktiv-spalte { box-shadow: inset 0 3px 0 var(--yellow); }
+  td.neu { font-weight: 700; }
+  .muenzwahl { margin-top: 10px; }
+
+  /* Schmale Fenster: alles untereinander */
+  @media (max-width: 759px) {
+    body { padding-left: 10px; padding-right: 10px; }
+    .card { padding: 10px; }
+    .bild-karte { padding: 6px; }
+    .auftrag-text { font-size: 18px; }
+    .taste { font-size: 15px; padding-left: 12px; padding-right: 12px; }
+    th, td { padding-left: 6px; padding-right: 6px; }
+    td { font-size: 15px; }
+  }
+
+  /* Breite Fenster: links Prüftasten und Bild, rechts das Protokoll. Das Bild wird nie höher,
+     als das Fenster Platz lässt. */
+  @media (min-width: 760px) {
+    main { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+    svg.zeichnung { max-width: calc((100vh - 262px) * 1.5333); }
+  }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knappe Ränder, die Seite passt samt Fußzeile
+     ohne Rollen in 816 × 570. */
+  @media (min-width: 760px) and (max-height: 760px) {
+    body { padding: 6px 8px 2px; }
+    .seite, main, .spalte { gap: 6px; }
+    .auftrag { top: 6px; padding: 5px 12px 6px; gap: 0; }
+    h1 { font-size: 14px; }
+    .auftrag-text { font-size: 18px; }
+    .card { padding: 6px 8px; }
+    .bild-karte { padding: 6px; }
+    .card-titel { font-size: 14px; margin-bottom: 3px; }
+    .taste { min-height: 44px; padding-left: 12px; padding-right: 12px; }
+    svg.zeichnung { max-width: calc((100vh - 222px) * 1.5333); }
+    thead th { height: 26px; font-size: 14px; }
+    tbody th { font-size: 14px; }
+    td { height: 28px; font-size: 15px; }
+    th, td { padding: 2px 6px; }
+    .muenzwahl { margin-top: 6px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="auftrag">
+  <h1>Münzprüfung</h1>
+  <p class="auftrag-text" id="auftrag" role="status" aria-live="polite"></p>
+</header>
+
+<main>
+  <div class="spalte">
+    <div class="card">
+      <span class="card-titel" id="titelPruefung">Prüfung</span>
+      <div class="tasten" id="pruefungen" role="group" aria-labelledby="titelPruefung"></div>
+    </div>
+    <div class="card bild-karte">
+      <svg class="zeichnung" id="bild" viewBox="0 0 460 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Münze"></svg>
+    </div>
+  </div>
+  <div class="spalte">
+    <div class="card">
+      <span class="card-titel" id="titelProtokoll">Prüfprotokoll</span>
+      <table aria-labelledby="titelProtokoll">
+        <thead><tr><th scope="col">Prüfung</th><th scope="col" id="kopf1">Münze 1</th><th scope="col" id="kopf2">Münze 2</th></tr></thead>
+        <tbody id="protokoll"></tbody>
+      </table>
+      <div class="muenzwahl">
+        <span class="card-titel" id="titelMuenze">Welche Münze?</span>
+        <div class="tasten" id="muenzen" role="group" aria-labelledby="titelMuenze"></div>
+      </div>
+    </div>
+    <div class="reset-row"><button type="button" class="taste zurueck" id="zurueck" disabled>Zurücksetzen</button></div>
+  </div>
+</main>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Werte (Auftrag) ---------- */
+  var HOCH3 = '\u00b3';
+  var MUENZEN = {
+    1: { masse: 42.0, vorher: 50, nachher: 55, magnet: false, strom: true },
+    2: { masse: 96.5, vorher: 50, nachher: 55, magnet: false, strom: true }
+  };
+  var PRUEFUNGEN = [
+    { id: 'magnet', taste: 'Magnet' },
+    { id: 'strom',  taste: 'Strom' },
+    { id: 'waage',  taste: 'Waage' },
+    { id: 'wasser', taste: 'Ins Wasser legen' }
+  ];
+  /* Zeilen des Prüfprotokolls: Die Prüfung „wasser“ füllt zwei Zeilen. */
+  var ZEILEN = [
+    { name: 'Farbe',          von: null,     wert: function () { return 'goldgelb'; } },
+    { name: 'Magnet',         von: 'magnet', wert: function (m) { return m.magnet ? 'wird angezogen' : 'wird nicht angezogen'; } },
+    { name: 'Strom',          von: 'strom',  wert: function (m) { return m.strom ? 'Lampe leuchtet' : 'Lampe leuchtet nicht'; } },
+    { name: 'Waage',          von: 'waage',  wert: function (m) { return gramm(m.masse); } },
+    { name: 'Wasser vorher',  von: 'wasser', wert: function (m) { return m.vorher + ' cm' + HOCH3; } },
+    { name: 'Wasser nachher', von: 'wasser', wert: function (m) { return m.nachher + ' cm' + HOCH3; } }
+  ];
+  var DAUER = 1600;                            // Bildfolge einer Prüfung in ms (höchstens 2 s)
+  var TAKT = 40;
+
+  var AUFTRAG = {
+    waehle: 'Wähle eine Prüfung und lies das Ergebnis ab.',
+    eine: function (n) { return 'Münze ' + n + ' ist geprüft. Übertrage die Werte auf dein Blatt.'; },
+    beide: 'Beide Münzen sind geprüft. Vergleiche dein Protokoll mit der Stofftabelle auf dem Blatt.'
+  };
+
+  function gramm(x) { return x.toFixed(1).replace('.', ',') + ' g'; }
+
+  var ruhig = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /* ---------- Zustand ---------- */
+  var zustand, lauf = null;
+  function amAnfang() {
+    if (lauf !== null) { clearTimeout(lauf); lauf = null; }
+    zustand = { muenze: 1, pruefung: '', p: 0, laeuft: false, start: 0,
+                geprueft: { 1: {}, 2: {} }, gemeldet: { 1: false, 2: false }, neu: '' };
+  }
+  function anzahl(n) { return PRUEFUNGEN.filter(function (p) { return zustand.geprueft[n][p.id]; }).length; }
+  function voll(n) { return anzahl(n) === PRUEFUNGEN.length; }
+
+  function $(id) { return document.getElementById(id); }
+  function el(name, attr, eltern, text) {
+    var e = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (var k in attr) e.setAttribute(k, attr[k]);
+    if (text !== undefined) e.textContent = text;
+    if (eltern) eltern.appendChild(e);
+    return e;
+  }
+
+  /* ---------- Tasten ---------- */
+  PRUEFUNGEN.forEach(function (p) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'taste'; b.textContent = p.taste;
+    b.setAttribute('data-pruefung', p.id); b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', function () { pruefe(p.id); });
+    $('pruefungen').appendChild(b);
+  });
+  [1, 2].forEach(function (n) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'taste'; b.textContent = 'Münze ' + n;
+    b.setAttribute('data-muenze', n); b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', function () { waehleMuenze(n); });
+    $('muenzen').appendChild(b);
+  });
+  $('zurueck').addEventListener('click', zuruecksetzen);
+
+  /* ---------- Bedienung ---------- */
+  function halt() { if (lauf !== null) { clearTimeout(lauf); lauf = null; } zustand.laeuft = false; }
+
+  function waehleMuenze(n) {
+    if (n === zustand.muenze) return;
+    halt();
+    zustand.muenze = n; zustand.pruefung = ''; zustand.p = 0; zustand.neu = '';
+    zeige();
+  }
+
+  function pruefe(id) {
+    halt();
+    zustand.pruefung = id; zustand.p = 0; zustand.neu = '';
+    if (ruhig) { zustand.p = 1; fertig(); return; }
+    zustand.laeuft = true; zustand.start = performance.now();
+    zeige();
+    lauf = setTimeout(schritt, TAKT);
+  }
+
+  /* Der Fortschritt folgt der vergangenen Zeit; der Zeitgeber läuft auch in einem verdeckten Fenster. */
+  function schritt() {
+    lauf = null;
+    zustand.p = Math.min(1, (performance.now() - zustand.start) / DAUER);
+    if (zustand.p >= 1) { fertig(); return; }
+    male();
+    lauf = setTimeout(schritt, TAKT);
+  }
+
+  function fertig() {
+    var n = zustand.muenze, m = MUENZEN[n];
+    zustand.laeuft = false; zustand.p = 1;
+    zustand.geprueft[n][zustand.pruefung] = true;
+    zustand.neu = zustand.pruefung;
+    zeige();
+    if (voll(n) && !zustand.gemeldet[n]) {
+      zustand.gemeldet[n] = true;
+      BRUECKE.meilenstein('muenze' + n + '_voll', {
+        masse_g: m.masse, wasser_vorher: m.vorher, wasser_nachher: m.nachher,
+        magnet: m.magnet ? 1 : 0, strom: m.strom ? 1 : 0
+      });
+    }
+  }
+
+  function zuruecksetzen() {
+    amAnfang();
+    zeige();
+  }
+
+  /* =====================================================================
+     BILDER — reine Funktion von Prüfung, Münze und Fortschritt p (0 bis 1).
+     viewBox 460 × 300.
+     ===================================================================== */
+  var VB = 460;
+  var GOLD = '#e6b93a', GOLD_RAND = '#8a6a12', GOLD_RING = '#b38a1c';
+  function weich(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+  function teil(p, von, bis) { return Math.max(0, Math.min(1, (p - von) / (bis - von))); }
+
+  function muenzeLiegend(b, cx, cy, rx) {
+    el('ellipse', { cx: cx, cy: cy, rx: rx, ry: rx * 0.19, fill: GOLD, stroke: GOLD_RAND, 'stroke-width': 2 }, b);
+  }
+  function muenzeVorn(b, cx, cy, r) {
+    el('circle', { cx: cx, cy: cy, r: r, fill: GOLD, stroke: GOLD_RAND, 'stroke-width': Math.max(2.5, r / 16) }, b);
+    el('circle', { cx: cx, cy: cy, r: r * 0.77, fill: 'none', stroke: GOLD_RING, 'stroke-width': Math.max(1.4, r / 40) }, b);
+  }
+
+  var SZENEN = {
+    /* Münze von vorn */
+    '': function (b) { muenzeVorn(b, 230, 162, 80); },
+
+    /* Ein Stabmagnet nähert sich der liegenden Münze und wird wieder angehoben. */
+    magnet: function (b, m, p) {
+      var y = p < 0.65 ? 52 + 124 * weich(teil(p, 0, 0.45)) : 176 - 66 * weich(teil(p, 0.65, 1));
+      var hebt = m.magnet && p >= 0.45;        // wird die Münze angezogen, hängt sie am Magneten
+      el('line', { x1: 96, y1: 238, x2: 364, y2: 238, stroke: '#6f7c8c', 'stroke-width': 4, 'stroke-linecap': 'round' }, b);
+      muenzeLiegend(b, 230, hebt ? y + 44 : 227, 48);
+      el('rect', { x: 165, y: y, width: 65, height: 34, fill: '#d64545' }, b);
+      el('rect', { x: 230, y: y, width: 65, height: 34, fill: '#3f9b5b' }, b);
+      el('rect', { x: 165, y: y, width: 130, height: 34, fill: 'none', stroke: '#222', 'stroke-width': 1.6 }, b);
+      el('text', { x: 306, y: y + 17, 'dominant-baseline': 'central', 'class': 'schild' }, b, 'Magnet');
+    },
+
+    /* Batterie, Lampe und Münze im Stromkreis: Die Klemme schließt den Kreis. */
+    strom: function (b, m, p) {
+      var zu = p >= 0.5, an = zu && m.strom, spalt = 44 * (1 - weich(teil(p, 0, 0.5)));
+      var draht = { fill: 'none', stroke: '#333', 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' };
+      function linie(d) { draht.d = d; el('path', draht, b); }
+      linie('M70 112V62H208');
+      linie('M252 62H400V236H' + (284 + spalt));
+      linie('M70 190V236H176');
+      /* Batterie */
+      el('rect', { x: 62, y: 106, width: 16, height: 8, fill: '#8c98a8' }, b);
+      el('rect', { x: 52, y: 112, width: 36, height: 78, rx: 4, fill: '#3b4252', stroke: '#222', 'stroke-width': 1.5 }, b);
+      el('path', { d: 'M64 128H76M70 122V134', stroke: '#fff', 'stroke-width': 2.2, fill: 'none' }, b);
+      el('path', { d: 'M64 176H76', stroke: '#fff', 'stroke-width': 2.2, fill: 'none' }, b);
+      el('text', { x: 98, y: 151, 'dominant-baseline': 'central', 'class': 'schild' }, b, 'Batterie');
+      /* Lampe */
+      if (an) {
+        el('circle', { cx: 230, cy: 62, r: 37, fill: 'rgba(255,205,40,0.38)' }, b);
+        for (var i = 0; i < 8; i++) {
+          var a = i * Math.PI / 4 + Math.PI / 8;
+          el('line', { x1: 230 + 41 * Math.cos(a), y1: 62 + 41 * Math.sin(a), x2: 230 + 52 * Math.cos(a), y2: 62 + 52 * Math.sin(a),
+                       stroke: '#e0a800', 'stroke-width': 3, 'stroke-linecap': 'round' }, b);
+        }
+      }
+      el('circle', { cx: 230, cy: 62, r: 22, fill: an ? '#ffd84a' : '#eef0f5', stroke: '#333', 'stroke-width': 2.4 }, b);
+      el('path', { d: 'M214.5 46.5L245.5 77.5M245.5 46.5L214.5 77.5', stroke: '#333', 'stroke-width': 2, fill: 'none' }, b);
+      el('text', { x: 230, y: 136, 'text-anchor': 'middle', 'class': 'schild' }, b, 'Lampe');
+      /* Münze zwischen den Klemmen */
+      muenzeVorn(b, 230, 236, 40);
+      el('rect', { x: 176, y: 227, width: 14, height: 18, rx: 2, fill: '#6f7c8c', stroke: '#222', 'stroke-width': 1.2 }, b);
+      el('rect', { x: 270 + spalt, y: 227, width: 14, height: 18, rx: 2, fill: '#6f7c8c', stroke: '#222', 'stroke-width': 1.2 }, b);
+    },
+
+    /* Die Münze wird auf die Digitalwaage gelegt. */
+    waage: function (b, m, p) {
+      var y = 96 + 95 * weich(teil(p, 0, 0.4)), wert = m.masse * weich(teil(p, 0.4, 0.85));
+      el('rect', { x: 110, y: 200, width: 240, height: 10, rx: 4, fill: '#8c98a8' }, b);
+      el('path', { d: 'M128 210H332L360 280H100Z', fill: '#c9d2dc', stroke: '#6f7c8c', 'stroke-width': 1.2 }, b);
+      el('rect', { x: 156, y: 224, width: 148, height: 40, rx: 6, fill: '#1f2937' }, b);
+      el('text', { x: 230, y: 253, 'text-anchor': 'middle', 'class': 'anzeige-zahl', id: 'anzeige' }, b, gramm(p >= 0.85 ? m.masse : wert));
+      muenzeLiegend(b, 230, y, 48);
+    },
+
+    /* Zwei Messzylinder: vorher ohne Münze, nachher mit Münze. Skala in cm³, Striche je 5 cm³. */
+    wasser: function (b, m, p) {
+      var E = 2.5, BODEN = 262;                // Bildpunkte je cm³, Boden des Zylinders
+      function hoehe(v) { return BODEN - E * v; }
+      var yM = 40 + (BODEN - 7 - 40) * weich(teil(p, 0, 0.7));        // Mitte der sinkenden Münze
+      var stand = m.vorher + (m.nachher - m.vorher) * teil(yM, hoehe(m.vorher), hoehe(m.vorher) + 24);
+      function zylinder(x, v, name) {
+        el('rect', { x: x, y: hoehe(v), width: 60, height: BODEN - hoehe(v), fill: '#a9d4f2' }, b);
+        for (var s = 5; s <= 80; s += 5) {
+          el('line', { x1: x, y1: hoehe(s), x2: x + (s % 10 ? 11 : 20), y2: hoehe(s), stroke: '#222', 'stroke-width': 1.3 }, b);
+          if (s % 10 === 0) el('text', { x: x - 6, y: hoehe(s), 'text-anchor': 'end', 'dominant-baseline': 'central', 'class': 'ziffer' }, b, s);
+        }
+        el('path', { d: 'M' + x + ' 46V' + BODEN + 'H' + (x + 60) + 'V46', fill: 'none', stroke: '#4a5a6a', 'stroke-width': 3, 'stroke-linejoin': 'round' }, b);
+        el('text', { x: x + 30, y: 284, 'text-anchor': 'middle', 'class': 'schild' }, b, name);
+      }
+      zylinder(150, m.vorher, 'vorher');
+      zylinder(318, stand, 'nachher');
+      muenzeLiegend(b, 348, yM, 24);
+      el('text', { x: 234, y: 30, 'text-anchor': 'middle', 'class': 'schild' }, b, 'Skala in cm' + HOCH3);
+    }
+  };
+
+  var BILDTEXT = {
+    '': function (n) { return 'Münze ' + n + ' von vorn. Sie ist goldgelb.'; },
+    magnet: function (n, m) { return 'Ein Magnet nähert sich Münze ' + n + '. Die Münze ' + (m.magnet ? 'wird angezogen.' : 'bleibt liegen.'); },
+    strom: function (n, m) { return 'Batterie, Lampe und Münze ' + n + ' im Stromkreis. Die Lampe ' + (m.strom ? 'leuchtet.' : 'leuchtet nicht.'); },
+    waage: function (n, m) { return 'Münze ' + n + ' liegt auf der Waage. Die Waage zeigt ' + gramm(m.masse) + '.'; },
+    wasser: function (n, m) { return 'Zwei Messzylinder mit Skala in cm' + HOCH3 + '. Vorher steht das Wasser bei ' + m.vorher + ', mit Münze ' + n + ' bei ' + m.nachher + '.'; }
+  };
+
+  function male() {
+    var b = $('bild'), n = zustand.muenze, m = MUENZEN[n];
+    b.textContent = '';
+    SZENEN[zustand.pruefung](b, m, zustand.p);
+    el('text', { x: 14, y: 30, 'class': 'schild kopf' }, b, 'Münze ' + n);
+    b.setAttribute('aria-label', zustand.laeuft ? 'Münze ' + n + ' wird geprüft.' : BILDTEXT[zustand.pruefung](n, m));
+  }
+
+  /* Beschriftungen im Bild bleiben in jedem Fenster mindestens 14 px groß, Ziffern der Skala 11 px. */
+  function schriftgroesse() {
+    var breite = $('bild').getBoundingClientRect().width;
+    if (!breite) return;
+    $('bild').style.setProperty('--fs', Math.max(15, 14.5 * VB / breite).toFixed(2) + 'px');
+    $('bild').style.setProperty('--fz', Math.max(12, 11.5 * VB / breite).toFixed(2) + 'px');
+  }
+  window.addEventListener('resize', schriftgroesse);
+
+  /* ---------- Anzeige ---------- */
+  function zeige() {
+    var n = zustand.muenze;
+
+    $('auftrag').textContent = voll(1) && voll(2) ? AUFTRAG.beide : voll(n) ? AUFTRAG.eine(n) : AUFTRAG.waehle;
+
+    [].forEach.call(document.querySelectorAll('button[data-pruefung]'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-pruefung') === zustand.pruefung ? 'true' : 'false');
+    });
+    [].forEach.call(document.querySelectorAll('button[data-muenze]'), function (b) {
+      b.setAttribute('aria-pressed', Number(b.getAttribute('data-muenze')) === n ? 'true' : 'false');
+    });
+    $('zurueck').disabled = n === 1 && !zustand.pruefung && anzahl(1) + anzahl(2) === 0;
+
+    $('kopf1').className = n === 1 ? 'aktiv-spalte' : '';
+    $('kopf2').className = n === 2 ? 'aktiv-spalte' : '';
+    var tb = $('protokoll');
+    tb.textContent = '';
+    ZEILEN.forEach(function (z) {
+      var tr = document.createElement('tr'), th = document.createElement('th');
+      th.scope = 'row'; th.textContent = z.name;
+      tr.appendChild(th);
+      [1, 2].forEach(function (k) {
+        var td = document.createElement('td'), klassen = [];
+        if (z.von === null || zustand.geprueft[k][z.von]) td.textContent = z.wert(MUENZEN[k]);
+        if (k === n) klassen.push('aktiv-spalte');
+        if (k === n && z.von && z.von === zustand.neu) klassen.push('neu');
+        td.className = klassen.join(' ');
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+
+    male();
+    schriftgroesse();
+    BRUECKE.melde();
+  }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'muenzpruefung', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    return { muenze: zustand.muenze, pruefung: zustand.pruefung, laeuft: zustand.laeuft ? 1 : 0,
+             geprueft_1: anzahl(1), geprueft_2: anzahl(2) };
+  });
+
+  amAnfang();
+  zeige();
+  BRUECKE.start();
+})();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
