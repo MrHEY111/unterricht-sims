@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: energiediagramm
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "energiediagramm", typ: "bereit" }
+      einmal nach dem Laden.
+  { bruecke: 1, sim: "energiediagramm", typ: "zustand",
+    daten: { phase, messung, produkte, temperatur, gemessen } }
+      bei Änderung, höchstens 4 je Sekunde.
+      phase       "einstellen" | "laeuft" | "gemessen" | "ergebnisse"
+      messung     1 bis 3 (in der Phase ergebnisse: 3)
+      produkte    eingestellte Energie der Produkte, 0 bis 80 in 10er-Schritten
+      temperatur  Anzeige des Thermometers in °C, ganze Zahl
+      gemessen    Zahl der abgeschlossenen Messungen, 0 bis 3
+  { bruecke: 1, sim: "energiediagramm", typ: "meilenstein", id: "drei_messungen",
+    daten: { messung1: M, messung2: M, messung3: M } }
+      M, nur Zahlen: { edukte, produkte, vorher, nachher }  (Punktpfad z. B. messung1.nachher)
+      Beim Tipp auf „Weiter“ auf dem letzten Schirm. Diese Taste gibt es nur mit der Brücke,
+      damit die drei Ergebnisse stehen bleiben, bis sie verglichen sind. Danach ist sie
+      gesperrt; ein zweiter Tipp meldet nichts.
+  Die Taste „Zurücksetzen“ stellt aus jedem Zustand den Anfang wieder her, auch mitten in einer
+  Reaktion: Messung 1, Produkte auf 50, 20 °C, keine gespeicherte Messung. Der Meilenstein
+  kann danach erneut eintreten und wird dann erneut gemeldet.
+
+Spiel an Sim
+  Keine Vorgaben. Eine Führung hat die Sim nicht; der Auftrag steht immer oben.
+
+ABLAUF
+  Drei Messungen: Produkte auf 20, 40, 80 stellen und jeweils die Reaktion starten.
+  „Reaktion starten“ ist erst aktiv, wenn der Wert des Auftrags eingestellt ist.
+  Letzter Schirm: alle drei Diagramme mit den Temperaturen nebeneinander.
+
+FACHLICHE FESTLEGUNGEN
+  Kompetenzziel: Ich kann an einem Energiediagramm ablesen, ob eine Reaktion Energie abgibt
+  oder aufnimmt. Die Sim liefert dafür nur Daten; den Schluss ziehen die Schülerinnen und
+  Schüler danach auf dem Blatt.
+  Werte ausgedacht: Temperatur nachher = 20 °C + 0,4 °C · (50 − Energie der Produkte).
+  Edukte fest bei 50, Gipfel fest bei 95. Es ändert sich nur die Energie der Produkte. Bei
+  echten Reaktionen kann man sie nicht einstellen.
+  Die Aktivierungsenergie gehört zum Stoff (Festlegung vom 29.12.2026). Sie ist in allen drei
+  Messungen gleich groß (45), damit nicht der Eindruck entsteht, Reaktionen mit höher liegenden
+  Produkten brauchten immer mehr davon. Sie wird nicht verändert und nicht gemessen.
+  Das Thermometer ändert sich erst nach dem Gipfel.
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Energiediagramm</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --leise: #b5bbd3;
+    --blue: #4a9eff;
+    --yellow: #f5c842;
+    --blatt: #f8f9fc;
+    --tinte: #1b1f2a;
+    --kurve: #1f5fa8;
+    --griff: #e07b00;
+    --rot: #c0143c;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; padding: 10px 16px 12px; }
+  button { font: inherit; color: inherit; touch-action: manipulation; }
+
+  .seite { width: 100%; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    position: -webkit-sticky; position: sticky; top: 8px; z-index: 5;
+    padding: 8px 16px 11px;
+    background: #2b2817; border: 1.5px solid var(--yellow); border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  .auftrag-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--yellow); font-size: 15px; line-height: 1.3; }
+  h1 { font-size: inherit; font-weight: 600; }
+  .auftrag-text { font-size: 22px; font-weight: 650; line-height: 1.3; text-wrap: balance; }
+
+  .taste {
+    min-height: 48px; min-width: 48px; padding: 6px 16px;
+    border-radius: 8px; border: 1.5px solid var(--border); background: var(--surface2);
+    font-size: 16px; font-weight: 500; line-height: 1.25; cursor: pointer;
+    user-select: none; -webkit-user-select: none; transition: background 0.2s, border-color 0.2s;
+  }
+  .taste:disabled { opacity: 0.45; cursor: default; }
+  .taste:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .taste.start { background: #23804a; border-color: #37a864; color: #fff; font-size: 18px; font-weight: 650; }
+  .taste.start:disabled { background: var(--surface2); border-color: var(--border); color: var(--text); }
+  .taste.weiter { background: #1d4a86; border-color: var(--blue); color: #fff; font-size: 18px; font-weight: 650; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; min-width: 0; }
+
+  /* MESSEN */
+  .messen { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px; }
+  .links, .rechts { display: flex; flex-direction: column; gap: 10px; }
+  .blatt { background: var(--blatt); border-radius: 8px; color: var(--tinte); position: relative; }
+  .diagramm { height: clamp(290px, calc(100vh - 262px), 500px); }
+  .diagramm svg, .mini svg { display: block; position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
+
+  .stellen { display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .stellen .taste { font-size: 24px; font-weight: 650; }
+  .stellwert { font-size: 17px; min-width: 210px; text-align: center; }
+  .stellwert b { font-size: 21px; font-variant-numeric: tabular-nums; }
+
+  .griff {
+    position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px;
+    display: grid; place-items: center; border-radius: 50%;
+    touch-action: none; cursor: grab; outline: none; -webkit-tap-highlight-color: transparent;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  .griff::before { content: ""; width: 30px; height: 30px; border-radius: 50%; background: var(--griff); box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
+  .griff:active { cursor: grabbing; }
+  .griff:focus-visible::before { outline: 3px solid var(--kurve); outline-offset: 2px; }
+  .griff.fest { visibility: hidden; }   /* während und nach der Reaktion nicht verstellbar */
+  .griff-wort { position: absolute; left: 47px; font-size: 15px; font-weight: 600; color: #a85a00; pointer-events: none; }
+  .griff.eng .griff-wort { left: 50%; transform: translateX(-50%); top: 44px; }   /* schmal: Wort unter oder über dem Griff */
+  .griff.eng.tief .griff-wort { top: -21px; }
+
+  .gefaess-titel { font-size: 16px; font-weight: 600; text-align: center; line-height: 1.3; }
+  .modell { font-size: 14px; line-height: 1.35; color: var(--leise); text-align: center; }
+  .gefaess-blatt { flex: 1 1 auto; min-height: 210px; }
+  .gefaess-blatt svg { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .temperaturen { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; font-size: 17px; line-height: 1.4; padding: 0 6px; }
+  .temperaturen dd { font-weight: 700; font-size: 19px; text-align: right; font-variant-numeric: tabular-nums; min-width: 3.4em; }
+  .rechts .taste { width: 100%; }
+
+  /* ERGEBNISSE */
+  .ergebnisse { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .ergebnis { display: flex; flex-direction: column; gap: 8px; }
+  .ergebnis h2 { font-size: 18px; font-weight: 650; text-align: center; line-height: 1.3; }
+  .mini { height: clamp(210px, calc(100vh - 400px), 300px); }
+  .ergebnis .temperaturen { font-size: 16px; padding: 0 4px; }
+  .ergebnis .nachher { font-size: 20px; }
+  .ergebnis dd.nachher { font-size: 22px; }
+  .schluss { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; margin-top: 10px; }
+  .schluss .taste { min-width: 220px; }
+  .schluss .modell { flex: 1 0 100%; }
+
+  svg text { font-family: var(--font); }
+
+  @media (max-width: 759px) {
+    body { padding-left: 10px; padding-right: 10px; }
+    .auftrag-text { font-size: 19px; }
+    .messen { grid-template-columns: minmax(0, 1fr); }
+    .card { padding: 8px; }
+    .diagramm { height: 270px; }
+    .links, .rechts { gap: 8px; }
+    .gefaess-blatt { min-height: 150px; flex: none; height: 150px; }
+    .ergebnisse { grid-template-columns: minmax(0, 1fr); }
+    .ergebnis { display: grid; grid-template-columns: minmax(0, 1fr) 118px; gap: 2px 10px; align-items: center; }
+    .ergebnis h2 { grid-column: 1 / -1; }
+    .ergebnis .temperaturen { grid-template-columns: 1fr; padding: 0; }
+    .ergebnis dd { text-align: left; }
+    .ergebnis dd.vorher { margin-bottom: 10px; }
+    .mini { height: 200px; }
+    .schluss .taste { flex: 1 1 100%; }
+  }
+
+  /* Niedriges Fenster (Einblendung im Spiel): die Seite passt samt Fußzeile ohne Rollen */
+  @media (min-width: 760px) and (max-height: 700px) {
+    body { padding: 6px 8px 0; }
+    .seite, .messen, .ergebnisse { gap: 6px; }
+    .auftrag { top: 6px; padding: 4px 12px 6px; }
+    .auftrag-kopf { font-size: 14px; }
+    .auftrag-text { font-size: 19px; }
+    .card { padding: 7px; }
+    .links, .rechts, .ergebnis { gap: 5px; }
+    .diagramm { height: calc(100vh - 186px); min-height: 250px; }
+    .gefaess-blatt { min-height: 150px; }
+    .taste { min-height: 44px; }
+    .mini { height: clamp(190px, calc(100vh - 334px), 300px); }
+    .schluss { margin-top: 6px; }
+  }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="auftrag">
+  <div class="auftrag-kopf"><h1>Energiediagramm</h1><span id="stand"></span></div>
+  <p class="auftrag-text" id="auftrag" role="status" aria-live="polite"></p>
+</header>
+
+<main>
+  <div class="messen" id="messen">
+    <section class="card links" aria-label="Energiediagramm">
+      <div class="blatt diagramm" id="diagramm">
+        <div id="diagrammBild"></div>
+        <div class="griff" id="griff" role="slider" tabindex="0" aria-orientation="vertical"
+             aria-label="Energie der Produkte" aria-valuemin="0" aria-valuemax="80"><span class="griff-wort">ziehen</span></div>
+      </div>
+      <div class="stellen">
+        <button type="button" class="taste" id="tiefer" aria-label="Produkte 10 tiefer">−</button>
+        <span class="stellwert">Energie der Produkte: <b id="stellwert"></b></span>
+        <button type="button" class="taste" id="hoeher" aria-label="Produkte 10 höher">+</button>
+      </div>
+    </section>
+    <section class="card rechts" aria-label="Gefäß mit der Modellreaktion">
+      <div>
+        <h2 class="gefaess-titel">Gefäß mit der Modellreaktion</h2>
+        <p class="modell">Modellreaktion mit ausgedachten Werten</p>
+      </div>
+      <div class="blatt gefaess-blatt" id="gefaess"></div>
+      <dl class="temperaturen">
+        <dt>Temperatur vorher:</dt><dd>20 °C</dd>
+        <dt>Temperatur nachher:</dt><dd id="nachher"></dd>
+      </dl>
+      <button type="button" class="taste start" id="start">Reaktion starten</button>
+      <button type="button" class="taste weiter" id="weiter" hidden></button>
+      <button type="button" class="taste" data-zurueck id="zurueck">Zurücksetzen</button>
+    </section>
+  </div>
+  <div id="ergebnisse" hidden></div>
+</main>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Werte ---------- */
+  const EDUKTE = 50, GIPFEL = 95, VORHER = 20, ANFANG = 50, SCHRITT = 10, MAX = 80;
+  const AUFTRAEGE = [20, 40, 80];                       // Energie der Produkte je Messung
+  const nachherBei = p => Math.round(VORHER + 0.4 * (EDUKTE - p));
+
+  const DAUER_MS = 5000;                                // Punkt von den Edukten bis zum Ende der Produkte
+  const ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const TAKT_MS = ruhig ? 250 : 16;
+
+  const $ = id => document.getElementById(id);
+
+  let z, uhr = null;
+  function anfang() {
+    return { phase: 'einstellen', nr: 0, produkte: ANFANG, weg: null, temperatur: VORHER, messungen: [], gemeldet: false };
+  }
+  z = anfang();
+
+  /* ---------- Kurve: Energie über dem Verlauf t (0 bis 1) ---------- */
+  const T = { e0: 0.04, e1: 0.31, g: 0.51, p0: 0.67, p1: 1 };
+  function energie(t, p) {
+    const welle = u => (1 - Math.cos(Math.PI * u)) / 2;
+    if (t <= T.e1) return EDUKTE;
+    if (t < T.g) return EDUKTE + (GIPFEL - EDUKTE) * welle((t - T.e1) / (T.g - T.e1));
+    if (t < T.p0) return GIPFEL + (p - GIPFEL) * welle((t - T.g) / (T.p0 - T.g));
+    return p;
+  }
+
+  /* ---------- Diagramm: gezeichnet in echten Bildpunkten, Schrift bleibt in jedem Fenster gleich groß ---------- */
+  // Kleine Bilder auf dem letzten Schirm: Linien länger, Berg schmaler, damit die Wörter Platz haben.
+  const SCHMAL = [[0, 0], [T.e0, 0.03], [T.e1, 0.37], [T.g, 0.48], [T.p0, 0.59], [1, 1]];
+  function gestaucht(t) {
+    let i = 1;
+    while (i < SCHMAL.length - 1 && t > SCHMAL[i][0]) i++;
+    const [a, c] = SCHMAL[i - 1], [d, e] = SCHMAL[i];
+    return c + (e - c) * (t - a) / (d - a);
+  }
+
+  function masse(b, h, gross) {
+    const eng = b < 420, l = gross ? (eng ? 52 : 60) : 50, r = gross ? (eng ? 36 : 84) : 12, o = 14, u = gross ? 38 : 32;
+    return { b, h, l, u: h - u, x: t => l + (!gross && b < 270 ? gestaucht(t) : t) * (b - l - r), y: e => h - u - e / 102 * (h - u - o), o };
+  }
+
+  function diagramm(b, h, p, gross, weg) {
+    const m = masse(b, h, gross), x = m.x, y = m.y, f = gross ? 16 : 14;
+    let s = '<svg viewBox="0 0 ' + b + ' ' + h + '" role="img" aria-label="Energiediagramm: Edukte bei ' + EDUKTE + ', Produkte bei ' + p + '">';
+    // Achsen
+    const ex = b - 8;
+    s += '<g stroke="#111" stroke-width="2" fill="#111"><path d="M' + m.l + ' ' + m.u + 'V8M' + m.l + ' ' + m.u + 'H' + (ex - 4) + '" fill="none"/>' +
+      '<path stroke="none" d="M' + (m.l - 5) + ' 12L' + m.l + ' 2L' + (m.l + 5) + ' 12Z"/><path stroke="none" d="M' + (ex - 8) + ' ' + (m.u - 5) + 'L' + (ex + 2) + ' ' + m.u + 'L' + (ex - 8) + ' ' + (m.u + 5) + 'Z"/></g>';
+    for (let e = 0; e <= MAX; e += 10) {
+      const lang = e % 20 === 0;
+      s += '<path d="M' + (m.l - (lang ? 6 : 4)) + ' ' + y(e) + 'H' + m.l + '" stroke="#111" stroke-width="1.5"/>';
+      if (lang) s += '<text x="' + (m.l - 9) + '" y="' + (y(e) + 5) + '" text-anchor="end" font-size="14" fill="#444">' + e + '</text>';
+    }
+    s += '<text transform="translate(17 ' + ((m.u + m.o) / 2) + ') rotate(-90)" text-anchor="middle" font-size="' + f + '" fill="#111">Energie</text>';
+    s += '<text x="' + ((m.l + ex) / 2) + '" y="' + (h - (gross ? 12 : 9)) + '" text-anchor="middle" font-size="' + f + '" fill="#111">Verlauf der Reaktion</text>';
+    // Aktivierungsenergie: von der Höhe der Edukte bis zum Gipfel
+    if (gross) {
+      const gx = x(T.g), a = y(EDUKTE), c = y(GIPFEL) + 3;
+      const unten = p >= 70;   // Platz für die Beschriftung: neben der Kurve oder darunter
+      s += '<path d="M' + x(T.e1) + ' ' + a + 'H' + (gx + 12) + '" stroke="#5d6070" stroke-width="1.5" stroke-dasharray="4 4"/>' +
+        '<path d="M' + gx + ' ' + (a - 7) + 'V' + (c + 7) + '" stroke="#5d6070" stroke-width="2"/>' +
+        '<path fill="#5d6070" d="M' + (gx - 5) + ' ' + (a - 9) + 'L' + gx + ' ' + a + 'L' + (gx + 5) + ' ' + (a - 9) + 'ZM' + (gx - 5) + ' ' + (c + 9) + 'L' + gx + ' ' + c + 'L' + (gx + 5) + ' ' + (c + 9) + 'Z"/>' +
+        '<text x="' + (unten ? gx + 10 : x(b < 420 ? 0.6 : 0.62)) + '" y="' + (y(unten ? 58 : 81) + 5) + '" font-size="' + (b < 420 ? 14 : 15) + '" fill="#4c4f5e">Aktivierungsenergie</text>';
+    }
+    // Kurve
+    let d = 'M' + x(T.e0) + ' ' + y(EDUKTE) + 'H' + x(T.e1);
+    for (let i = 1; i <= 80; i++) { const t = T.e1 + (T.p0 - T.e1) * i / 80; d += 'L' + x(t).toFixed(1) + ' ' + y(energie(t, p)).toFixed(1); }
+    d += 'H' + x(T.p1);
+    s += '<path d="' + d + '" fill="none" stroke="#1f5fa8" stroke-width="' + (gross ? 5 : 4) + '" stroke-linejoin="round"/>';
+    s += '<text x="' + (x(T.e0) + 2) + '" y="' + (y(EDUKTE) - 9) + '" font-size="' + f + '" font-weight="600" fill="#1f5fa8">Edukte</text>';
+    s += '<text x="' + (x(T.p1) - (gross && z.phase === 'einstellen' ? 17 : 0)) + '" y="' + (y(p) - (gross ? 13 : 9)) + '" text-anchor="end" font-size="' + f + '" font-weight="600" fill="#1f5fa8">Produkte</text>';
+    if (weg !== null && weg !== undefined) s += '<circle id="punkt" cx="' + x(weg) + '" cy="' + y(energie(weg, p)) + '" r="9" fill="#111" stroke="#fff" stroke-width="2.5"/>';
+    return s + '</svg>';
+  }
+
+  /* ---------- Gefäß und Thermometer ---------- */
+  // anteil: 0 = nur Edukte, 1 = nur Produkte
+  function gefaess(b, h, anteil, temp) {
+    const gh = Math.min(h - 28, 190), gy = (h - gh) / 2, gb = Math.min(b * 0.46, 180), gx = Math.max(12, b * 0.07);
+    const misch = (a, c) => Math.round(a + (c - a) * anteil);
+    const farbe = 'rgb(' + misch(207, 226) + ',' + misch(224, 208) + ',' + misch(246, 242) + ')';
+    const wort = anteil < 0.5 ? 'Edukte' : 'Produkte';
+    const tx = gx + gb + Math.min(58, b * 0.15), oben = gy + 4, r = 13, ku = gy + gh - r;
+    const u = ku - r - 6, y = t => u - t / 40 * (u - oben - 8);
+    let s = '<svg viewBox="0 0 ' + b + ' ' + h + '" role="img" aria-label="Gefäß: ' + wort + '. Thermometer: ' + Math.round(temp) + ' °C">';
+    s += '<path d="M' + gx + ' ' + (gy + 30) + 'H' + (gx + gb) + 'V' + (gy + gh - 10) + 'q0 10 -10 10H' + (gx + 10) + 'q-10 0 -10 -10Z" fill="' + farbe + '"/>' +
+      '<path d="M' + gx + ' ' + gy + 'V' + (gy + gh - 10) + 'q0 10 10 10H' + (gx + gb - 10) + 'q10 0 10 -10V' + gy + '" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/>' +
+      '<text x="' + (gx + gb / 2) + '" y="' + (gy + gh / 2 + 21) + '" text-anchor="middle" font-size="18" font-weight="600" fill="#1b2f55">' + wort + '</text>';
+    s += '<rect x="' + (tx - 7) + '" y="' + oben + '" width="14" height="' + (ku - oben) + '" rx="7" fill="#fff" stroke="#111" stroke-width="1.8"/>' +
+      '<circle cx="' + tx + '" cy="' + ku + '" r="' + r + '" fill="#c0143c" stroke="#111" stroke-width="1.8"/>' +
+      '<rect x="' + (tx - 4) + '" y="' + y(temp) + '" width="8" height="' + (ku - y(temp)) + '" fill="#c0143c"/>';
+    for (let t = 0; t <= 40; t += 10) {
+      s += '<path d="M' + (tx - 8) + ' ' + y(t) + 'h-' + (t % 20 ? 5 : 8) + '" stroke="#111" stroke-width="1.5"/>';
+      if (t % 20 === 0) s += '<text x="' + (tx - 19) + '" y="' + (y(t) + 5) + '" text-anchor="end" font-size="14" fill="#444">' + t + '</text>';
+    }
+    s += '<text id="anzeige" x="' + (tx + 19) + '" y="' + (y(20) + 8) + '" font-size="23" font-weight="700" fill="#111">' + Math.round(temp) + ' °C</text>';
+    return s + '</svg>';
+  }
+
+  /* ---------- Texte ---------- */
+  function auftragstext() {
+    if (z.phase === 'einstellen') return 'Stell die Produkte auf ' + AUFTRAEGE[z.nr] + '. Starte dann die Reaktion.';
+    if (z.phase === 'laeuft') return 'Beobachte das Diagramm und das Thermometer.';
+    if (z.phase === 'gemessen') return 'Lies die Temperatur ab. Tippe dann auf „' + weiterText() + '“.';
+    return 'Das sind deine Ergebnisse. Vergleiche die Diagramme mit den Temperaturen.' + (BRUECKE.aktiv ? ' Tippe dann auf „Weiter“.' : '');
+  }
+  function weiterText() { return z.nr < 2 ? 'Weiter zu Messung ' + (z.nr + 2) : 'Weiter zu den Ergebnissen'; }
+
+  /* ---------- Zeichnen ---------- */
+  function setze(id, text) { if ($(id).textContent !== text) $(id).textContent = text; }
+
+  function bilder() {
+    if (z.phase === 'ergebnisse') {
+      document.querySelectorAll('.mini').forEach((el, i) => {
+        el.innerHTML = diagramm(el.clientWidth, el.clientHeight, z.messungen[i].produkte, false, null);
+      });
+      return;
+    }
+    const d = $('diagramm'), b = d.clientWidth, h = d.clientHeight, m = masse(b, h, true);
+    $('diagrammBild').innerHTML = diagramm(b, h, z.produkte, true, z.weg);
+    $('griff').classList.toggle('eng', b < 420);
+    $('griff').classList.toggle('tief', z.produkte <= 20 || z.produkte === 70);
+    $('griff').style.left = m.x(T.p1) + 'px';
+    $('griff').style.top = m.y(z.produkte) + 'px';
+    const g = $('gefaess'), nachGipfel = z.weg === null ? 0 : Math.min(1, Math.max(0, (z.weg - T.g) / (T.p0 - T.g)));
+    g.innerHTML = gefaess(g.clientWidth, g.clientHeight, nachGipfel, z.temperatur);
+  }
+
+  function zeichne() {
+    const mess = z.phase !== 'ergebnisse', stellen = z.phase === 'einstellen';
+    setze('auftrag', auftragstext());
+    setze('stand', mess ? 'Messung ' + (z.nr + 1) + ' von 3' : 'Ergebnisse');
+    $('messen').hidden = !mess;
+    $('ergebnisse').hidden = mess;
+    if (mess) {
+      $('ergebnisse').innerHTML = '';
+      setze('stellwert', String(z.produkte));
+      $('tiefer').disabled = !stellen || z.produkte === 0;
+      $('hoeher').disabled = !stellen || z.produkte === MAX;
+      const g = $('griff');
+      g.classList.toggle('fest', !stellen);
+      g.setAttribute('aria-valuenow', z.produkte);
+      g.setAttribute('aria-disabled', String(!stellen));
+      setze('nachher', z.phase === 'gemessen' ? z.temperatur + ' °C' : '');
+      $('start').hidden = z.phase === 'gemessen';
+      $('start').disabled = !stellen || z.produkte !== AUFTRAEGE[z.nr];
+      $('weiter').hidden = z.phase !== 'gemessen';
+      setze('weiter', weiterText());
+      $('zurueck').disabled = stellen && z.nr === 0 && z.produkte === ANFANG;
+    } else {
+      $('ergebnisse').innerHTML = '<div class="ergebnisse">' + z.messungen.map((m, i) =>
+        '<section class="card ergebnis"><h2>Messung ' + (i + 1) + '</h2><div class="blatt mini"></div>' +
+        '<dl class="temperaturen"><dt>Temperatur vorher:</dt><dd class="vorher">' + m.vorher + ' °C</dd>' +
+        '<dt class="nachher">nachher:</dt><dd class="nachher">' + m.nachher + ' °C</dd></dl></section>').join('') +
+        '</div><div class="schluss"><p class="modell">Modellreaktion mit ausgedachten Werten</p>' +
+        '<button type="button" class="taste" data-zurueck>Zurücksetzen</button>' +
+        (BRUECKE.aktiv ? '<button type="button" class="taste weiter" id="fertig"' + (z.gemeldet ? ' disabled' : '') + '>Weiter</button>' : '') + '</div>';
+    }
+    bilder();
+    BRUECKE.melde();
+  }
+
+  /* ---------- Handlungen ---------- */
+  function stelle(p) {
+    if (z.phase !== 'einstellen') return;
+    p = Math.min(MAX, Math.max(0, Math.round(p / SCHRITT) * SCHRITT));
+    if (p === z.produkte) return;
+    z.produkte = p;
+    zeichne();
+  }
+
+  function starte() {
+    if (z.phase !== 'einstellen' || z.produkte !== AUFTRAEGE[z.nr]) return;
+    const ziel = nachherBei(z.produkte), t0 = performance.now(), von = 0.17, bis = 0.85;
+    z.phase = 'laeuft';
+    z.weg = von;
+    zeichne();
+    (function takt() {
+      const a = Math.min(1, (performance.now() - t0) / DAUER_MS);
+      z.weg = von + (bis - von) * a;
+      // erst nach dem Gipfel, am Ziel, sobald der Punkt die Produkte erreicht
+      const f = Math.min(1, Math.max(0, (z.weg - T.g) / (T.p0 - T.g)));
+      z.temperatur = VORHER + (ziel - VORHER) * f;
+      if (a < 1) { bilder(); BRUECKE.melde(); uhr = setTimeout(takt, TAKT_MS); return; }
+      uhr = null;
+      z.temperatur = ziel;
+      z.phase = 'gemessen';
+      z.messungen.push({ edukte: EDUKTE, produkte: z.produkte, vorher: VORHER, nachher: ziel });
+      zeichne();
+      if (document.activeElement === document.body) $('weiter').focus({ preventScroll: true });
+    })();
+  }
+
+  function weiter() {
+    if (z.phase !== 'gemessen') return;
+    if (z.nr === 2) z.phase = 'ergebnisse';
+    else { z.nr++; z.phase = 'einstellen'; z.weg = null; z.temperatur = VORHER; }
+    zeichne();
+    window.scrollTo(0, 0);
+  }
+
+  function zuruecksetzen() {
+    clearTimeout(uhr);
+    uhr = null;
+    zeiger = null;
+    z = anfang();
+    zeichne();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Griff: Finger, Maus, Tastatur ---------- */
+  let zeiger = null, versatz = 0;
+  const griff = $('griff');
+  function energieBei(y) {
+    const r = $('diagramm').getBoundingClientRect(), m = masse(r.width, r.height, true);
+    return (m.y(0) - (y - r.top)) / (m.y(0) - m.y(1));
+  }
+  griff.addEventListener('pointerdown', ev => {
+    if (z.phase !== 'einstellen' || zeiger !== null || ev.button > 0) return;
+    zeiger = ev.pointerId;
+    versatz = energieBei(ev.clientY) - z.produkte;
+    try { griff.setPointerCapture(zeiger); } catch (f) { /* ohne Bindung weiter */ }
+  });
+  griff.addEventListener('pointermove', ev => { if (ev.pointerId === zeiger) stelle(energieBei(ev.clientY) - versatz); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => griff.addEventListener(n, ev => { if (ev.pointerId === zeiger) zeiger = null; }));
+  griff.addEventListener('touchstart', ev => ev.preventDefault(), { passive: false });
+  griff.addEventListener('contextmenu', ev => ev.preventDefault());
+  griff.addEventListener('keydown', ev => {
+    const ziel = { ArrowUp: z.produkte + 10, ArrowRight: z.produkte + 10, ArrowDown: z.produkte - 10, ArrowLeft: z.produkte - 10,
+      PageUp: z.produkte + 20, PageDown: z.produkte - 20, Home: 0, End: MAX }[ev.key];
+    if (ziel === undefined) return;
+    ev.preventDefault();
+    stelle(ziel);
+  });
+
+  $('tiefer').addEventListener('click', () => stelle(z.produkte - SCHRITT));
+  $('hoeher').addEventListener('click', () => stelle(z.produkte + SCHRITT));
+  $('start').addEventListener('click', starte);
+  $('weiter').addEventListener('click', weiter);
+  document.addEventListener('click', ev => {
+    if (ev.target.closest('button[data-zurueck]')) zuruecksetzen();
+    else if (ev.target.id === 'fertig' && !z.gemeldet) {
+      z.gemeldet = true;
+      ev.target.disabled = true;
+      BRUECKE.meilenstein('drei_messungen', { messung1: z.messungen[0], messung2: z.messungen[1], messung3: z.messungen[2] });
+    }
+  });
+  window.addEventListener('resize', bilder);
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'energiediagramm', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    return { phase: z.phase, messung: z.nr + 1, produkte: z.produkte, temperatur: Math.round(z.temperatur), gemessen: z.messungen.length };
+  });
+
+  zeichne();
+  BRUECKE.start();
+})();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
