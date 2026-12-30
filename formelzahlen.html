@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: formelzahlen
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "formelzahlen", typ: "bereit" }
+      einmal nach dem Laden.
+  { bruecke: 1, sim: "formelzahlen", typ: "zustand",
+    daten: { schritt, formel, zahl_vorn, zahl_klein, molekuele, h, o, c, zeilen } }
+      bei Änderung, höchstens 4 je Sekunde.
+      schritt     1 Zahl vor der Formel · 2 kleine Zahl bei O · 3 Ergebnisse
+      formel      Ausgangsformel: "H2O" | "CO" | "O2" (Schritt 1 immer "H2O")
+      zahl_vorn   Zahl vor der Formel, 1 bis 3 (in Schritt 2 immer 1)
+      zahl_klein  kleine Zahl bei O, 1 bis 3 (in Schritt 1 immer 1)
+      molekuele   Zahl der Teilchen im Bild
+      h, o, c     Zahl der Atome im Bild
+      zeilen      gefüllte Tabellenzeilen beider Tabellen, 1 bis 9
+  { bruecke: 1, sim: "formelzahlen", typ: "meilenstein", id: "zahl_vorn_vollstaendig",
+    daten: { n1: { molekuele, h, o }, n2: { … }, n3: { … } } }
+      die Tabelle aus Schritt 1 ist voll (H2O, 2 H2O, 3 H2O).
+  { bruecke: 1, sim: "formelzahlen", typ: "meilenstein", id: "zahl_klein_vollstaendig",
+    daten: { H2O: { h, o, c }, H2O2: { … }, CO: { … }, CO2: { … }, O2: { … }, O3: { … } } }
+      die Tabelle aus Schritt 2 ist voll.
+  { bruecke: 1, sim: "formelzahlen", typ: "meilenstein", id: "ergebnisse_fertig",
+    daten: { zahl_vorn: wie zahl_vorn_vollstaendig, zahl_klein: wie zahl_klein_vollstaendig } }
+      beim Tipp auf „Weiter“ auf dem Ergebnisschirm. Die Taste gibt es dort nur mit der Brücke.
+      Darauf wartet das Spiel. Nach dem Tipp ist „Weiter“ gesperrt.
+  Die Sim meldet nur, was eingestellt und eingetragen wurde, keine Deutung.
+  Die Taste „Zurücksetzen“ stellt den Zustand nach dem Laden wieder her (Schritt, Zahlen, beide
+  Tabellen). Alle Meilensteine können danach erneut eintreten und werden dann erneut gemeldet.
+
+Spiel an Sim
+  Keine Vorgaben, keine Führung.
+
+KOMPETENZZIEL (CH-09.RGL-B1)
+  Koeffizient und Indexzahl in einer Formel unterscheiden, Formeln in Teilchenbilder übersetzen
+  und umgekehrt. Die beiden Fachwörter führt das Blatt ein, sie stehen nicht in der Sim.
+
+FACHLICHE FESTLEGUNGEN
+  Modellgrenzen: Die Bilder zeigen, welche Atome verbunden sind, nicht wie. Größen und Winkel nur
+  ungefähr. H2O3 und CO3 heißen „kein beständiger Stoff“.
+  Die Zeichnung der Moleküle (Block TEILCHEN) steht zeichengleich in wasserbildung.html.
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zahlen an der Formel</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --leise: #b5bbd3;
+    --blue: #4a9eff;
+    --yellow: #f5c842;
+    --name: #ffd97a;
+    --blatt: #f8f9fc;
+    --tinte: #1b1f2a;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; padding: 10px 16px 12px; }
+  button { font: inherit; color: inherit; touch-action: manipulation; }
+
+  .seite { width: 100%; max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+  .kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: var(--leise); }
+  h1 { font-size: 17px; font-weight: 600; line-height: 1.25; }
+  .schritt { flex: none; font-size: 16px; font-weight: 600; line-height: 1.25; }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    position: -webkit-sticky; position: sticky; top: 8px; z-index: 5;
+    padding: 11px 16px 12px; background: #2b2817; border: 1.5px solid var(--yellow);
+    border-radius: var(--radius); box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+    font-size: 22px; font-weight: 650; line-height: 1.3; text-wrap: balance;
+  }
+
+  .taste {
+    min-height: 48px; min-width: 44px; padding: 6px 14px; border-radius: 8px;
+    border: 1.5px solid var(--border); background: var(--surface2);
+    font-size: 16px; font-weight: 500; line-height: 1.25; cursor: pointer;
+    user-select: none; -webkit-user-select: none; transition: border-color 0.2s, background 0.2s, transform 0.1s;
+  }
+  .taste:active:not(:disabled) { transform: scale(0.97); }
+  .taste:disabled { opacity: 0.42; cursor: default; }
+  .taste:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .taste.haupt { border-color: var(--blue); background: #1d3352; font-weight: 600; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; padding: 10px 12px 12px; }
+  .hell { background: var(--blatt); color: var(--tinte); }
+  h2 { font-size: 16px; font-weight: 600; line-height: 1.3; }
+
+  /* FORMEL: kleine Zahlen dicht am Symbol und deutlich tiefer */
+  sub { font-size: 0.62em; vertical-align: -0.32em; line-height: 0; margin: 0 0.04em; }
+  .nw { white-space: nowrap; }
+  .oben { display: grid; grid-template-columns: 430px minmax(0, 1fr); gap: 10px; }
+  .formelkarte { display: flex; flex-direction: column; }
+  .formel { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 218px; font-size: 58px; font-weight: 700; line-height: 1.2; }
+  .steller { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+  .steller .taste { width: 48px; min-height: 44px; padding: 0; font-size: 24px; font-weight: 600; line-height: 1; }
+  .steller output { display: block; min-width: 48px; padding: 0 6px; text-align: center; color: #fff; background: #2b2817; border: 2px solid var(--yellow); border-radius: 9px; font-variant-numeric: tabular-nums; }
+  .steller.klein { position: relative; top: 16px; }
+  .steller.klein output { font-size: 33px; }
+  .name { min-height: 30px; text-align: center; font-size: 22px; font-weight: 600; line-height: 1.3; color: var(--name); }
+  .zusatz { min-height: 21px; text-align: center; font-size: 16px; line-height: 1.3; color: var(--leise); }
+
+  /* TEILCHENBILD: füllt die Karte, bestimmt aber nie ihre Höhe */
+  .bildkarte { position: relative; min-height: 170px; }
+  .bildkarte svg { position: absolute; left: 8px; top: 34px; width: calc(100% - 16px); height: calc(100% - 42px); }
+  svg text { font-family: var(--font); font-weight: 700; }
+
+  .unten { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 10px; margin-top: 10px; align-items: start; }
+  .leiste { display: flex; flex-direction: column; gap: 8px; }
+
+  .rahmen { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead th { padding: 6px 4px; text-align: center; font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--leise); border-bottom: 1px solid var(--border); background: var(--surface2); }
+  tbody tr.current-row { background: rgba(245,200,66,0.16); }
+  tbody tr.current-row td:first-child { box-shadow: inset 4px 0 0 var(--yellow); }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td { padding: 4px 6px; height: 36px; font-size: 16px; line-height: 1.25; text-align: center; font-variant-numeric: tabular-nums; }
+  td.stoff { text-align: left; }
+  td.offen { color: var(--leise); }
+  .schrittweise th:nth-child(1) { width: 17%; }
+  .schrittweise th:nth-child(3) { width: 19%; }
+  .schrittweise th:nth-child(4) { width: 25%; }
+
+  /* ERGEBNISSE */
+  .paar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 10px; align-items: stretch; }
+  .paar .card { display: flex; flex-direction: column; gap: 6px; }
+  .paar .rahmen { flex: 1 1 auto; }
+  .paar table { height: 100%; }
+  .paar thead tr { height: 30px; }
+  .paar td { padding: 4px; font-size: 16px; }
+  .paar td.f { font-size: 21px; font-weight: 700; white-space: nowrap; }
+  .paar td.stoff { padding-left: 8px; }
+  .paar td.stoff small { display: block; font-size: 14px; color: var(--leise); }
+  .paar svg { display: block; margin: 0 auto; background: var(--blatt); border-radius: 8px; }
+  .schluss { display: flex; gap: 10px; margin-top: 10px; }
+  .schluss .taste { flex: 1 1 0; }
+
+  /* hoher Bildschirm (iPad hochkant): mehr Platz für Formel und Bild */
+  @media (min-width: 700px) and (min-height: 1000px) {
+    .formel { min-height: 330px; }
+    td { height: 46px; }
+  }
+  @media (min-width: 700px) and (max-width: 1099px) {
+    .oben { grid-template-columns: 340px minmax(0, 1fr); }
+    .unten { grid-template-columns: minmax(0, 1fr) 180px; }
+    .paar { grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr); gap: 6px; }
+    .paar .card { padding: 8px 6px; }
+    .paar td, .paar thead th { padding-left: 2px; padding-right: 2px; font-size: 14px; }
+    .paar td.f { font-size: 18px; }
+    .paar td.stoff { padding-left: 5px; }
+  }
+  @media (max-width: 799px) {
+    .paar { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  }
+  @media (max-width: 699px) {
+    body { padding-left: 12px; padding-right: 12px; }
+    h1 { font-size: 15px; }
+    .schritt { font-size: 14px; }
+    .auftrag { font-size: 18px; padding: 8px 12px 9px; }
+    .oben { grid-template-columns: minmax(0, 1fr); }
+    .formel { min-height: 190px; }
+    .unten { grid-template-columns: minmax(0, 1fr); }
+    .leiste { order: -1; display: grid; grid-template-columns: 1fr 1fr; }
+    .leiste #tasteZurueck { grid-column: 2; grid-row: 1; }
+    td { padding: 4px 3px; font-size: 15px; }
+    .paar .card { padding: 8px 6px; }
+    .paar td { font-size: 14px; }
+    .paar td.f { font-size: 18px; }
+    .schrittweise th:nth-child(3) { width: 21%; }
+    .schrittweise th:nth-child(4) { width: 24%; }
+  }
+
+  /* Niedriges Fenster (Einblendung im Spiel): Die Seite passt samt Fußzeile ohne Rollen in 816 × 570. */
+  @media (min-width: 700px) and (max-height: 760px) {
+    body { padding: 5px 8px 0; min-height: 0; }
+    .seite { gap: 5px; }
+    .auftrag { top: 5px; padding: 5px 12px 6px; font-size: 19px; }
+    .card { padding: 6px 8px 8px; }
+    .oben, .unten, .paar { gap: 5px; }
+    .unten, .schluss { margin-top: 5px; }
+    .formel { min-height: 164px; font-size: 48px; }
+    .steller { gap: 3px; }
+    .steller.klein { top: 12px; }
+    .steller.klein output { font-size: 29px; }
+    .name { font-size: 20px; min-height: 26px; }
+    td { height: 28px; padding-top: 2px; padding-bottom: 2px; }
+    .schrittweise thead th { padding: 4px; }
+    .paar .card { padding: 5px 6px 6px; gap: 3px; }
+    .paar td { padding-top: 2px; padding-bottom: 2px; }
+    .paar thead tr { height: 24px; }
+    .paar thead th { padding-top: 3px; padding-bottom: 3px; }
+    .schluss .taste { min-height: 44px; }
+    #lizenz-fuss { margin: 2px 8px 0 !important; }
+  }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="kopf">
+  <h1>Zahlen an der Formel</h1>
+  <p class="schritt" id="schritt"></p>
+</header>
+
+<p class="auftrag" id="auftrag" role="status" aria-live="polite"></p>
+
+<main id="haupt">
+  <div id="einstellen">
+    <div class="oben">
+      <section class="card formelkarte">
+        <h2>Formel</h2>
+        <div class="formel" id="formel"></div>
+        <div aria-live="polite">
+          <p class="name" id="name"></p>
+          <p class="zusatz" id="zusatz"></p>
+        </div>
+      </section>
+      <section class="card hell bildkarte"><h2>So sehen die Teilchen aus</h2><div id="bild"></div></section>
+    </div>
+    <div class="unten">
+      <section class="card" id="tabelle"></section>
+      <div class="leiste" id="leiste"></div>
+    </div>
+  </div>
+  <div id="ergebnis" hidden></div>
+</main>
+
+</div>
+
+<script>
+  /* ---------- TEILCHEN (zeichengleich in formelzahlen.html und wasserbildung.html) ---------- */
+
+  // Farbe, Schriftfarbe, Radius
+  const ATOM = { H: ['#ffffff', '#1b2330', 12], O: ['#e0402f', '#ffffff', 18], C: ['#4a4f5c', '#ffffff', 18] };
+  // Je Molekül die Atome [Symbol, x, y] um die Mitte; verbundene Atome überlappen sich leicht.
+  const MOL = {
+    H: [['H', 0, 0]], H2: [['H', -10, 0], ['H', 10, 0]], H3: [['H', -20, 0], ['H', 20, 0], ['H', 0, 0]],
+    O: [['O', 0, 0]], O2: [['O', -15, 0], ['O', 15, 0]], O3: [['O', -26, 9], ['O', 0, -9], ['O', 26, 9]],
+    HO: [['H', 16, -8], ['O', -8, 0]],
+    HO2: [['H', -28, -16], ['O', -8, 0], ['O', 22, 0]],
+    HO3: [['H', -40, -2], ['O', -17, 9], ['O', 9, -9], ['O', 35, 9]],
+    H2O: [['H', -19, 13], ['H', 19, 13], ['O', 0, -4]],
+    H2O2: [['H', -35, -16], ['H', 35, 16], ['O', -15, 0], ['O', 15, 0]],
+    H2O3: [['H', -49, -2], ['H', 49, -2], ['O', -26, 9], ['O', 0, -9], ['O', 26, 9]],
+    H3O: [['H', -22, 19], ['H', 22, 19], ['H', 0, -19], ['O', 0, 6]],
+    H3O2: [['H', -35, -16], ['H', 35, 16], ['H', 35, -16], ['O', -15, 0], ['O', 15, 0]],
+    H3O3: [['H', -49, 7], ['H', 49, 7], ['H', 0, -23], ['O', -26, 17], ['O', 0, 1], ['O', 26, 17]],
+    CO: [['C', -15, 0], ['O', 15, 0]], CO2: [['O', -29, 0], ['O', 29, 0], ['C', 0, 0]],
+    CO3: [['O', 0, -26], ['O', -26, 19], ['O', 26, 19], ['C', 0, 4]]
+  };
+  const rund = x => Math.round(x * 100) / 100;
+  function molekuel(m, x, y) {
+    return '<g data-mol="' + m + '">' + MOL[m].map(function (a) {
+      const f = ATOM[a[0]], cx = rund(x + a[1]), cy = rund(y + a[2]);
+      return '<circle data-atom="' + a[0] + '" cx="' + cx + '" cy="' + cy + '" r="' + f[2] + '" fill="' + f[0] + '" stroke="#1b2330" stroke-width="1.5"/>'
+        + '<text x="' + cx + '" y="' + rund(cy + f[2] * 0.39) + '" font-size="' + rund(f[2] * 1.1) + '" text-anchor="middle" fill="' + f[1] + '">' + a[0] + '</text>';
+    }).join('') + '</g>';
+  }
+
+  /* ---------- Formeln und Stoffe ---------- */
+
+  // Schreibweise als HTML: Eine 1 wird nie geschrieben.
+  const tief = n => n === 1 ? '' : '<sub>' + n + '</sub>';
+  const WASSER = 'H' + tief(2) + 'O';
+
+  // Schritt 2: Ausgangsformeln. davor: was vor dem O steht · start: kleine Zahl beim Start · zeilen: die zwei Tabellenzeilen
+  const FORMELN = [
+    { id: 'H2O', davor: 'H' + tief(2), kern: 'H2O', start: 1, zeilen: [1, 2] },
+    { id: 'CO', davor: 'C', kern: 'CO', start: 1, zeilen: [1, 2] },
+    { id: 'O2', davor: '', kern: 'O', start: 2, zeilen: [2, 3] }
+  ];
+  const mol = (f, n) => f.kern + (n === 1 ? '' : n);          // Schlüssel in MOL und STOFF
+  const text = (f, n) => f.davor + 'O' + tief(n);
+  const STOFF = {
+    H2O: ['Wasser', ''],
+    H2O2: ['Wasserstoffperoxid', 'bleicht Haare, ätzt in hoher Konzentration'],
+    H2O3: ['kein beständiger Stoff', ''],
+    CO: ['Kohlenstoffmonooxid', 'giftiges Gas'],
+    CO2: ['Kohlenstoffdioxid', 'Gas im Sprudel'],
+    CO3: ['kein beständiger Stoff', ''],
+    O: ['einzelnes Sauerstoff-Atom', ''],
+    O2: ['Sauerstoff', 'Gas zum Atmen'],
+    O3: ['Ozon', 'giftiges Gas']
+  };
+  const trenne = t => t.replace('Kohlenstoff', 'Kohlenstoff&shy;').replace('Wasserstoffp', 'Wasserstoff&shy;p');
+  function atome(m, n) {
+    const z = { H: 0, C: 0, O: 0 };
+    MOL[m].forEach(a => { z[a[0]] += n; });
+    return z;
+  }
+  function atomeText(m, n) {
+    const z = atome(m, n);
+    return ['H', 'C', 'O'].filter(e => z[e]).map(e => '<span class="nw">' + z[e] + ' ' + e + '</span>').join('; ');
+  }
+  const ZEILEN2 = [].concat.apply([], FORMELN.map(f => f.zeilen.map(n => ({ f: f, n: n, m: mol(f, n) }))));
+
+  /* ---------- Zustand ---------- */
+
+  const $ = id => document.getElementById(id);
+
+  // schritt: 1 bis 3 · vorn: Zahl vor der Formel · nr: Ausgangsformel in Schritt 2 · klein: kleine Zahl bei O ·
+  // vornVoll, kleinVoll: gefüllte Zeilen · fertig: Ergebnisschirm war schon da
+  function anfang() {
+    return { schritt: 1, vorn: 1, nr: 0, klein: 1, vornVoll: { 1: true }, kleinVoll: {}, fertig: false, weiterGemeldet: false };
+  }
+  let z = anfang();
+
+  const voll1 = () => [1, 2, 3].every(n => z.vornVoll[n]);
+  const voll2 = () => ZEILEN2.every(r => z.kleinVoll[r.m]);
+  const paarVoll = () => FORMELN[z.nr].zeilen.every(n => z.kleinVoll[mol(FORMELN[z.nr], n)]);
+  const amAnfang = () => JSON.stringify(z) === JSON.stringify(anfang());
+  const jetzt = () => z.schritt === 1 ? { m: 'H2O', n: z.vorn } : { m: mol(FORMELN[z.nr], z.klein), n: 1 };
+
+  function auftragText() {
+    if (z.schritt === 3) return 'Das sind deine Ergebnisse. Vergleiche die beiden Tabellen.' + (BRUECKE.aktiv ? ' Tippe dann auf „Weiter“.' : '');
+    if (z.fertig) return 'Sieh dir die Formeln noch einmal an. Tippe dann auf „Zu den Ergebnissen“.';
+    if (z.schritt === 1) return voll1() ? 'Die Tabelle ist voll. Tippe auf „Weiter“.' : 'Ändere die Zahl vor der Formel. Stelle 2 und 3 ein.';
+    if (!paarVoll()) return 'Vor der Formel steht wieder 1. Ändere jetzt die kleine Zahl bei O.';
+    return voll2() ? 'Die Tabelle ist voll. Tippe auf „Weiter“.' : 'Beide Zeilen sind voll. Tippe auf „Nächste Formel“.';
+  }
+
+  /* ---------- Bedienung ---------- */
+
+  function stelle(richtung) {
+    const n = (z.schritt === 1 ? z.vorn : z.klein) + richtung;
+    if (z.schritt === 3 || n < 1 || n > 3) return;
+    if (z.schritt === 1) {
+      const vorher = voll1();
+      z.vorn = n;
+      z.vornVoll[n] = true;
+      if (!vorher && voll1()) BRUECKE.meilenstein('zahl_vorn_vollstaendig', datenVorn());
+    } else {
+      z.klein = n;
+      trageEin();
+    }
+    zeichnen();
+  }
+
+  function trageEin() {
+    const f = FORMELN[z.nr], vorher = voll2();
+    if (f.zeilen.indexOf(z.klein) >= 0) z.kleinVoll[mol(f, z.klein)] = true;
+    if (!vorher && voll2()) BRUECKE.meilenstein('zahl_klein_vollstaendig', datenKlein());
+  }
+
+  function oeffneFormel(nr) {
+    z.schritt = 2; z.nr = nr; z.klein = FORMELN[nr].start; z.vorn = 1;
+    trageEin();
+    zeichnen(); nachOben();
+  }
+
+  function weiter() {
+    if (z.schritt === 1) { if (voll1()) oeffneFormel(0); }
+    else if (z.schritt === 2) {
+      if (!paarVoll()) return;
+      if (z.nr < FORMELN.length - 1) oeffneFormel(z.nr + 1); else zuErgebnissen();
+    } else if (BRUECKE.aktiv && !z.weiterGemeldet) {
+      z.weiterGemeldet = true;
+      BRUECKE.meilenstein('ergebnisse_fertig', { zahl_vorn: datenVorn(), zahl_klein: datenKlein() });
+      zeichnen();
+    }
+  }
+  function zuErgebnissen() {
+    if (!voll1() || !voll2()) return;
+    z.schritt = 3; z.fertig = true;
+    zeichnen(); nachOben();
+  }
+  // Zurück zu Schritt 1; alle Zeilen bleiben gefüllt.
+  function zuFormeln() {
+    z.schritt = 1; z.vorn = 1; z.nr = 0; z.klein = 1;
+    zeichnen(); nachOben();
+  }
+  function zuruecksetzen() { z = anfang(); zeichnen(); nachOben(); }
+  function nachOben() { if (window.scrollY > 0) window.scrollTo(0, 0); }
+
+  function datenVorn() {
+    const d = {};
+    [1, 2, 3].forEach(n => { const a = atome('H2O', n); d['n' + n] = { molekuele: n, h: a.H, o: a.O }; });
+    return d;
+  }
+  function datenKlein() {
+    const d = {};
+    ZEILEN2.forEach(r => { const a = atome(r.m, 1); d[r.m] = { h: a.H, o: a.O, c: a.C }; });
+    return d;
+  }
+
+  /* ---------- Darstellung ---------- */
+
+  // n Moleküle mit deutlichem Abstand; dreieck: das dritte steht unter den beiden ersten
+  function plaetze(n, abstand, dreieck) {
+    if (n === 1) return [[0, 0]];
+    if (n === 3 && dreieck) return [[-abstand / 2, -30], [abstand / 2, -30], [0, 30]];
+    return Array.from({ length: n }, (_, i) => [(i - (n - 1) / 2) * abstand, 0]);
+  }
+  function bildSvg(m, n, o) {
+    const w = o.w, h = o.h;
+    return '<svg viewBox="' + (-w / 2) + ' ' + (-h / 2) + ' ' + w + ' ' + h + '"' + (o.s ? ' width="' + rund(w * o.s) + '" height="' + rund(h * o.s) + '"' : '')
+      + ' xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Teilchenbild zu ' + (n > 1 ? n + ' ' : '') + m + '">'
+      + plaetze(n, o.abstand, o.dreieck).map(p => molekuel(m, p[0], p[1])).join('') + '</svg>';
+  }
+
+  function stellerHtml(wert, klein) {
+    const was = klein ? 'Kleine Zahl bei O' : 'Zahl vor der Formel';
+    return '<span class="steller' + (klein ? ' klein' : '') + '" role="group" aria-label="' + was + '">'
+      + '<button type="button" class="taste" id="tastePlus" aria-label="' + was + ' größer"' + (wert >= 3 ? ' disabled' : '') + '>+</button>'
+      + '<output id="wert">' + wert + '</output>'
+      + '<button type="button" class="taste" id="tasteMinus" aria-label="' + was + ' kleiner"' + (wert <= 1 ? ' disabled' : '') + '>−</button></span>';
+  }
+
+  const vornText = n => (n > 1 ? n + ' ' : '') + WASSER;
+
+  function tabelleHtml() {
+    const j = jetzt();
+    const zeilen = z.schritt === 1
+      ? [1, 2, 3].map(n => ({ text: vornText(n), m: 'H2O', n: n, voll: z.vornVoll[n], jetzt: n === j.n }))
+      : ZEILEN2.map(r => ({ text: text(r.f, r.n), m: r.m, n: 1, voll: z.kleinVoll[r.m], jetzt: r.m === j.m }));
+    return '<div class="rahmen"><table class="schrittweise"><thead><tr><th scope="col">Formel</th><th scope="col">Stoff</th><th scope="col">Moleküle</th><th scope="col">Atome im Bild</th></tr></thead><tbody>'
+      + zeilen.map(r => '<tr data-zeile="' + (r.n > 1 ? r.n : '') + r.m + '"' + (r.jetzt ? ' class="current-row"' : '') + '><td class="nw">' + r.text + '</td>'
+          + (r.voll ? '<td class="stoff">' + trenne(STOFF[r.m][0]) + '</td><td>' + r.n + '</td><td>' + atomeText(r.m, r.n) + '</td>'
+                    : '<td class="stoff offen">…</td><td class="offen">…</td><td class="offen">…</td>') + '</tr>').join('')
+      + '</tbody></table></div>';
+  }
+
+  function leisteHtml() {
+    let t = '';
+    const letzte = z.schritt === 2 && z.nr === FORMELN.length - 1;
+    if (z.fertig) t += '<button type="button" class="taste haupt" id="tasteErgebnisse">Zu den Ergebnissen</button>';
+    if (z.schritt === 1 ? voll1() : paarVoll() && !(z.fertig && letzte)) {
+      t += '<button type="button" class="taste' + (z.fertig ? '' : ' haupt') + '" id="tasteWeiter">' + (z.schritt === 1 || letzte ? 'Weiter' : 'Nächste Formel') + '</button>';
+    }
+    return t + '<button type="button" class="taste" id="tasteZurueck"' + (amAnfang() ? ' disabled' : '') + '>Zurücksetzen</button>';
+  }
+
+  function ergebnisHtml() {
+    const b = window.innerWidth, reihe = b >= 1000, s = b >= 1100 && window.innerHeight > 760 ? 1 : 0.88;
+    const links = reihe ? { w: 238, h: 58, abstand: 78, s: s } : { w: 156, h: 116, abstand: 78, dreieck: true, s: s };
+    const rechts = { w: 116, h: 58, abstand: 0, s: s };
+    const tab = (rahmenBreite, zeilen) => '<div class="rahmen"><table><colgroup><col style="width:' + rahmenBreite[0] + '"><col style="width:' + rahmenBreite[1] + '"><col><col style="width:' + rahmenBreite[2] + '"></colgroup>'
+      + '<thead><tr><th scope="col">Formel</th><th scope="col">Teilchenbild</th><th scope="col">Stoff</th><th scope="col">Atome</th></tr></thead><tbody>' + zeilen.join('') + '</tbody></table></div>';
+    const zeile = (f, m, n, bild, zusatz) => '<tr data-zeile="' + (n > 1 ? n : '') + m + '"><td class="f">' + f + '</td><td>' + bild + '</td><td class="stoff">' + trenne(STOFF[m][0])
+      + (zusatz ? '<small>' + zusatz + '</small>' : '') + '</td><td>' + atomeText(m, n) + '</td></tr>';
+    const eng = !reihe, spalte = b < 700 ? '62px' : eng ? '74px' : '92px', breiteL = rund(links.w * s + 10) + 'px', breiteR = rund(rechts.w * s + 10) + 'px';
+    return '<div class="paar"><section class="card" id="ergebnisVorn"><h2>Zahl vor der Formel geändert</h2>'
+      + tab([b < 700 ? '58px' : eng ? '64px' : '82px', breiteL, spalte], [1, 2, 3].map(n => zeile(vornText(n), 'H2O', n, bildSvg('H2O', n, links), '')))
+      + '</section><section class="card" id="ergebnisKlein"><h2>Kleine Zahl geändert</h2>'
+      + tab([eng ? '54px' : '72px', breiteR, spalte], ZEILEN2.map(r => zeile(text(r.f, r.n), r.m, 1, bildSvg(r.m, 1, rechts), r.m === 'H2O2' ? '' : STOFF[r.m][1])))
+      + '</section></div><div class="schluss"><button type="button" class="taste" id="tasteFormeln">Zurück zu den Formeln</button>'
+      + '<button type="button" class="taste" id="tasteZurueck">Zurücksetzen</button>'
+      + (BRUECKE.aktiv ? '<button type="button" class="taste haupt" id="tasteWeiter"' + (z.weiterGemeldet ? ' disabled' : '') + '>Weiter</button>' : '') + '</div>';
+  }
+
+  const merk = new WeakMap();
+  function fuelle(id, html) {
+    const el = $(id);
+    if (merk.get(el) === html) return;
+    const akt = document.activeElement, wahl = akt && el.contains(akt) && akt.id;
+    el.innerHTML = html;
+    merk.set(el, html);
+    if (wahl && $(wahl) && !$(wahl).disabled) $(wahl).focus();
+  }
+  function setzeText(el, t) { if (el.textContent !== t) el.textContent = t; }
+
+  function zeichnen() {
+    setzeText($('auftrag'), auftragText());
+    setzeText($('schritt'), 'Schritt ' + z.schritt + ' von 3');
+    const ende = z.schritt === 3;
+    $('einstellen').hidden = ende;
+    $('ergebnis').hidden = !ende;
+    if (ende) {
+      fuelle('leiste', '');
+      fuelle('ergebnis', ergebnisHtml());
+    } else {
+      const j = jetzt(), f = FORMELN[z.nr];
+      fuelle('ergebnis', '');
+      fuelle('formel', z.schritt === 1 ? stellerHtml(z.vorn, false) + '<span class="nw">' + WASSER + '</span>'
+                                       : '<span class="nw">' + f.davor + 'O</span>' + stellerHtml(z.klein, true));
+      setzeText($('name'), STOFF[j.m][0]);
+      setzeText($('zusatz'), STOFF[j.m][1]);
+      fuelle('bild', bildSvg(j.m, j.n, { w: 290, h: 100, abstand: 92 }));
+      fuelle('tabelle', tabelleHtml());
+      fuelle('leiste', leisteHtml());
+    }
+    BRUECKE.melde();
+  }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'formelzahlen', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    const j = jetzt(), a = atome(j.m, j.n);
+    return { schritt: z.schritt, formel: z.schritt === 1 ? 'H2O' : FORMELN[z.nr].id, zahl_vorn: z.vorn, zahl_klein: z.klein,
+             molekuele: j.n, h: a.H, o: a.O, c: a.C, zeilen: Object.keys(z.vornVoll).length + Object.keys(z.kleinVoll).length };
+  });
+
+  /* ---------- Ereignisse ---------- */
+
+  $('haupt').addEventListener('click', function (ev) {
+    const b = ev.target.closest('button');
+    if (!b || b.disabled) return;
+    if (b.id === 'tastePlus') stelle(1);
+    else if (b.id === 'tasteMinus') stelle(-1);
+    else if (b.id === 'tasteWeiter') weiter();
+    else if (b.id === 'tasteErgebnisse') zuErgebnissen();
+    else if (b.id === 'tasteFormeln') zuFormeln();
+    else if (b.id === 'tasteZurueck') zuruecksetzen();
+  });
+  window.addEventListener('resize', zeichnen);
+
+  zeichnen();
+  BRUECKE.start();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
