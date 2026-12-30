@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: linsenbild
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "linsenbild", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "linsenbild", typ: "zustand",
+    daten: { modul, schritt, kerze, schirm, bildhoehe, unschaerfe, zeilen } }
+      bei Änderung, höchstens 4 je Sekunde.
+      modul       offener Reiter: "bild" | "licht"
+      schritt     bild: 1 messen · 2 Ergebnisse; licht: 1 Kerze auf 30 cm · 2 Kerze auf 20 cm ·
+                  3 Ergebnisse. Der Schritt bleibt, wenn man zu den Messungen zurückgeht.
+      kerze       Abstand Kerze – Linse in cm
+      schirm      Abstand Schirm – Linse in cm (8 bis 35, Schritte von 0,5)
+      bildhoehe   Höhe des Bildes auf dem Schirm in cm (ohne den unscharfen Rand)
+      unschaerfe  Breite des Lichtflecks eines Kerzenpunktes in cm, 0: ein Punkt
+      zeilen      gefüllte Felder der Tabelle (bild: 0 bis 4 Zeilen, licht: 0 bis 8 Werte)
+  { bruecke: 1, sim: "linsenbild", typ: "meilenstein", id: "bilder_gemessen",
+    daten: { messungen: [ { kerze, schirm, hoehe }, … ], schirm: { k60, k30, k20, k15 },
+             hoehe: { k60, k30, k20, k15 } } }
+      alle vier Zeilen in Reiter 1 sind gefüllt; messungen in der Reihenfolge der Tabelle.
+  { bruecke: 1, sim: "linsenbild", typ: "meilenstein", id: "licht_kerze30_gemessen",
+    daten: { lichtfleck: { s10, s15, s20, s30 } } }
+      die Spalte „Kerze auf 30 cm“ ist voll. Breite in cm, 0: ein Punkt.
+  { bruecke: 1, sim: "linsenbild", typ: "meilenstein", id: "licht_kerze20_gemessen",
+    daten: { lichtfleck: { s10, s15, s20, s30 } } }
+      die Spalte „Kerze auf 20 cm“ ist voll.
+  { bruecke: 1, sim: "linsenbild", typ: "meilenstein", id: "bild_ergebnisse_fertig", daten: wie bilder_gemessen }
+  { bruecke: 1, sim: "linsenbild", typ: "meilenstein", id: "licht_ergebnisse_fertig",
+    daten: { kerze30: { s10, s15, s20, s30 }, kerze20: { s10, s15, s20, s30 } } }
+      beim Tipp auf „Weiter“ auf dem Ergebnisschirm des Reiters. Die Taste gibt es nur mit der
+      Brücke. Darauf wartet das Spiel. Nach dem Tipp ist „Weiter“ gesperrt.
+  Die Sim meldet nur, was eingestellt und gemessen wurde, keine Deutung.
+  Die Taste „Zurücksetzen“ stellt den offenen Reiter auf den Zustand nach dem Laden zurück
+  (Kerze, Schirm, Tabelle, Schritt, laufender Wechsel zum nächsten Schritt); der andere Reiter
+  bleibt, wie er ist. Die Meilensteine des Reiters können danach erneut eintreten und werden
+  dann erneut gemeldet.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { modul } }
+      modul  "bild" | "licht": öffnet den Reiter. Andere Schlüssel und Werte werden übergangen.
+      Eine Führung gibt es nicht.
+
+REITER UND ANKER
+  1 Bild (#bild, Start) und 2 Licht (#licht). Der zweite Reiter braucht den ersten nicht. Beim
+  Wechsel bleiben die Einträge beider Reiter erhalten.
+
+FACHLICHE FESTLEGUNGEN
+  Dünne Linse, Durchmesser 6 cm; paralleles Licht träfe sich 10 cm hinter ihr (TREFF). Kerze 4 cm
+  hoch, Mitte auf der Achse. Schirm 8 bis 35 cm, Schritte 0,5 cm.
+  Scharf bei Kerze 60 · 30 · 20 · 15 cm: Schirm 12 · 15 · 20 · 30 cm, Bildhöhe 0,8 · 2 · 4 · 8 cm.
+  Breite des Lichtflecks = 6 cm · |1 − Schirmabstand / Abstand des scharfen Bildes|.
+  Bildhöhe = 4 cm · Schirmabstand / Kerzenabstand. Das unscharfe Bild ist mit einer Glocken-
+  kurve verwischt: Streuung = Breite / 4 (wie der runde Lichtfleck) + 0,06 cm + 2 % der Bildhöhe.
+  Der Zuschlag gilt nur für die Zeichnung in Reiter 1, damit das Bild schon 0,5 cm neben der
+  scharfen Stelle sichtbar unscharf ist.
+  Seitenansicht waagerecht und senkrecht im selben Maßstab; der Schirm reicht 6,5 cm nach oben
+  und unten, damit der Lichtfleck in Reiter 2 bei keinem Schirmabstand abgeschnitten ist.
+  Modellgrenzen: Die Strahlen knicken einmal in der Linsenmitte statt an beiden Flächen; das
+  Bild wird bei größerer Höhe nicht dunkler; keine Farbränder; das
+  Bild ist neben der scharfen Stelle stärker verwischt gezeichnet, als es wäre.
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Das Bild hinter der Linse</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --text: #e8eaf0;
+    --leise: #b5bbd3;
+    --blue: #4a9eff;
+    --yellow: #f5c842;
+    --blatt: #f8f9fc;
+    --tinte: #1b1f2a;
+    --strahl: #e0a000;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; padding: 10px 16px 24px; }
+  button { font: inherit; color: inherit; touch-action: manipulation; }
+
+  .seite { width: 100%; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+  .kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  h1 { font-size: 17px; font-weight: 600; line-height: 1.25; color: var(--leise); }
+  .reiter { display: flex; gap: 8px; flex: none; }
+  .reiter .taste { border-radius: 22px; padding: 6px 18px; font-weight: 600; }
+  .reiter .taste[aria-selected="true"] { background: #1d3352; border-color: var(--blue); }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    position: -webkit-sticky; position: sticky; top: 8px; z-index: 5;
+    padding: 11px 16px 12px; background: #2b2817; border: 1.5px solid var(--yellow);
+    border-radius: var(--radius); box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+    font-size: 22px; font-weight: 650; line-height: 1.3; text-wrap: balance;
+  }
+
+  .taste {
+    min-height: 44px; min-width: 44px; padding: 6px 14px; border-radius: 8px;
+    border: 1.5px solid var(--border); background: var(--surface2);
+    font-size: 16px; font-weight: 500; line-height: 1.25; cursor: pointer;
+    user-select: none; -webkit-user-select: none; transition: border-color 0.2s, background 0.2s, transform 0.1s;
+  }
+  .taste:active:not(:disabled) { transform: scale(0.97); }
+  .taste:disabled { opacity: 0.42; cursor: default; }
+  .taste:focus-visible, input[type="range"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .taste.haupt { border-color: var(--blue); background: #1d3352; font-weight: 600; }
+  .taste.haupt:disabled { border-color: var(--border); background: var(--surface2); }
+  .taste.stufe { flex: none; width: 48px; padding: 0; font-size: 24px; font-weight: 600; line-height: 1; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+  .hell { background: var(--blatt); color: var(--tinte); }
+  h2 { font-size: 16px; font-weight: 600; line-height: 1.3; }
+
+  /* SEITENANSICHT: wird in echten Bildpunkten gezeichnet, Schriftgrößen gelten daher unverändert */
+  .buehne { padding: 6px 8px; }
+  .halter { min-width: 0; }
+  svg.seitlich { display: block; margin: 0 auto; }
+  svg.seitlich text { font-family: var(--font); font-size: 15px; font-weight: 600; fill: #2c3140; }
+  svg.seitlich text.ziffer { font-size: 13px; font-weight: 400; fill: #444a5c; }
+  .mitte { stroke: #b3bccb; stroke-width: 1.2; stroke-dasharray: 5 5; }
+  .achse { stroke: #444a5c; stroke-width: 1.3; }
+  .linse { fill: rgba(150,196,236,0.5); stroke: #4f86b5; stroke-width: 2; stroke-linejoin: round; }
+  .schirm { fill: #1b1f2a; }
+  .strahl { fill: none; stroke: var(--strahl); stroke-width: 2; stroke-linejoin: round; }
+  .ring { fill: #ffffff; stroke: var(--strahl); stroke-width: 2.6; }
+
+  svg.frontal { display: block; width: 100%; height: auto; background: #26272e; border: 1.5px solid #4a4f5e; border-radius: 6px; }
+  .strich { stroke: #a9b0c4; stroke-width: 0.07; }
+
+  /* MESSEN */
+  .unten { display: grid; grid-template-columns: 236px minmax(0, 1fr) 400px; gap: 10px; margin-top: 10px; align-items: stretch; }
+  .unten > .card { padding: 9px 11px 11px; display: flex; flex-direction: column; gap: 6px; }
+  .bedien .taste { width: 100%; }
+  .kerzen { display: grid; grid-template-columns: repeat(4, minmax(0, 88px)); gap: 6px; }
+  .kerzen .taste { padding: 6px 2px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .kerzen .taste[aria-pressed="true"] { border-color: var(--yellow); background: #4a4220; }
+  .regler-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 4px; }
+  .regler-wert { font-size: 21px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .regler-zeile { display: flex; align-items: center; gap: 8px; }
+  .bedien .taste.stufe { width: 48px; }
+  .bedien .leiste { margin-top: auto; display: flex; gap: 8px; }
+  .bedien .leiste .taste { flex: 1 1 auto; width: auto; min-width: min-content; padding: 6px 4px; }
+
+  input[type="range"] { -webkit-appearance: none; appearance: none; flex: 1 1 auto; min-width: 0; height: 44px; margin: 0; background: transparent; cursor: pointer; touch-action: pan-y; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: #5a6283; }
+  input[type="range"]::-moz-range-track { height: 8px; border-radius: 4px; background: #5a6283; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 30px; height: 30px; margin-top: -11px; border-radius: 50%; background: var(--blue); border: 2px solid #dbe9ff; }
+  input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--blue); border: 2px solid #dbe9ff; }
+
+  .rahmen { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead th { padding: 6px 4px; text-align: center; font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--leise); border-bottom: 1px solid var(--border); background: var(--surface2); }
+  tbody tr.current-row { background: rgba(245,200,66,0.16); }
+  tbody tr.current-row td:first-child { box-shadow: inset 4px 0 0 var(--yellow); }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  td { padding: 4px; height: 2em; font-size: 16px; line-height: 1.25; text-align: center; font-variant-numeric: tabular-nums; }
+  td.offen { color: var(--leise); }
+  .kerzenhoehe { font-size: 16px; line-height: 1.3; text-align: center; }
+
+  /* ERGEBNISSE */
+  .ergebnis { display: flex; flex-direction: column; gap: 8px; }
+  .anordnung { display: grid; grid-template-columns: minmax(0, 1fr) var(--vorn, 104px) 188px; gap: 12px; align-items: center; padding: 5px 10px; }
+  .werte { font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  .werte b { font-weight: 700; }
+  .paar { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 10px; align-items: start; }
+  .paar .bilder { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .paar .bilder .card { padding: 6px 10px; }
+  .paar .tabelle { padding: 9px 11px 11px; display: flex; flex-direction: column; gap: 6px; }
+  .schluss { display: flex; gap: 8px; }
+  .schluss .taste { flex: 1 1 0; }
+
+  @media (max-width: 799px) {
+    body { padding-left: 12px; padding-right: 12px; }
+    h1 { font-size: 15px; }
+    .reiter .taste { padding: 6px 12px; }
+    .auftrag { font-size: 18px; padding: 8px 12px 9px; }
+    .buehne { padding: 6px 4px; }
+    .unten, .paar { grid-template-columns: minmax(0, 1fr); }
+    .kerzen { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    svg.frontal { max-width: 210px; margin: 0 auto; }
+    .anordnung { grid-template-columns: var(--vorn, 104px) minmax(0, 1fr); row-gap: 4px; }
+    .anordnung .halter { grid-column: 1 / -1; }
+    .schluss { flex-wrap: wrap; }
+    .schluss .taste { flex: 1 1 40%; }
+  }
+  @media (min-width: 800px) and (max-width: 1019px) {
+    .unten { grid-template-columns: 208px minmax(0, 1fr) 316px; gap: 6px; margin-top: 6px; }
+    .paar { grid-template-columns: minmax(0, 1fr) 300px; }
+  }
+
+  /* Niedriges Fenster (Einblendung im Spiel): Die Seite passt samt Fußzeile ohne Rollen in 816 × 570. */
+  @media (min-width: 800px) and (max-height: 760px) {
+    body { padding: 5px 8px 0; min-height: 0; }
+    .seite { gap: 5px; }
+    .auftrag { top: 5px; padding: 5px 12px 6px; font-size: 19px; }
+    .buehne { padding: 3px 8px; }
+    .unten { margin-top: 5px; }
+    .unten > .card { padding: 6px 8px 8px; gap: 5px; }
+    .regler-kopf { margin-top: 0; }
+    td { height: 1.85em; padding-top: 3px; padding-bottom: 3px; }
+    .ergebnis { gap: 5px; }
+    .anordnung { padding: 3px 10px; }
+    .werte { line-height: 1.4; }
+    .paar { gap: 6px; }
+    .paar .bilder { gap: 5px; }
+    .paar .bilder .card { padding: 3px 8px; }
+    #lizenz-fuss { margin: 2px 8px 0 !important; }
+  }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="seite">
+
+<header class="kopf">
+  <h1>Das Bild hinter der Linse</h1>
+  <div class="reiter" role="tablist" aria-label="Reiter">
+    <button type="button" class="taste" role="tab" id="reiterBild" data-modul="bild" aria-controls="haupt">1 Bild</button>
+    <button type="button" class="taste" role="tab" id="reiterLicht" data-modul="licht" aria-controls="haupt">2 Licht</button>
+  </div>
+</header>
+
+<p class="auftrag" id="auftrag" role="status" aria-live="polite"></p>
+
+<main id="haupt" role="tabpanel">
+  <div id="messen">
+    <section class="card hell buehne"><div class="halter" id="buehne"></div></section>
+    <div class="unten">
+      <section class="card"><h2>Der Schirm von vorn</h2><div id="vorn"></div></section>
+      <section class="card bedien">
+        <h2>Abstand Kerze – Linse</h2>
+        <div class="kerzen" id="kerzen"></div>
+        <div class="regler-kopf"><h2 id="reglerName">Abstand <span style="white-space:nowrap">Schirm – Linse</span></h2><span class="regler-wert" id="reglerWert"></span></div>
+        <div class="regler-zeile">
+          <button type="button" class="taste stufe" id="tasteMinus" aria-label="Schirmabstand 0,5 cm kleiner">−</button>
+          <input type="range" id="regler" min="8" max="35" step="0.5" value="25" aria-labelledby="reglerName">
+          <button type="button" class="taste stufe" id="tastePlus" aria-label="Schirmabstand 0,5 cm größer">+</button>
+        </div>
+        <div class="leiste" id="leiste"></div>
+      </section>
+      <section class="card" id="tabelle"></section>
+    </div>
+  </div>
+  <div class="ergebnis" id="ergebnis" hidden></div>
+</main>
+
+</div>
+
+<script>
+  /* ---------- Physik (alle Längen in cm) ---------- */
+
+  const TREFF = 10;                     // so weit hinter der Linse träfe sich paralleles Licht
+  const LINSE = 6;                      // Durchmesser der Linse
+  const KERZE = 4;                      // Höhe der Kerze, Mitte auf der Achse
+  const S_MIN = 8, S_MAX = 35, S_STUFE = 0.5;
+  const KERZEN = [60, 30, 20, 15];      // Reiter 1: Zeilen der Tabelle
+  const SCHIRME = [10, 15, 20, 30];     // Reiter 2: Zeilen der Tabelle
+  const WECHSEL_MS = 1400;              // so lange bleibt der letzte Fund stehen, bevor es weitergeht
+
+  const nah = (u, v) => Math.abs(u - v) < 1e-9;
+  const runde1 = x => Math.round(x * 10) / 10;
+  function schaerfeOrt(k) { return k * TREFF / (k - TREFF); }                         // Schirmabstand des scharfen Bildes
+  function istScharf(k, s) { return nah(s, schaerfeOrt(k)); }
+  function fleck(k, s) { return LINSE * Math.abs(1 - s / schaerfeOrt(k)); }           // Breite des Lichtflecks eines Punktes
+  // So stark wird das Bild in Reiter 1 verwischt (Streuung der Glockenkurve). Der Zuschlag macht schon 0,5 cm
+  // neben der scharfen Stelle sichtbar unscharf; er gilt nur für die Zeichnung, nicht für die Zahlen.
+  function verwischt(k, s) { return istScharf(k, s) ? 0 : fleck(k, s) / 4 + 0.06 + 0.02 * bildhoehe(k, s); }
+  function bildhoehe(k, s) { return KERZE * s / k; }
+  // Höhe über der Achse im Abstand s hinter der Linse: Strahl von der Flammenspitze, der die Linse in der Höhe a trifft
+  function strahlHoehe(k, a, s) { const o = schaerfeOrt(k); return a + (-KERZE / 2 * o / k - a) * s / o; }
+
+  /* ---------- Hilfen ---------- */
+
+  const $ = id => document.getElementById(id);
+  const rund = x => Math.round(x * 100) / 100;
+  const zahl = x => String(runde1(x)).replace('.', ',');
+  const cm = x => zahl(x) + ' cm';
+  const cm1 = x => x.toFixed(1).replace('.', ',') + ' cm';
+  const fleckText = x => x === 0 ? 'ein Punkt' : cm(x);
+
+  /* ---------- Zustand: je Reiter eigener Stand ---------- */
+
+  // k: Abstand Kerze – Linse · s: Abstand Schirm – Linse · schritt: s. Dateikopf ·
+  // zeigt: Ergebnisschirm offen · funde: gemessene Werte · lauf: Zeitgeber für den nächsten Schritt
+  function anfang(modul) {
+    return modul === 'bild'
+      ? { k: 30, s: 25, schritt: 1, zeigt: false, funde: {}, weiterGemeldet: false, lauf: null }
+      : { k: 30, s: 8, schritt: 1, zeigt: false, funde: { 30: {}, 20: {} }, weiterGemeldet: false, lauf: null };
+  }
+  const stand = { bild: anfang('bild'), licht: anfang('licht') };
+  let modul = 'bild', reglerGehalten = false;
+
+  const z = () => stand[modul];
+  const bildVoll = () => KERZEN.every(k => stand.bild.funde[k]);
+  const lichtVoll = k => SCHIRME.every(s => stand.licht.funde[k][s] !== undefined);
+  function zeilen() {
+    return modul === 'bild' ? Object.keys(stand.bild.funde).length
+                            : Object.keys(stand.licht.funde[30]).length + Object.keys(stand.licht.funde[20]).length;
+  }
+  function amAnfang() {
+    const a = anfang(modul), t = z();
+    return t.k === a.k && t.s === a.s && t.schritt === 1 && zeilen() === 0;
+  }
+  const letzterSchritt = m => m === 'bild' ? 2 : 3;
+
+  function auftragText() {
+    const t = z(), weiter = BRUECKE.aktiv ? ' Tippe dann auf „Weiter“.' : '';
+    if (t.zeigt) return (modul === 'bild' ? 'Das sind deine Ergebnisse. Vergleiche die vier Bilder und die Abstände.'
+                                          : 'Das sind deine Ergebnisse. Vergleiche, wo sich das Licht trifft.') + weiter;
+    if (t.schritt === letzterSchritt(modul)) return 'Die Tabelle ist voll. Tippe auf „Zu den Ergebnissen“.';
+    if (modul === 'bild') {
+      const k = KERZEN.find(x => !t.funde[x]);
+      if (k === undefined) return 'Verschiebe den Schirm, bis das Bild scharf ist.';
+      return (t.k === k ? '' : 'Stelle die Kerze auf ' + k + ' cm. ') + 'Verschiebe den Schirm, bis das Bild scharf ist.';
+    }
+    if (t.schritt === 1) return 'Verfolge das Licht der Flammenspitze. Stelle den Schirm auf 10, 15, 20 und 30 cm.';
+    return (t.k === 20 ? 'Die Kerze steht jetzt auf 20 cm.' : 'Stelle die Kerze auf 20 cm.') + ' Stelle den Schirm auf 10, 15, 20 und 30 cm.';
+  }
+
+  /* ---------- Bedienung ---------- */
+
+  // fest: Der Schirm steht (losgelassen, Taste, Pfeiltaste). Erst dann kann sich eine Zeile füllen.
+  function setzeSchirm(s, fest) {
+    if (z().zeigt) return;
+    s = Math.max(S_MIN, Math.min(S_MAX, Math.round(Number(s) / S_STUFE) * S_STUFE));
+    if (isNaN(s)) return;
+    z().s = s;
+    if (fest) halteFest(); else zeichnen();
+  }
+
+  function setzeKerze(k) {
+    if (z().zeigt || kerzenWahl().indexOf(k) < 0) return;
+    z().k = k;
+    halteFest();
+  }
+  function kerzenWahl() { return modul === 'bild' ? KERZEN : z().schritt === 1 ? [30] : [30, 20]; }
+
+  // Der erste Fund bleibt stehen.
+  function halteFest() {
+    const t = z();
+    if (!t.zeigt) {
+      if (modul === 'bild') {
+        if (!t.funde[t.k] && istScharf(t.k, t.s)) {
+          t.funde[t.k] = { schirm: t.s, hoehe: runde1(bildhoehe(t.k, t.s)) };
+          if (bildVoll()) { BRUECKE.meilenstein('bilder_gemessen', bildDaten()); spaeter('bild'); }
+        }
+      } else if (SCHIRME.indexOf(t.s) >= 0 && t.funde[t.k][t.s] === undefined) {
+        t.funde[t.k][t.s] = runde1(fleck(t.k, t.s));
+        if (lichtVoll(t.k)) { BRUECKE.meilenstein('licht_kerze' + t.k + '_gemessen', { lichtfleck: lichtWerte(t.k) }); spaeter('licht'); }
+      }
+    }
+    zeichnen();
+  }
+
+  // Der letzte Fund bleibt kurz stehen, dann beginnt der nächste Schritt (nie mitten im Schieben).
+  function spaeter(m) {
+    const t = stand[m];
+    clearTimeout(t.lauf);
+    t.lauf = setTimeout(function () {
+      if (reglerGehalten && m === modul) { spaeter(m); return; }
+      t.lauf = null;
+      t.schritt++;
+      if (m === 'licht' && t.schritt === 2) { t.k = 20; t.s = S_MIN; }
+      else t.zeigt = true;
+      zeichnen();
+      if (m === modul && t.zeigt) nachOben();
+    }, WECHSEL_MS);
+  }
+
+  function bildDaten() {
+    const o = { messungen: [], schirm: {}, hoehe: {} };
+    KERZEN.forEach(function (k) {
+      const f = stand.bild.funde[k];
+      o.messungen.push({ kerze: k, schirm: f.schirm, hoehe: f.hoehe });
+      o.schirm['k' + k] = f.schirm; o.hoehe['k' + k] = f.hoehe;
+    });
+    return o;
+  }
+  function lichtWerte(k) { const o = {}; SCHIRME.forEach(s => { o['s' + s] = stand.licht.funde[k][s]; }); return o; }
+
+  function zeigeErgebnis(ja) {
+    if (z().schritt !== letzterSchritt(modul)) return;
+    z().zeigt = ja;
+    zeichnen();
+    nachOben();
+  }
+
+  // „Weiter“ gibt es nur mit der Brücke: Das Spiel wartet auf diese Meldung.
+  function weiter() {
+    const t = z();
+    if (!BRUECKE.aktiv || !t.zeigt || t.weiterGemeldet) return;
+    t.weiterGemeldet = true;
+    if (modul === 'bild') BRUECKE.meilenstein('bild_ergebnisse_fertig', bildDaten());
+    else BRUECKE.meilenstein('licht_ergebnisse_fertig', { kerze30: lichtWerte(30), kerze20: lichtWerte(20) });
+    zeichnen();
+  }
+
+  // Nur der offene Reiter; der andere behält seine Einträge.
+  function zuruecksetzen() {
+    clearTimeout(z().lauf);
+    reglerGehalten = false;
+    stand[modul] = anfang(modul);
+    zeichnen();
+    nachOben();
+  }
+
+  function oeffne(m, anker) {
+    if (m !== 'bild' && m !== 'licht') return;
+    reglerGehalten = false;
+    modul = m;
+    if (anker) { try { history.replaceState(null, '', '#' + m); } catch (f) { /* Vorschau ohne Adresse */ } }
+    zeichnen();
+  }
+  function ausAnker() { return location.hash === '#licht' ? 'licht' : 'bild'; }
+  function nachOben() { if (window.scrollY > 0) window.scrollTo(0, 0); }
+
+  /* ---------- Zeichnungen ---------- */
+
+  const RAND = 6.5;                     // der Schirm reicht so weit nach oben und unten (cm)
+
+  // Kerze in cm, Mitte im Ursprung, Flamme oben; h: Gesamthöhe
+  function kerzeSvg(x, y, h, kopfueber) {
+    return '<g transform="translate(' + rund(x) + ' ' + rund(y) + ')' + (kopfueber ? ' rotate(180)' : '') + ' scale(' + Math.round(h / 40 * 1e5) / 1e5 + ')">'
+      + '<rect x="-5" y="-4" width="10" height="24" rx="1" fill="#d9534f"/><path d="M0-20C6-11 6-5 0-4C-6-5-6-11 0-20Z" fill="#ffb300"/>'
+      + '<path d="M0-14C3-9 3-6 0-5C-3-6-3-9 0-14Z" fill="#fff3b0"/></g>';
+  }
+
+  // Seitenansicht in echten Bildpunkten. o: k, s, breite (px), hoechstens (px für den Schirm),
+  // von/bis (cm links/rechts der Linse), strahlen, schilder, achse
+  function seitlich(o) {
+    const P = 10, S = Math.min((o.breite - 2 * P) / (o.von + o.bis), Math.max(4, o.hoechstens / (2 * RAND)));
+    const B = rund((o.von + o.bis) * S + 2 * P), oben = o.schilder ? 22 : 2;
+    const y0 = oben + RAND * S, X = c => rund(P + (o.von + c) * S), Y = c => rund(y0 - c * S);
+    const boden = oben + 2 * RAND * S, H = Math.ceil(boden + (o.achse ? 28 : 2));
+    let t = '<svg class="seitlich" width="' + B + '" height="' + H + '" viewBox="0 0 ' + B + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" role="img" data-massstab="' + S + '" aria-label="'
+      + 'Seitenansicht: Kerze ' + o.k + ' cm vor der Linse, Schirm ' + cm(o.s) + ' hinter der Linse">';
+    t += '<line class="mitte" x1="' + X(-o.von) + '" x2="' + X(o.bis) + '" y1="' + Y(0) + '" y2="' + Y(0) + '"/>';
+    t += kerzeSvg(X(-o.k), Y(0), KERZE * S, false);
+    const r = LINSE / 2, w = 1.45 * S;
+    t += '<path class="linse" d="M' + X(0) + ' ' + Y(r) + 'Q' + rund(X(0) + w) + ' ' + Y(0) + ' ' + X(0) + ' ' + Y(-r) + 'Q' + rund(X(0) - w) + ' ' + Y(0) + ' ' + X(0) + ' ' + Y(r) + 'Z"/>';
+    if (o.strahlen) {
+      [3, 1.5, 0, -1.5, -3].forEach(function (a) {
+        t += '<polyline class="strahl" points="' + X(-o.k) + ',' + Y(KERZE / 2) + ' ' + X(0) + ',' + Y(a) + ' ' + X(o.s) + ',' + Y(strahlHoehe(o.k, a, o.s)) + '"/>';
+      });
+      t += '<circle class="ring" cx="' + X(-o.k) + '" cy="' + Y(KERZE / 2) + '" r="4.5"/>';
+    }
+    t += '<rect class="schirm" x="' + X(o.s) + '" y="' + Y(RAND) + '" width="5" height="' + rund(2 * RAND * S) + '"/>';
+    if (o.schilder) {
+      // Schilder rücken zur Seite, wenn sie sich im schmalen Fenster berühren würden
+      t += '<text x="' + rund(Math.max(24, Math.min(X(-o.k), X(0) - 46))) + '" y="15" text-anchor="middle">Kerze</text><text x="' + X(0) + '" y="15" text-anchor="middle">Linse</text>'
+         + '<text x="' + rund(Math.min(B - 26, Math.max(X(o.s) + 2.5, X(0) + 50))) + '" y="15" text-anchor="middle">Schirm</text>';
+    }
+    if (o.achse) {
+      const a = rund(boden + 5), links = -Math.floor(o.von / 10) * 10, rechts = Math.floor(o.bis / 5) * 5;
+      t += '<line class="achse" x1="' + X(links) + '" x2="' + X(rechts) + '" y1="' + a + '" y2="' + a + '"/>';
+      for (let v = links; v <= rechts; v += 5) {
+        const gross = v % 10 === 0;
+        t += '<line class="achse" x1="' + X(v) + '" x2="' + X(v) + '" y1="' + a + '" y2="' + rund(a + (gross ? 7 : 4)) + '"/>';
+        if (gross) t += '<text class="ziffer" x="' + X(v) + '" y="' + rund(a + 20) + '" text-anchor="middle">' + Math.abs(v) + '</text>';
+      }
+      const letzte = Math.floor(rechts / 10) * 10;
+      t += '<text class="ziffer" x="' + rund(X(letzte) + 14) + '" y="' + rund(a + 20) + '">cm</text>';
+    }
+    return t + '</svg>';
+  }
+
+  // Der Schirm von vorn, 13 cm × 13 cm, Einheit der viewBox: cm
+  let filterNr = 0;
+  function frontal(k, s, nurPunkt) {
+    const c = fleck(k, s), h = bildhoehe(k, s), scharf = istScharf(k, s);
+    let t = '<svg class="frontal" viewBox="' + (-RAND) + ' ' + (-RAND) + ' ' + 2 * RAND + ' ' + 2 * RAND + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Der Schirm von vorn: '
+      + (nurPunkt ? 'Lichtfleck der Flammenspitze, ' + fleckText(runde1(c)) : 'Bild der Kerze, ' + (scharf ? 'scharf' : 'unscharf')) + '">';
+    for (let i = -6; i <= 6; i++) t += '<line class="strich" x1="' + (-RAND) + '" x2="' + (-RAND + (i === 0 ? 0.8 : 0.5)) + '" y1="' + i + '" y2="' + i + '"/>';
+    if (nurPunkt) {
+      t += '<circle data-fleck="1" cx="0" cy="' + rund(h / 2) + '" r="' + (scharf ? 0.16 : Math.round(c / 2 * 1e4) / 1e4) + '" fill="#ffd34d" opacity="' + (scharf ? 1 : 0.8) + '"/>';
+    } else if (scharf) {
+      t += '<g data-bild="scharf">' + kerzeSvg(0, 0, h, true) + '</g>';
+    } else {
+      const id = 'unscharf' + (++filterNr);
+      t += '<filter id="' + id + '" filterUnits="userSpaceOnUse" x="-20" y="-20" width="40" height="40" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="' + Math.round(verwischt(k, s) * 1e4) / 1e4 + '"/></filter>'
+         + '<g data-bild="unscharf" filter="url(#' + id + ')">' + kerzeSvg(0, 0, h, true) + '</g>';
+    }
+    return t + '</svg>';
+  }
+
+  /* ---------- Tabellen und Schirme ---------- */
+
+  function tabelleHtml() {
+    const t = z();
+    if (modul === 'bild') {
+      return '<h2>Eine Zeile füllt sich, wenn das Bild scharf ist.</h2><div class="rahmen"><table><thead><tr><th scope="col">Kerze – Linse</th><th scope="col">Schirm – Linse</th><th scope="col">Höhe des Bildes</th></tr></thead><tbody>'
+        + KERZEN.map(function (k) {
+            const f = t.funde[k];
+            return '<tr data-zeile="' + k + '"' + (!t.zeigt && t.k === k ? ' class="current-row"' : '') + '><td>' + k + ' cm</td>'
+              + (f ? '<td>' + cm(f.schirm) + '</td><td>' + cm(f.hoehe) + '</td>' : '<td class="offen">…</td><td class="offen">…</td>') + '</tr>';
+          }).join('') + '</tbody></table></div><p class="kerzenhoehe">Die Kerze ist <b>4 cm</b> hoch.</p>';
+    }
+    const spalten = t.schritt === 1 ? [30] : [30, 20];
+    return '<h2>So breit ist der Lichtfleck der Flammenspitze:</h2><div class="rahmen"><table><thead><tr><th scope="col">Schirm – Linse</th>'
+      + spalten.map(k => '<th scope="col">Kerze auf ' + k + '&nbsp;cm</th>').join('') + '</tr></thead><tbody>'
+      + SCHIRME.map(function (s) {
+          return '<tr data-zeile="' + s + '"' + (!t.zeigt && t.s === s ? ' class="current-row"' : '') + '><td>' + s + ' cm</td>'
+            + spalten.map(k => t.funde[k][s] === undefined ? '<td class="offen">…</td>' : '<td>' + fleckText(t.funde[k][s]) + '</td>').join('') + '</tr>';
+        }).join('') + '</tbody></table></div>';
+  }
+
+  const breit = () => window.innerWidth >= 800;
+  function innenBreite(el) { const c = getComputedStyle(el); return el.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); }
+
+  function schlussHtml() {
+    return '<div class="schluss"><button type="button" class="taste" id="tasteMessungen">Zurück zu den Messungen</button>'
+      + '<button type="button" class="taste" id="tasteZurueck">Zurücksetzen</button>'
+      + (BRUECKE.aktiv ? '<button type="button" class="taste haupt" id="tasteWeiter"' + (z().weiterGemeldet ? ' disabled' : '') + '>Weiter</button>' : '') + '</div>';
+  }
+
+  function ergebnisHtml() {
+    const w = innenBreite($('ergebnis')), hoch = window.innerHeight;
+    if (modul === 'bild') {
+      // vier Zeilen im selben Maßstab; im breiten Fenster so hoch, dass alle vier zugleich zu sehen sind
+      const platz = breit() ? w - 22 - 24 - 188 : w - 22;
+      const vorn = breit() ? Math.max(64, Math.min(118, (hoch - (hoch <= 760 ? 210 : 264)) / 4 - 12)) : 104;
+      return KERZEN.map(function (k) {
+        const f = stand.bild.funde[k];
+        return '<section class="card hell anordnung" data-kerze="' + k + '" style="--vorn:' + rund(vorn) + 'px"><div class="halter">'
+          + seitlich({ k: k, s: f.schirm, breite: platz - (breit() ? vorn : 0), hoechstens: breit() ? vorn : 1e4, von: 62, bis: 32 }) + '</div>' + frontal(k, f.schirm, false)
+          + '<p class="werte">Kerze – Linse: <b>' + k + ' cm</b><br>Schirm – Linse: <b>' + cm(f.schirm) + '</b><br>Höhe des Bildes: <b>' + cm(f.hoehe) + '</b></p></section>';
+      }).join('') + schlussHtml();
+    }
+    const rechts = !breit() ? 0 : window.innerWidth < 1020 ? 306 : 340;
+    return '<div class="paar"><div class="bilder">' + [30, 20].map(function (k) {
+      const s = SCHIRME.find(x => stand.licht.funde[k][x] === 0);      // dort war der Lichtfleck ein Punkt
+      return '<section class="card hell" data-kerze="' + k + '"><h2>Kerze auf ' + k + ' cm</h2>'
+        + seitlich({ k: k, s: s, breite: w - rechts - 22, hoechstens: breit() ? (hoch - 330) / 2 : 1e4, von: 32, bis: 25, strahlen: true, schilder: true, achse: true }) + '</section>';
+    }).join('') + '</div><section class="card tabelle">' + tabelleHtml() + '</section></div>' + schlussHtml();
+  }
+
+  function leisteHtml() {
+    return (z().schritt === letzterSchritt(modul) ? '<button type="button" class="taste haupt" id="tasteErgebnisse">Zu den Ergebnissen</button>' : '')
+      + '<button type="button" class="taste" id="tasteZurueck"' + (amAnfang() ? ' disabled' : '') + '>Zurücksetzen</button>';
+  }
+
+  const merk = new WeakMap();
+  function fuelle(id, html, schluessel) {
+    const el = $(id), neu = schluessel || html;
+    if (merk.get(el) === neu) return;
+    const akt = document.activeElement, wahl = akt && el.contains(akt) && akt.id;
+    el.innerHTML = html;
+    merk.set(el, neu);
+    if (wahl && $(wahl) && !$(wahl).disabled) $(wahl).focus();
+  }
+  function setzeText(el, text) { if (el.textContent !== text) el.textContent = text; }
+
+  function zeichnen() {
+    const t = z();
+    setzeText($('auftrag'), auftragText());
+    [['reiterBild', 'bild'], ['reiterLicht', 'licht']].forEach(r => $(r[0]).setAttribute('aria-selected', String(modul === r[1])));
+    $('haupt').setAttribute('aria-labelledby', modul === 'bild' ? 'reiterBild' : 'reiterLicht');
+    $('messen').hidden = t.zeigt;
+    $('ergebnis').hidden = !t.zeigt;
+
+    if (t.zeigt) {
+      fuelle('leiste', '');
+      // zweiter Durchgang, falls erst durch den Inhalt ein Rollbalken dazukommt und die Breite kleiner wird
+      for (let i = 0; i < 2; i++) fuelle('ergebnis', ergebnisHtml(), [modul, window.innerWidth, window.innerHeight, $('ergebnis').clientWidth, t.weiterGemeldet].join());
+    } else {
+      fuelle('ergebnis', '');
+      const licht = modul === 'licht', eng = licht && !breit();
+      const seite = () => fuelle('buehne', seitlich({ k: t.k, s: t.s, breite: innenBreite($('buehne')), hoechstens: breit() ? window.innerHeight - 426 : 1e4,
+        von: eng ? 32 : 62, bis: 36, strahlen: licht, schilder: true, achse: true }));
+      seite();
+      fuelle('vorn', frontal(t.k, t.s, licht), [modul, t.k, t.s].join());
+      fuelle('kerzen', kerzenWahl().map(k => '<button type="button" class="taste" id="kerze' + k + '" data-kerze="' + k + '" aria-pressed="' + (t.k === k) + '">' + k + ' cm</button>').join(''));
+      setzeText($('reglerWert'), cm1(t.s));
+      const regler = $('regler');
+      if (Number(regler.value) !== t.s) regler.value = t.s;
+      regler.setAttribute('aria-valuetext', cm(t.s));
+      $('tasteMinus').disabled = t.s <= S_MIN;
+      $('tastePlus').disabled = t.s >= S_MAX;
+      fuelle('tabelle', tabelleHtml());
+      fuelle('leiste', leisteHtml());
+      seite();                          // noch einmal, falls inzwischen ein Rollbalken dazukam
+    }
+    BRUECKE.melde();
+  }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'linsenbild', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    const t = z();
+    return { modul: modul, schritt: t.schritt, kerze: t.k, schirm: t.s, bildhoehe: rund(bildhoehe(t.k, t.s)), unschaerfe: rund(fleck(t.k, t.s)), zeilen: zeilen() };
+  });
+  BRUECKE.vorgabe('modul', m => oeffne(m, false));
+
+  /* ---------- Ereignisse ---------- */
+
+  document.querySelector('.reiter').addEventListener('click', function (ev) {
+    const b = ev.target.closest('button');
+    if (b) oeffne(b.dataset.modul, true);
+  });
+  window.addEventListener('hashchange', () => oeffne(ausAnker(), false));
+
+  $('haupt').addEventListener('click', function (ev) {
+    const b = ev.target.closest('button');
+    if (!b || b.disabled) return;
+    if (b.dataset.kerze) setzeKerze(Number(b.dataset.kerze));
+    else if (b.id === 'tasteMinus') setzeSchirm(z().s - S_STUFE, true);
+    else if (b.id === 'tastePlus') setzeSchirm(z().s + S_STUFE, true);
+    else if (b.id === 'tasteErgebnisse') zeigeErgebnis(true);
+    else if (b.id === 'tasteMessungen') zeigeErgebnis(false);
+    else if (b.id === 'tasteWeiter') weiter();
+    else if (b.id === 'tasteZurueck') zuruecksetzen();
+  });
+
+  // Regler: Beim Schieben folgt der Schirm, beim Loslassen (und mit der Tastatur sofort) steht er.
+  $('regler').addEventListener('pointerdown', function () { reglerGehalten = true; });
+  $('regler').addEventListener('input', function () { setzeSchirm(this.value, !reglerGehalten); });
+  $('regler').addEventListener('change', function () { reglerGehalten = false; setzeSchirm(this.value, true); });
+  function reglerLos() { if (reglerGehalten) { reglerGehalten = false; halteFest(); } }
+  window.addEventListener('pointerup', reglerLos);
+  window.addEventListener('pointercancel', reglerLos);
+
+  // Die Zeichnungen richten sich nach der Breite, auch wenn nur ein Rollbalken dazukommt.
+  let letzteBreite = 0;
+  window.addEventListener('resize', zeichnen);
+  if (window.ResizeObserver) new ResizeObserver(function () {
+    const w = $('haupt').clientWidth;
+    if (w && w !== letzteBreite) { letzteBreite = w; zeichnen(); }
+  }).observe($('haupt'));
+
+  modul = ausAnker();
+  zeichnen();
+  BRUECKE.start();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
