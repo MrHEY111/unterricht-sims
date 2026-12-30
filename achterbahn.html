@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<!--
+SPIEL-BRUECKE v1 · sim: achterbahn
+Aktiv nur mit dem URL-Parameter bruecke=1 und eingebettet in ein Spiel (iframe).
+Ohne beides sendet und empfängt die Sim nichts.
+
+Sim an Spiel (postMessage an das einbettende Fenster)
+  { bruecke: 1, sim: "achterbahn", typ: "bereit" }
+      einmal nach dem Laden; erst danach nimmt die Sim Vorgaben an.
+  { bruecke: 1, sim: "achterbahn", typ: "zustand", daten: { modul, stelle, masse, gemessen, laeuft } }
+      bei Änderung, höchstens 4 je Sekunde.
+      modul     "teil1" | "teil2": der gezeigte Teil
+      stelle    "A" | "B" | "C"; in Teil 1 gewählt ("", solange nichts gewählt ist), in Teil 2 immer "C"
+      masse     in kg; in Teil 1 immer 500, in Teil 2 gewählt (500, 1000, 1500; 0, solange nichts gewählt ist)
+      gemessen  Zahl der gefüllten Zeilen in diesem Teil (0 bis 3)
+      laeuft    true, solange die Messung läuft
+  { bruecke: 1, sim: "achterbahn", typ: "meilenstein", id: "stellen_gemessen",
+    daten: { hoehe: { a, b, c }, geschwindigkeit: { a, b, c } } }
+      Teil 1 ist vollständig, Höhen in m, Geschwindigkeiten in m/s.
+  { bruecke: 1, sim: "achterbahn", typ: "meilenstein", id: "massen_gemessen",
+    daten: { geschwindigkeit: { m500, m1000, m1500 } } }
+      Teil 2 ist vollständig, Geschwindigkeiten bei C in m/s.
+  Die Taste „Zurücksetzen“ stellt für den gezeigten Teil den Zustand nach dem Laden wieder her,
+  auch während der Fahrt; der andere Teil bleibt. Meilensteine, die danach erneut eintreten,
+  werden erneut gemeldet.
+
+Spiel an Sim
+  { bruecke: 1, typ: "vorgabe", daten: { modul: "teil1" | "teil2" } }
+      zeigt den genannten Teil. Unbekannte Schlüssel und ungültige Werte werden übergangen
+      (auch fuehrung: Die Sim hat keine Führung, der Auftrag steht immer oben).
+
+ANKER
+  achterbahn.html#teil2 öffnet Teil 2 direkt, #teil1 Teil 1. Ohne Anker beginnt die Sim mit Teil 1.
+
+ZIEL
+  Liefert die Messwerte zu „Ich kann Höhe und Geschwindigkeit mit der Energieerhaltung verknüpfen.“
+  Beide Teile dienen diesem Ziel. Die Energien berechnen die SuS selbst, die Sim nennt sie nicht.
+
+FACHLICHE FESTLEGUNGEN
+  Ohne Reibung: Geschwindigkeit = Wurzel aus (2 · 9,81 m/s² · Höhenunterschied zu A), auf eine
+  Nachkommastelle gerundet und von der Masse unabhängig. A 20 m, B 10 m, C 0 m.
+  Der Wagen fährt im Bild mit dieser Geschwindigkeit entlang der Bahn, in einheitlicher Zeitlupe
+  (ZEITLUPE). Bei A ist die Bahn eben; dort rollt er nur für das Bild sehr langsam an (ANROLLEN),
+  bis das Gefälle ihn schneller macht. Auf die Messwerte wirkt das nicht.
+-->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Achterbahn</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d26;
+    --surface2: #242736;
+    --border: #2e3347;
+    --rand: #56608a;
+    --text: #e8eaf0;
+    --leise: #b5bbd3;
+    --blue: #4a9eff;
+    --auftrag: #1f5fa8;
+    --yellow: #f5c842;
+    --blatt: #f8f9fc;
+    --tinte: #1b1f2a;
+    --radius: 12px;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 10px 16px 8px;
+  }
+
+  button { font: inherit; color: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+  .seite { width: 100%; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+  h1 { font-size: 16px; font-weight: 500; line-height: 1.25; color: var(--leise); }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 6px;
+    z-index: 5;
+    padding: 12px 16px;
+    background: var(--auftrag);
+    color: #fff;
+    border-radius: var(--radius);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+    font-size: 20px;
+    font-weight: 650;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+
+  main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+  .bildkarte { background: var(--blatt); color: var(--tinte); border-radius: var(--radius); padding: 8px; min-width: 0; }
+  .buehne { position: relative; width: 100%; margin: 0 auto; user-select: none; -webkit-user-select: none; }
+  .buehne svg { display: block; width: 100%; height: auto; }
+  .ebene { position: absolute; inset: 0; pointer-events: none; }
+  .ebene > * { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
+  .ebene .links { transform: translate(0, -50%); }
+  .ebene .rechts { transform: translate(-100%, -50%); }
+  .schild { font-size: 15px; font-weight: 650; line-height: 1.25; }
+  .bildsatz { font-size: 15px; line-height: 1.3; text-align: center; color: #3b4152; padding-top: 4px; }
+
+  .spalte { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+  .taste {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1.5px solid var(--rand);
+    background: var(--surface2);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .taste:disabled { opacity: 0.45; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .taste[aria-pressed="true"], .taste[aria-selected="true"] { background: var(--auftrag); border-color: #fff; color: #fff; font-weight: 650; opacity: 1; }
+  .zurueck { width: 100%; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--surface); font-variant-numeric: tabular-nums; }
+  th, td { border: 1px solid var(--border); padding: 7px 6px; text-align: center; font-size: 15px; line-height: 1.2; }
+  th { background: var(--surface2); font-weight: 600; color: var(--leise); }
+  td.offen { color: var(--leise); }
+  tr.aktuell td { background: #3d3719; color: #fff; font-weight: 650; }
+
+  @media (max-width: 699px) { .auftrag { font-size: 19px; padding: 10px 14px; } }
+  @media (min-width: 700px) {
+    main { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr); align-items: start; gap: 14px; }
+  }
+  @media (min-width: 700px) and (min-height: 701px) {
+    .auftrag { font-size: 22px; }
+    .schild { font-size: 16px; }
+  }
+  @media (min-width: 700px) and (max-height: 700px) {
+    body { padding: 5px 10px 0; }
+    .seite { gap: 6px; }
+    h1 { font-size: 14px; }
+    .auftrag { padding: 8px 14px; }
+    main { gap: 10px; }
+    .bildkarte { padding: 6px; }
+    .spalte { gap: 8px; }
+    th, td { font-size: 14px; padding: 6px 4px; }
+  }
+
+  .ebene .skala { font-weight: 500; }
+  .tempo { color: var(--auftrag); }
+  .bildsatz { text-align: left; padding-left: 6px; }
+  .teile { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tasten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .wahlname { font-size: 15px; font-weight: 650; line-height: 1.3; padding-bottom: 4px; }
+  .los { width: 100%; }
+  .los:not(:disabled) { background: var(--yellow); border-color: #fff; color: #111; font-weight: 700; }
+  .fest { font-size: 15px; line-height: 1.3; }
+
+  @media (max-width: 699px) { .schild { font-size: 14px; } }
+  @media (min-width: 700px) { .buehne { max-width: calc((100vh - 165px) * 1.286); } }
+  @media (min-width: 700px) and (max-height: 700px) { .fest { font-size: 14px; } }
+
+  .tempo { padding: 2px 8px; background: #fff; border: 2px solid var(--auftrag); border-radius: 6px; }
+  .stelle { width: 26px; height: 26px; border-radius: 50%; background: var(--auftrag); color: #fff; font-size: 15px; font-weight: 700; line-height: 26px; text-align: center; }
+  .stelle.gewaehlt { background: var(--yellow); color: #111; box-shadow: 0 0 0 2px #111; }
+</style>
+</head>
+<body>
+<div class="seite">
+  <h1>Achterbahn</h1>
+  <p class="auftrag" id="auftrag" aria-live="polite"></p>
+  <main>
+    <div class="bildkarte">
+      <div class="buehne">
+        <svg viewBox="0 -20 720 560" aria-hidden="true">
+          <path id="stuetzen" stroke="#b9c1d3" stroke-width="3"/>
+          <path d="M14 505 H616" stroke="#777" stroke-width="4" stroke-linecap="round"/>
+          <path id="bahn" fill="none" stroke="#44546a" stroke-width="7" stroke-linejoin="round"/>
+          <path id="skala" stroke="#333" stroke-width="2" stroke-linecap="round"/>
+          <g id="wagen">
+            <g id="gaeste" fill="#e8b88f" stroke="#8b5e3c" stroke-width="2"></g>
+            <path d="M-32 -5 L-40 -35 H40 L32 -5 Z" fill="#c0504d" stroke="#5f1f1d" stroke-width="2.5" stroke-linejoin="round"/>
+            <circle cx="-22" cy="0" r="8" fill="#333"/><circle cx="22" cy="0" r="8" fill="#333"/>
+          </g>
+        </svg>
+        <div class="ebene" id="ebene"></div>
+      </div>
+      <p class="bildsatz">Der Wagen startet oben aus dem Stand und rollt hier ohne Reibung.</p>
+    </div>
+    <div class="spalte">
+      <div class="teile" role="tablist">
+        <button type="button" class="taste" role="tab" data-teil="0">Teil 1</button>
+        <button type="button" class="taste" role="tab" data-teil="1">Teil 2</button>
+      </div>
+      <div role="group" aria-labelledby="wahlname">
+        <p class="wahlname" id="wahlname"></p>
+        <div class="tasten" id="tasten"></div>
+      </div>
+      <button type="button" class="taste los" id="tasteLos">Losfahren</button>
+      <table><thead id="kopf"></thead><tbody id="tabelle"></tbody></table>
+      <p class="fest" id="fest"></p>
+      <button type="button" class="taste zurueck" id="tasteZurueck">Zurücksetzen</button>
+    </div>
+  </main>
+</div>
+<script>
+  'use strict';
+  const $ = id => document.getElementById(id);
+
+  /* ---------- Bahn: x in Bildpunkten, Höhe in Metern ---------- */
+  const PX = 18.5, NULL = 470, G = 9.81;
+  const STELLEN = { A: 56, B: 248, C: 440 };
+  const bogen = (x, von, breite) => Math.cos(Math.PI * (x - von) / breite);
+  function hoehe(x) {
+    if (x <= 88) return 20;
+    if (x < 408) return 10 * (1 + bogen(x, 88, 320));
+    if (x <= 472) return 0;
+    return 6 * (1 - bogen(x, 472, 135));
+  }
+  const by = h => NULL - h * PX;
+  const steigung = x => (by(hoehe(x + 0.01)) - by(hoehe(x - 0.01))) / 0.02;   // im Bild, nach unten positiv
+  const tempo = x => Math.sqrt(2 * G * (20 - hoehe(x)));
+
+  const komma = v => v.toFixed(1).replace('.', ',');
+  const messwert = st => { const v = tempo(STELLEN[st]); return (v ? komma(v) : '0') + ' m/s'; };
+  const FERTIG = 'Das sind deine Messwerte. Vergleiche die Zeilen.';
+
+  const TEILE = [
+    { id: 'teil1', auftrag: 'Miss die Geschwindigkeit an den Stellen A, B und C.',
+      wahl: 'Messstelle', fest: 'Wagen mit Fahrgästen: 500 kg', kopf: ['Stelle', 'Höhe', 'Geschwindigkeit'],
+      zeilen: ['A', 'B', 'C'].map(st => ({ stelle: st, kg: 500, name: st, hoehe: Math.round(hoehe(STELLEN[st])) + ' m' })) },
+    { id: 'teil2', auftrag: 'Miss die Geschwindigkeit bei C für 500, 1000 und 1500 kg.',
+      wahl: 'Masse von Wagen und Fahrgästen', fest: 'Start bei A in 20 m Höhe', kopf: ['Masse', 'Geschwindigkeit bei C'],
+      zeilen: [500, 1000, 1500].map(kg => ({ stelle: 'C', kg: kg, name: kg + ' kg' })) }
+  ];
+
+  /* ---------- Zustand ---------- */
+  const neuerStand = () => ({ wahl: null, funde: {}, da: false });
+  const stand = [neuerStand(), neuerStand()];
+  let teil = 0, laeuft = null;
+  const voll = i => TEILE[i].zeilen.every((z, n) => stand[i].funde[n]);
+  function halt() { clearTimeout(laeuft); laeuft = null; }
+
+  /* =====================================================================
+     SPIEL-BRUECKE v1 — Beschreibung im Dateikopf.
+     Aktiv nur mit ?bruecke=1 und eingebettet in ein Spiel. Sonst bleibt hier
+     alles wirkungslos: nichts wird gesendet, nichts empfangen.
+     ===================================================================== */
+  var BRUECKE = (function () {
+    var SIM = 'achterbahn', ABSTAND_MS = 250;
+    var aktiv = false;
+    try {
+      aktiv = /[?&]bruecke=1(&|$)/.test(window.location.search) && window.parent !== window;
+    } catch (f) { aktiv = false; }
+
+    var quelle = null, vorgaben = [];
+    var bereit = false, letzter = null, letzteZeit = 0, zeitgeber = null;
+
+    function sende(nachricht) {
+      try { window.parent.postMessage(nachricht, '*'); } catch (f) { /* Spiel nicht erreichbar */ }
+    }
+
+    function sendeZustand() {
+      zeitgeber = null;
+      if (!quelle) return;
+      var daten = quelle();
+      var text = JSON.stringify(daten);
+      if (text === letzter) return;
+      letzter = text;
+      letzteZeit = Date.now();
+      sende({ bruecke: 1, sim: SIM, typ: 'zustand', daten: daten });
+    }
+
+    // Zustand melden: gebündelt und gedrosselt, unveränderte Zustände entfallen.
+    function melde() {
+      if (!aktiv || !bereit || zeitgeber !== null) return;
+      var rest = ABSTAND_MS - (Date.now() - letzteZeit);
+      zeitgeber = setTimeout(sendeZustand, rest > 0 ? rest : 0);
+    }
+
+    function empfange(ev) {
+      if (ev.source !== window.parent) return;
+      var n = ev.data;
+      if (!n || typeof n !== 'object' || n.bruecke !== 1 || n.typ !== 'vorgabe') return;
+      var d = n.daten;
+      if (!d || typeof d !== 'object') return;
+      vorgaben.forEach(function (vg) {
+        if (Object.prototype.hasOwnProperty.call(d, vg.schluessel)) vg.setze(d[vg.schluessel]);
+      });
+    }
+
+    return {
+      aktiv: aktiv,
+      quelle: function (liefere) { quelle = liefere; },
+      vorgabe: function (schluessel, setze) { vorgaben.push({ schluessel: schluessel, setze: setze }); },
+      melde: melde,
+      meilenstein: function (id, daten) {
+        if (!aktiv || !bereit) return;
+        sende({ bruecke: 1, sim: SIM, typ: 'meilenstein', id: id, daten: daten });
+      },
+      start: function () {
+        if (!aktiv) return;
+        window.addEventListener('message', empfange);
+        bereit = true;
+        sende({ bruecke: 1, sim: SIM, typ: 'bereit' });
+        melde();
+      }
+    };
+  })();
+
+  BRUECKE.quelle(function () {
+    const s = stand[teil], z = s.wahl === null ? null : TEILE[teil].zeilen[s.wahl];
+    return { modul: TEILE[teil].id, stelle: teil === 1 ? 'C' : z ? z.stelle : '', masse: teil === 0 ? 500 : z ? z.kg : 0,
+             gemessen: Object.keys(s.funde).length, laeuft: laeuft !== null };
+  });
+  BRUECKE.vorgabe('modul', function (w) {
+    const i = TEILE.findIndex(t => t.id === w);
+    if (i >= 0) zeigeTeil(i);
+  });
+
+  function zeigeTeil(i) {
+    if (i === teil) return;
+    halt();
+    teil = i;
+    try { history.replaceState(null, '', '#' + TEILE[i].id); } catch (f) { /* Adresse bleibt, wie sie ist */ }
+    zeichne();
+  }
+
+  function waehle(n) {
+    const s = stand[teil];
+    if (laeuft !== null || !TEILE[teil].zeilen[n]) return;
+    s.wahl = n;
+    s.da = voll(teil);   // Sind alle Werte gemessen, steht der Wagen gleich an der Stelle.
+    zeichne();
+  }
+
+  /* ---------- Fahrt ohne Reibung: Orte im Abstand von 5 ms bis zur Messstelle ---------- */
+  const ANROLLEN = 3;   // m/s², nur auf dem ebenen Stück bei A
+  function fahrt(ziel) {
+    if (ziel <= STELLEN.A) return Array(80).fill(STELLEN.A);   // A: der Wagen steht
+    const dt = 0.001, orte = [STELLEN.A];
+    let x = STELLEN.A, n = 0;
+    while (x < ziel) {
+      const v = Math.max(tempo(x), Math.min(2.5, Math.sqrt(2 * ANROLLEN * (x - STELLEN.A) / PX)), 0.05);
+      x += v * PX / Math.hypot(1, steigung(x)) * dt;
+      if (++n % 5 === 0) orte.push(Math.min(x, ziel));
+    }
+    orte.push(ziel);
+    return orte;
+  }
+
+  const ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ZEITLUPE = ruhig ? 1 : 1.5;
+
+  function losfahren() {
+    const i = teil, s = stand[i];
+    if (laeuft !== null || s.wahl === null || voll(i)) return;
+    const n = s.wahl, orte = fahrt(STELLEN[TEILE[i].zeilen[n].stelle]), t0 = performance.now();
+    function takt() {
+      const k = Math.floor((performance.now() - t0) / 5 / ZEITLUPE);
+      if (k < orte.length - 1) { laeuft = setTimeout(takt, 16); setzeWagen(orte[k]); return; }
+      laeuft = null;
+      s.da = true;
+      const neu = !s.funde[n];
+      s.funde[n] = true;
+      zeichne();
+      if (neu && voll(i)) {
+        const v = {}, h = {};
+        TEILE[i].zeilen.forEach(z => {
+          const k = i ? 'm' + z.kg : z.stelle.toLowerCase(), x = STELLEN[z.stelle];
+          v[k] = Math.round(tempo(x) * 10) / 10; h[k] = Math.round(hoehe(x));
+        });
+        BRUECKE.meilenstein(i ? 'massen_gemessen' : 'stellen_gemessen', i ? { geschwindigkeit: v } : { hoehe: h, geschwindigkeit: v });
+      }
+    }
+    s.da = false;
+    laeuft = 0;
+    zeichne();
+    takt();
+  }
+
+  function zuruecksetzen() {
+    halt();
+    stand[teil] = neuerStand();
+    zeichne();
+  }
+
+  /* ---------- Zeichnen ---------- */
+  // Mitte eines Rades (Radius 8), das bei x auf der Bahn (halbe Dicke 3,5) steht
+  function rad(x) {
+    const m = steigung(x), w = Math.hypot(1, m);
+    return [x + 11.5 * m / w, by(hoehe(x)) - 11.5 / w];
+  }
+  // Beide Räder stehen auf der Bahn, ihr Abstand bleibt 44
+  function setzeWagen(x) {
+    let kurz = 0, lang = 30;
+    for (let n = 0; n < 24; n++) {
+      const d = (kurz + lang) / 2, a = rad(x - d), b = rad(x + d);
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 44) kurz = d; else lang = d;
+    }
+    const a = rad(x - kurz), b = rad(x + kurz);
+    $('wagen').setAttribute('transform', 'translate(' + ((a[0] + b[0]) / 2).toFixed(2) + ' ' + ((a[1] + b[1]) / 2).toFixed(2) +
+      ') rotate(' + (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI).toFixed(2) + ')');
+  }
+
+  const GAESTE = { 500: [-14, 14], 1000: [-22, 0, 22], 1500: [-28.5, -9.5, 9.5, 28.5] };
+
+  (function fest() {
+    let bahn = 'M18 100';
+    for (let x = 88; x <= 607; x += 3) bahn += 'L' + x + ' ' + by(hoehe(x)).toFixed(1);
+    $('bahn').setAttribute('d', bahn);
+    let stuetzen = '';
+    for (let x = STELLEN.A; x < 607; x += 48) stuetzen += 'M' + x + ' ' + by(hoehe(x)).toFixed(1) + ' V505';
+    $('stuetzen').setAttribute('d', stuetzen);
+    let skala = 'M630 470 V' + by(21.5).toFixed(1);
+    for (let m = 0; m <= 20; m += 5) skala += 'M623 ' + by(m) + ' H637';
+    $('skala').setAttribute('d', skala);
+  })();
+
+  function schild(klasse, text, x, y, dx, dy) {
+    return '<span class="schild ' + klasse + '" style="left:' + (x / 7.2).toFixed(2) + '%;top:' + ((y + 20) / 5.6).toFixed(2) + '%' +
+      (dx || dy ? ';margin:' + dy + 'px 0 0 ' + dx + 'px' : '') + '">' + text + '</span>';
+  }
+
+  // Schild der Messstelle unter der Bahn (Abstand in Bildschirmpunkten) und Platz der gemessenen Geschwindigkeit
+  const MARKE = { A: [0, 20], B: [-19, 11], C: [0, 20] };
+  const TEMPO = { A: ['links', 108, 12], B: ['links', 336, 262], C: ['', 440, 366] };
+
+  function zeichne() {
+    const t = TEILE[teil], s = stand[teil], fertig = voll(teil), rollt = laeuft !== null;
+    const z = s.wahl === null ? null : t.zeilen[s.wahl], ziel = teil === 1 ? 'C' : z ? z.stelle : '';
+
+    const satz = fertig ? FERTIG : t.auftrag;
+    if ($('auftrag').textContent !== satz) $('auftrag').textContent = satz;
+
+    // Bild
+    setzeWagen(z && s.da ? STELLEN[z.stelle] : STELLEN.A);
+    $('gaeste').innerHTML = GAESTE[z ? z.kg : 500].map(x => '<circle cx="' + x + '" cy="-42" r="8.5"/>').join('');
+    let schilder = '';
+    for (let m = 0; m <= 20; m += 5) schilder += schild('skala links', m + ' m', 643, by(m));
+    Object.keys(STELLEN).forEach(st => { schilder += schild('stelle' + (st === ziel ? ' gewaehlt' : ''), st, STELLEN[st], by(hoehe(STELLEN[st])), MARKE[st][0], MARKE[st][1]); });
+    // Teil 1: jede gemessene Stelle behält ihr Schild. Teil 2: Schild am Wagen, solange er bei C steht.
+    const gemessen = teil === 0 ? t.zeilen.filter((y, n) => s.funde[n]) : s.da ? [z] : [];
+    gemessen.forEach(y => {
+      const o = TEMPO[y.stelle], weg = y.stelle === 'B' && !(s.da && ziel === 'B');   // Wagen nicht bei B: Schild neben die Marke B
+      schilder += weg ? schild('tempo rechts', messwert('B'), STELLEN.B, by(10), MARKE.B[0] - 20, MARKE.B[1]) : schild('tempo ' + o[0], messwert(y.stelle), o[1], o[2]);
+    });
+    $('ebene').innerHTML = schilder;
+
+    // Bedienung
+    document.querySelectorAll('[data-teil]').forEach(b => b.setAttribute('aria-selected', Number(b.dataset.teil) === teil));
+    $('wahlname').textContent = t.wahl;
+    $('tasten').innerHTML = t.zeilen.map((y, n) => '<button type="button" class="taste" data-zeile="' + n + '" aria-pressed="' + (n === s.wahl) + '"' + (rollt ? ' disabled' : '') + '>' + y.name + '</button>').join('');
+    $('tasteLos').hidden = fertig;
+    $('tasteLos').disabled = !z || rollt;
+    $('fest').textContent = t.fest;
+
+    // Tabelle
+    $('kopf').innerHTML = '<tr>' + t.kopf.map(k => '<th scope="col">' + k + '</th>').join('') + '</tr>';
+    $('tabelle').innerHTML = t.zeilen.map((y, n) => '<tr' + (n === s.wahl ? ' class="aktuell"' : '') + '><td>' + y.name + '</td>' +
+      (y.hoehe ? '<td>' + y.hoehe + '</td>' : '') + (s.funde[n] ? '<td>' + messwert(y.stelle) + '</td>' : '<td class="offen">…</td>') + '</tr>').join('');
+
+    $('tasteZurueck').disabled = s.wahl === null;
+    BRUECKE.melde();
+  }
+
+  function ausAnker() { return TEILE.findIndex(t => '#' + t.id === window.location.hash); }
+  window.addEventListener('hashchange', function () { const i = ausAnker(); if (i >= 0) zeigeTeil(i); });
+  document.querySelector('.teile').addEventListener('click', function (ev) { const b = ev.target.closest('button'); if (b) zeigeTeil(Number(b.dataset.teil)); });
+  $('tasten').addEventListener('click', function (ev) { const b = ev.target.closest('button'); if (b && !b.disabled) waehle(Number(b.dataset.zeile)); });
+  $('tasteLos').addEventListener('click', losfahren);
+  $('tasteZurueck').addEventListener('click', zuruecksetzen);
+
+  teil = Math.max(0, ausAnker());
+  zeichne();
+  BRUECKE.start();
+</script>
+<!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
+<p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
+</body>
+</html>
