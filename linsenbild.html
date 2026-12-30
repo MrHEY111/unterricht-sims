@@ -443,7 +443,7 @@ FACHLICHE FESTLEGUNGEN
   // Seitenansicht in echten Bildpunkten. o: k, s, breite (px), hoechstens (px für den Schirm),
   // von/bis (cm links/rechts der Linse), strahlen, schilder, achse
   function seitlich(o) {
-    const P = 10, S = Math.min((o.breite - 2 * P) / (o.von + o.bis), Math.max(4, o.hoechstens / (2 * RAND)));
+    const P = 10, S = Math.min(Math.max(0.5, (o.breite - 2 * P) / (o.von + o.bis)), Math.max(4, o.hoechstens / (2 * RAND)));
     const B = rund((o.von + o.bis) * S + 2 * P), oben = o.schilder ? 22 : 2;
     const y0 = oben + RAND * S, X = c => rund(P + (o.von + c) * S), Y = c => rund(y0 - c * S);
     const boden = oben + 2 * RAND * S, H = Math.ceil(boden + (o.achse ? 28 : 2));

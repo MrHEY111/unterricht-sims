@@ -130,7 +130,7 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
   Stufen (Wortlaut wie auf dem Blatt): keins · vereinzelt · stetig · lebhaft · stark sprudelnd.
   Beim ersten Fehler an einem Metall ein allgemeiner Hinweis, danach der Verweis auf die kleinen
   Bilder; die passende Stufe nennt die Sim nie. Stehen alle vier Zeilen fest, folgt der
-  Schlusssatz „Ordne die Metalle jetzt auf deinem Blatt.“; die Versuche bleiben bedienbar.
+  Schlusssatz „Ordne jetzt die Metalle.“; die Versuche bleiben bedienbar.
   Die Auftragszeile oben gibt es in dieser Reihe auch ohne Führung; mit fuehrung=1 steht an ihrer
   Stelle der Kasten der Führung, und die nächste Taste blinkt.
   Teile der Seite, die diese Reihe nicht braucht (Auswahl der Reihe, zwei Schalen, Ordnen), sind
@@ -648,7 +648,7 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
   // Reihe erdalkali4: nur das Gas, in fünf Stufen. Die Wörter stehen genauso auf dem Blatt.
   const STUFEN = [{ id: 'gas', name: 'Gas', werte: [[0, 'keins'], [1, 'vereinzelt'], [2, 'stetig'], [3, 'lebhaft'], [4, 'stark sprudelnd']] }];
   const STUFEN_BLASEN = [0, 2, 7, 20, 50];      // Bläschen in den kleinen Bildern
-  const SCHLUSS = 'Ordne die Metalle jetzt auf deinem Blatt.';
+  const SCHLUSS = 'Ordne jetzt die Metalle.';
 
   const REIHEN = {
     alkali:    { stoffe: ['li', 'na', 'k'],      eintragen: ['li', 'na', 'k'],      gegeben: [],     ordnen: true },

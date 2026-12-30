@@ -50,8 +50,8 @@ ABLAUF (ein Auftrag auf einmal)
   Prüfungen offen:           „Wähle eine Prüfung und lies das Ergebnis ab.“
   gewählte Münze vollständig: „Münze 1 ist geprüft. Übertrage die Werte auf dein Blatt.“
                               (bei Münze 2 entsprechend mit „Münze 2“)
-  beide vollständig:          „Beide Münzen sind geprüft. Vergleiche dein Protokoll mit der
-                              Stofftabelle auf dem Blatt.“
+  beide vollständig:          „Beide Münzen sind geprüft. Vergleiche dein Protokoll mit einer
+                              Stofftabelle.“
   Reihenfolge der Prüfungen und der Münzen ist frei. Ein Tipp auf eine Prüfung startet eine
   kurze Bildfolge (1,6 s); erst an ihrem Ende steht das Ergebnis im Prüfprotokoll. Wer vorher
   eine andere Prüfung oder Münze wählt, bricht die laufende Prüfung ohne Ergebnis ab.
@@ -285,7 +285,7 @@ ABLAUF (ein Auftrag auf einmal)
   var AUFTRAG = {
     waehle: 'Wähle eine Prüfung und lies das Ergebnis ab.',
     eine: function (n) { return 'Münze ' + n + ' ist geprüft. Übertrage die Werte auf dein Blatt.'; },
-    beide: 'Beide Münzen sind geprüft. Vergleiche dein Protokoll mit der Stofftabelle auf dem Blatt.'
+    beide: 'Beide Münzen sind geprüft. Vergleiche dein Protokoll mit einer Stofftabelle.'
   };
 
   function gramm(x) { return x.toFixed(1).replace('.', ',') + ' g'; }
