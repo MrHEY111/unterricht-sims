@@ -8,31 +8,31 @@
 /* ============================================================
    Eigenschaften und Bindungstyp — CH-09 R4 Bindungstypen
    Einzeldatei, offline lauffaehig, keine externen Abhaengigkeiten.
-   Zielgeraet: iPad, Safari, Querformat, 1024x768, kein Scrollen.
+   Zielgeraet: iPad, Safari, Querformat, 1024x768, möglichst ohne Scrollen.
    ============================================================ */
 
-/* --- Farbwerte: Laborarbeitsplatz, kuehles Grau + Kupfer als Akzent --- */
+/* --- Farbwerte: dunkel wie alle Sims, Blau als Akzent (Variablennamen aus der hellen Fassung) --- */
 :root{
-  --grund:      #e7eaec;   /* Hintergrund Arbeitsflaeche */
-  --feld:       #ffffff;   /* Panelflaechen */
-  --tinte:      #16202b;   /* Haupttext */
-  --gedaempft:  #5c6b7a;   /* Sekundaertext, Beschriftungen */
-  --linie:      #c6ced4;   /* Trennlinien, Rahmen */
-  --kupfer:     #9c5a2d;   /* Akzent: Auswahl, aktive Elemente */
-  --kupfer-hell:#f3e6dc;   /* Akzentflaeche */
-  --lampe:      #f0c419;   /* leuchtende Lampe */
-  --warn:       #e3a008;   /* Widerspruchshinweis */
-  --warn-feld:  #fdf6e3;
+  --grund:      #0f1117;   /* Hintergrund Arbeitsflaeche */
+  --feld:       #1a1d26;   /* Panelflaechen */
+  --tinte:      #e8eaf0;   /* Haupttext */
+  --gedaempft:  #a9b0ca;   /* Sekundaertext, Beschriftungen */
+  --linie:      #3b4257;   /* Trennlinien, Rahmen */
+  --kupfer:     #4a9eff;   /* Akzent: Auswahl, aktive Elemente */
+  --kupfer-hell:#1e3a5f;   /* Akzentflaeche */
+  --lampe:      #f5c842;   /* leuchtende Lampe */
+  --warn:       #ff9f43;   /* Widerspruchshinweis */
+  --warn-feld:  #33261a;
   --tiefe:      0 1px 2px rgba(22,32,43,.10), 0 2px 8px rgba(22,32,43,.06);
 }
 
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
 
 html,body{
-  height:100%; margin:0; overflow:hidden;
+  min-height:100%; margin:0;
   background:var(--grund); color:var(--tinte);
   font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
-  font-size:15px; line-height:1.4;
+  font-size: 15px; line-height:1.4;
   -webkit-text-size-adjust:100%;
 }
 
@@ -41,28 +41,28 @@ button{font:inherit; color:inherit; cursor:pointer;}
 /* --- Kopfzeile ------------------------------------------------ */
 header{
   height:52px; display:flex; align-items:center; gap:16px;
-  padding:0 16px; background:var(--tinte); color:#fff;
+  padding:0 16px; background:var(--feld); color:var(--tinte); border-bottom:1px solid var(--linie);
 }
 header h1{
-  margin:0; font-size:16px; font-weight:600; letter-spacing:.01em;
+  margin:0; font-size: 16px; font-weight:600; letter-spacing:.01em;
 }
 .phasenband{display:flex; gap:6px; margin-left:auto; align-items:center;}
 .phasenchip{
-  font-size:11px; letter-spacing:.10em; text-transform:uppercase;
+  font-size: 14px; letter-spacing:.10em; text-transform:uppercase;
   padding:5px 10px; border-radius:3px;
-  background:rgba(255,255,255,.10); color:rgba(255,255,255,.55);
+  background:rgba(255,255,255,.10); color:var(--gedaempft);
 }
-.phasenchip.aktiv{background:var(--kupfer); color:#fff;}
+.phasenchip.aktiv{background:var(--kupfer-hell); color:#fff; box-shadow:inset 0 0 0 1px var(--kupfer);}
 .reset{
   margin-left:10px; min-height:34px; padding:0 14px;
   background:transparent; color:#fff; border:1px solid rgba(255,255,255,.35);
-  border-radius:4px; font-size:13px;
+  border-radius:4px; font-size: 14px;
 }
 .reset:active{background:rgba(255,255,255,.15);}
 
 /* --- Grundraster der drei Phasen ------------------------------ */
 main{
-  height:calc(100% - 52px); padding:12px; display:none; gap:12px;
+  flex:1; padding:12px; display:none; gap:12px;
 }
 main.sichtbar{display:grid;}
 
@@ -75,8 +75,8 @@ main.sichtbar{display:grid;}
   padding:12px; display:flex; flex-direction:column; min-height:0;
 }
 .panel h2{
-  margin:0 0 10px; font-size:11px; font-weight:700;
-  letter-spacing:.12em; text-transform:uppercase; color:var(--gedaempft);
+  margin:0 0 10px; font-size: 14px; font-weight:700;
+  letter-spacing: 0.04em; text-transform:uppercase; color:var(--gedaempft);
 }
 
 /* --- Stoffregal ----------------------------------------------- */
@@ -86,20 +86,20 @@ main.sichtbar{display:grid;}
   background:var(--feld); border:1.5px solid var(--linie);
   border-radius:5px; display:flex; flex-direction:column; justify-content:center;
 }
-.probe .alltag{font-size:14px; font-weight:600; line-height:1.2;}
-.probe .stoff{font-size:12px; color:var(--gedaempft);}
+.probe .alltag{font-size: 14px; font-weight:600; line-height:1.2;}
+.probe .stoff{font-size: 14px; color:var(--gedaempft);}
 .probe.gewaehlt{
   border-color:var(--kupfer); background:var(--kupfer-hell);
   box-shadow:inset 3px 0 0 var(--kupfer);
 }
 .probe.verteilt{opacity:.5;}
 .probe .gruppenmarke{
-  font-size:10px; letter-spacing:.08em; text-transform:uppercase;
+  font-size: 14px; letter-spacing: 0.04em; text-transform:uppercase;
   color:var(--kupfer); font-weight:700; margin-top:2px;
 }
 .regalaktion{
   margin-top:8px; min-height:44px; border:1px solid var(--linie);
-  background:var(--feld); border-radius:5px; font-size:13px; color:var(--gedaempft);
+  background:var(--feld); border-radius:5px; font-size: 14px; color:var(--gedaempft);
 }
 .regalaktion:active{background:var(--grund);}
 
@@ -112,33 +112,28 @@ main.sichtbar{display:grid;}
 }
 .station:active{background:var(--grund);}
 .station .nr{
-  font-size:10px; letter-spacing:.14em; color:var(--gedaempft); font-weight:700;
+  font-size: 14px; letter-spacing: 0.04em; color:var(--gedaempft); font-weight:700;
 }
-.station .titel{font-size:12.5px; font-weight:600; margin:3px 0 6px; line-height:1.25;}
+.station .titel{font-size: 14px; font-weight:600; margin:3px 0 6px; line-height:1.25;}
 .station .buehne{flex:1; display:flex; align-items:center; justify-content:center; width:100%; min-width:0;}
 .station{min-width:0;}
 .station .buehne svg{width:100%; max-width:150px; height:auto;}
 .station .ausgabe{
-  font-size:12px; min-height:36px; color:var(--gedaempft);
+  font-size: 14px; min-height:36px; color:var(--gedaempft);
   display:flex; align-items:center; justify-content:center; line-height:1.25;
 }
 .station.laeuft{border-color:var(--kupfer); box-shadow:0 0 0 3px var(--kupfer-hell);}
 
-.hinweiszeile{
-  margin-top:10px; min-height:34px; font-size:13px; color:var(--gedaempft);
-  display:flex; align-items:center; gap:8px;
-}
-
 /* --- Ergebnis-Badges: farbig, ploppen auf --------------------- */
 .badge{
   display:inline-block; padding:4px 10px; border-radius:12px;
-  font-size:12px; font-weight:600; line-height:1.25;
+  font-size: 14px; font-weight:600; line-height:1.25;
   animation:plopp .35s ease-out;
 }
-.badge.b-ja{background:#f7e5a4; color:#6d5200;}
-.badge.b-nein{background:#dde2e6; color:#3f4c59;}
-.badge.b-verformt{background:var(--kupfer-hell); color:var(--kupfer);}
-.badge.b-zerbricht{background:var(--warn-feld); color:#8a6402; border:1px solid var(--warn);}
+.badge.b-ja{background:#3d3414; color:#f5c842;}
+.badge.b-nein{background:#2e3347; color:#dfe3f0;}
+.badge.b-verformt{background:var(--kupfer-hell); color:#cfe4ff;}
+.badge.b-zerbricht{background:var(--warn-feld); color:#ffb870; border:1px solid var(--warn);}
 @keyframes plopp{
   0%{transform:scale(.5); opacity:0;}
   70%{transform:scale(1.12);}
@@ -150,10 +145,10 @@ main.sichtbar{display:grid;}
 .draht{stroke:var(--gedaempft); stroke-width:2.5; fill:none;}
 .strahl{opacity:0; transition:opacity .25s;}
 .leuchtet .strahl{opacity:1;}
-.birne{fill:#eef1f3; stroke:var(--gedaempft); stroke-width:2.5; transition:fill .25s;}
+.birne{fill:#232735; stroke:var(--gedaempft); stroke-width:2.5; transition:fill .25s;}
 .leuchtet .birne{fill:var(--lampe);}
 .faden{fill:none; stroke:var(--gedaempft); stroke-width:1.5;}
-.sockel{fill:#aab4bc; stroke:var(--gedaempft); stroke-width:1.5;}
+.sockel{fill:#6b7396; stroke:var(--gedaempft); stroke-width:1.5;}
 .klemme{fill:#8d9aa4;}
 
 /* Probekoerper wird sichtbar in den Aufbau eingesetzt */
@@ -183,24 +178,24 @@ main.sichtbar{display:grid;}
   border:1px solid var(--linie); padding:5px 6px; vertical-align:middle;
 }
 .protokoll thead th{
-  font-size:10.5px; font-weight:700; letter-spacing:.04em; line-height:1.2;
+  font-size: 14px; font-weight:700; letter-spacing:.04em; line-height:1.2;
   color:var(--gedaempft); background:var(--grund); text-align:center; height:46px;
 }
 .protokoll thead th:first-child{text-align:left;}
 .protokoll tbody th{
-  font-size:11.5px; font-weight:600; text-align:left; line-height:1.2; width:108px;
+  font-size: 14px; font-weight:600; text-align:left; line-height:1.2; width:108px;
 }
-.protokoll tbody th small{display:block; font-weight:400; color:var(--gedaempft); font-size:10.5px;}
+.protokoll tbody th small{display:block; font-weight:400; color:var(--gedaempft); font-size: 14px;}
 .protokoll td{height:44px; text-align:center;}
-.zelle{display:flex; flex-direction:column; align-items:center; gap:2px; font-size:10.5px; color:var(--gedaempft);}
+.zelle{display:flex; flex-direction:column; align-items:center; gap:2px; font-size: 14px; color:var(--gedaempft);}
 .zelle svg{display:block;}
-.leer{color:var(--linie); font-size:16px;}
+.leer{color:var(--linie); font-size: 16px;}
 .protokoll .warnspalte{background:var(--warn-feld); outline:2px solid var(--warn); outline-offset:-2px;}
 .protokoll tr.betont th, .protokoll tr.betont td{background:var(--kupfer-hell);}
 
 .zaehler{
   margin-top:10px; display:flex; align-items:center; gap:10px;
-  font-size:12.5px; color:var(--gedaempft);
+  font-size: 14px; color:var(--gedaempft);
 }
 .balken{flex:1; height:6px; border-radius:3px; background:var(--grund); overflow:hidden;}
 .balken i{display:block; height:100%; background:var(--kupfer); width:0; transition:width .3s;}
@@ -208,9 +203,8 @@ main.sichtbar{display:grid;}
 /* --- Fortschritts- und Phasenknoepfe -------------------------- */
 .weiter{
   margin-top:10px; min-height:48px; width:100%; border:none; border-radius:5px;
-  background:var(--kupfer); color:#fff; font-size:15px; font-weight:600;
+  background:var(--kupfer-hell); color:#fff; box-shadow:inset 0 0 0 1.5px var(--kupfer); font-size: 15px; font-weight:600;
 }
-.weiter:disabled{background:var(--linie); color:#fff;}
 .weiter.zweitrangig{background:transparent; color:var(--kupfer); border:1.5px solid var(--kupfer);}
 
 /* --- Phase B: Gruppenfelder ----------------------------------- */
@@ -223,19 +217,19 @@ main.sichtbar{display:grid;}
 .gruppe:active{background:var(--grund);}
 .gruppe.zielbereit{border-style:solid; border-color:var(--kupfer);}
 .gruppe .marke{
-  font-size:10px; letter-spacing:.12em; text-transform:uppercase;
+  font-size: 14px; letter-spacing: 0.04em; text-transform:uppercase;
   color:var(--gedaempft); font-weight:700;
 }
-.gruppe .platzhalter{font-size:12px; color:var(--gedaempft); margin:auto 0;}
+.gruppe .platzhalter{font-size: 14px; color:var(--gedaempft); margin:auto 0;}
 .karte{
   border:1.5px solid var(--linie); border-radius:4px; padding:6px 8px;
-  font-size:12.5px; font-weight:600; background:var(--feld); min-height:38px;
+  font-size: 14px; font-weight:600; background:var(--feld); min-height:38px;
   display:flex; align-items:center; text-align:left; line-height:1.2;
 }
 .karte.gewaehlt{border-color:var(--kupfer); background:var(--kupfer-hell);}
 
 .widerspruch{
-  min-height:40px; padding:8px 12px; border-radius:5px; font-size:13px;
+  min-height:40px; padding:8px 12px; border-radius:5px; font-size: 14px;
   background:var(--warn-feld); border-left:4px solid var(--warn);
   display:flex; align-items:center; opacity:0; transition:opacity .3s;
 }
@@ -248,25 +242,25 @@ main.sichtbar{display:grid;}
   padding:14px; display:flex; flex-direction:column; min-height:0;
 }
 .modell .marke{
-  font-size:10px; letter-spacing:.12em; text-transform:uppercase;
+  font-size: 14px; letter-spacing: 0.04em; text-transform:uppercase;
   color:var(--gedaempft); font-weight:700;
 }
-.modell h3{margin:2px 0 2px; font-size:17px; font-weight:600;}
-.modell .stoffliste{font-size:12px; color:var(--gedaempft); margin-bottom:8px;}
+.modell h3{margin:2px 0 2px; font-size: 17px; font-weight:600;}
+.modell .stoffliste{font-size: 14px; color:var(--gedaempft); margin-bottom:8px;}
 .modell .bild{
   flex:1; min-height:0; display:flex; align-items:center; justify-content:center;
   background:var(--grund); border-radius:4px; padding:6px;
 }
 .modell .bild svg{max-height:100%; width:auto;}
-.modell p{margin:8px 0 0; font-size:12.5px; line-height:1.4;}
+.modell p{margin:8px 0 0; font-size: 14px; line-height:1.4;}
 .modell .fachbegriff{
-  margin-top:8px; font-size:12px; font-weight:700; color:var(--kupfer);
+  margin-top:8px; font-size: 14px; font-weight:700; color:var(--kupfer);
   letter-spacing:.02em;
 }
 .umschalter{display:flex; gap:6px; margin-top:8px;}
 .umschalter button{
   flex:1; min-height:40px; border:1.5px solid var(--linie); background:var(--feld);
-  border-radius:4px; font-size:12.5px;
+  border-radius:4px; font-size: 14px;
 }
 .umschalter button.an{border-color:var(--kupfer); background:var(--kupfer-hell); color:var(--kupfer); font-weight:600;}
 .modell.gemischt .bild{background:var(--warn-feld);}
@@ -274,17 +268,17 @@ main.sichtbar{display:grid;}
   display:flex; align-items:center; gap:16px;
   background:var(--feld); border-radius:6px; box-shadow:var(--tiefe); padding:10px 14px;
 }
-.fussleiste .rest{flex:1; font-size:12.5px; color:var(--gedaempft);}
+.fussleiste .rest{flex:1; font-size: 14px; color:var(--gedaempft);}
 .fussleiste .weiter{margin-top:0; width:auto; padding:0 20px;}
 
 /* Teilchenmodell-Grafik */
-.rumpf{fill:#c9d1d7; stroke:var(--gedaempft); stroke-width:1.5;}
+.rumpf{fill:#3b4257; stroke:var(--gedaempft); stroke-width:1.5;}
 .elektron{fill:var(--kupfer);}
-.eminus{font-size:10px; font-weight:700; fill:#fff; text-anchor:middle; dominant-baseline:central;}
-.ion-plus{fill:#e6d2c2; stroke:var(--kupfer); stroke-width:1.5;}
-.ion-minus{fill:#cfd8de; stroke:var(--gedaempft); stroke-width:1.5;}
-.ladung{font-size:11px; font-weight:700; fill:var(--tinte); text-anchor:middle; dominant-baseline:central;}
-.molekuel{fill:#dfe4e7; stroke:var(--gedaempft); stroke-width:1.5;}
+.eminus{--g: 14px; font-weight:700; fill:#0f1117; text-anchor:middle; dominant-baseline:central;}
+.ion-plus{fill:#5a2b33; stroke:#ff6b6b; stroke-width:1.5;}
+.ion-minus{fill:#1e3a5f; stroke:#4a9eff; stroke-width:1.5;}
+.ladung{--g: 14px; font-weight:700; fill:var(--tinte); text-anchor:middle; dominant-baseline:central;}
+.molekuel{fill:#3b4257; stroke:var(--gedaempft); stroke-width:1.5;}
 .bindung{stroke:var(--gedaempft); stroke-width:2.5;}
 
 /* Elektronen wandern in den Luecken zwischen den Atomruempfen */
@@ -300,6 +294,125 @@ main.sichtbar{display:grid;}
 @media (prefers-reduced-motion: reduce){
   *{transition-duration:.01ms !important; animation-duration:.01ms !important; animation-iteration-count:1 !important;}
 }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    width: 100%;
+    position: -webkit-sticky;
+    position: sticky;
+    top: 6px;
+    z-index: 20;
+    padding: 12px 16px;
+    background: #2b2817;
+    border: 1.5px solid #f5c842;
+    color: #e8eaf0;
+    border-radius: 12px;
+    font-size: 20px;
+    font-weight: 650;
+    line-height: 1.3;
+    text-align: left;
+    text-wrap: balance;
+  }
+  @media (max-width: 699px) { .auftrag { font-size: 19px; padding: 10px 14px; } }
+  @media (min-width: 700px) and (min-height: 701px) { .auftrag { font-size: 22px; } }
+  @media (min-width: 700px) and (max-height: 700px) { .auftrag { padding: 8px 14px; } }
+  /* Gelbe Umrandung blinkt leicht, im selben Takt wie die nächste Taste der Führung */
+  .auftrag { animation: auftrag-blink 1.1s ease-in-out infinite; }
+  @keyframes auftrag-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0), 0 6px 18px rgba(0,0,0,0.5); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .auftrag { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  button:disabled { opacity: 0.45; cursor: default; }
+
+  /* Beschriftungen in normaler Schrift: schmaler und auf Abstand besser lesbar */
+  .card-label, .table-header, thead th, .thermo-titel, .reset, svg text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    letter-spacing: 0 !important;
+  }
+  .card-label, .table-header, .thermo-titel { text-transform: none; }
+  .reset { color: var(--text); }
+
+  /* Schrift in den Zeichnungen: --g ist die Größe in der Zeichnung, --mass der Maßstab.
+     So steht jede Beschriftung mit mindestens 14 px auf dem Schirm. */
+  svg text { font-size: max(var(--g, 13px), calc(var(--kleinst, 14px) * var(--mass, 1))); }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knappere Auftragszeile */
+  @media (min-width: 700px) and (max-height: 760px) { .auftrag { font-size: 18px; padding: 7px 14px; } }
+  .label-tag, .regel-marke, .stufe-nr, .unterzeile, .table-header, thead th, .schalter-zustand, .box-titel, .raster-titel, .zahl-name, svg text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    letter-spacing: 0 !important; text-transform: none !important;
+  }
+
+  body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+  header { height: auto; min-height: 56px; padding: 6px 12px 6px 16px; }
+  header h1 { font-size: 18px; }
+  .auftrag { width: auto; margin: 10px 12px 0; }
+  @media (max-height: 800px) { .auftrag { font-size: 20px; padding: 8px 14px; } }
+  .phasenchip, .panel h2, .gruppenmarke, .gruppe .marke, .modell .marke, .probe .gruppenmarke { text-transform: none; letter-spacing: 0; }
+  .reset { min-height: 44px; color: var(--tinte); border-color: var(--linie); }
+  .panel h2 { margin-bottom: 8px; }
+  .hinweis { color: var(--gedaempft); }
+  .probe { padding: 6px 10px; }
+  .station .ausgabe { min-height: 44px; }
+  #zaehlerText { white-space: nowrap; }
+  .protokoll th, .protokoll td { padding: 4px 5px; }
+  .protokoll td { height: 42px; }
+  .protokoll thead th { line-height: 1.15; hyphens: manual; }
+  .zelle { line-height: 1.15; gap: 0; }
+  .leer { color: #6b7396; }
+  #phaseA { grid-template-columns: 186px minmax(0, 1fr) 436px; }
+  #protokollA thead th { font-weight: 600; padding: 4px 1px; }
+  #protokollA thead th:first-child { width: 114px; padding-left: 6px; }
+  /* Stationen untereinander: die Aufbauten werden größer */
+  @media (min-width: 960px) {
+    .stationen { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; }
+    .station { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto auto 1fr; column-gap: 8px; text-align: left; justify-items: start; }
+    .station .buehne { grid-column: 2; grid-row: 1 / 4; height: 100%; }
+    .station .buehne svg { max-width: 190px; max-height: 150px; }
+    .station .ausgabe { align-self: end; justify-content: flex-start; }
+    #phaseA { align-items: stretch; }
+  }
+  @media (min-width: 960px) and (max-height: 800px) {
+    .modell { padding: 10px 12px; } .modell .bild { min-height: 112px; } .modell .bild svg { max-height: 112px; }
+    .modell p { line-height: 1.3; } .fussleiste { padding: 6px 12px; }
+  }
+  .protokoll .warnspalte { color: var(--tinte); }
+  /* beim Ordnen ist das Protokoll breit genug für eine Zeile je Zelle */
+  #protokollB .zelle { flex-direction: row; justify-content: center; gap: 6px; }
+  #protokollB td { height: 30px; }
+  #protokollB thead th { height: 28px; }
+  #protokollB thead br { display: none; }
+  #protokollB tbody th { width: 36%; }
+  #protokollB tbody th small { display: inline; margin-left: 8px; }
+  #protokollB thead th:first-child { width: 36%; }
+  .gruppe { gap: 6px; }
+  .modell .bild { min-height: 132px; flex: 0 1 auto; }
+  .modell .bild svg { max-height: 190px; }
+  .modell p { line-height: 1.35; margin-top: 6px; }
+  .umschalter button { min-height: 44px; }
+  /* schmale Fenster und Handy: untereinander */
+  @media (max-width: 959px) {
+    #phaseA, #phaseB { grid-template-columns: minmax(0, 1fr); align-content: start; }
+    .regal { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    .station .buehne { min-height: 110px; }
+  }
+  @media (max-width: 699px) {
+    header { flex-wrap: wrap; gap: 6px 10px; }
+    .phasenband { margin-left: 0; width: 100%; justify-content: space-between; }
+    .phasenchip { padding: 5px 8px; }
+    .stationen, .gruppenreihe, .modellreihe { grid-template-columns: minmax(0, 1fr) !important; }
+    .protokoll tbody th { width: 30%; }
+    #protokollA thead th, #protokollB thead th { font-size: 11px; font-weight: 600; padding: 4px 0; }
+    #protokollA thead th:first-child, #protokollB thead th:first-child { padding-left: 4px; }
+    #protokollB tbody th small { display: block; margin: 0; }
+    #protokollB tbody th, #protokollB thead th:first-child { width: 30%; }
+    #protokollB .zelle { flex-direction: column; gap: 0; }
+    #protokollB thead br { display: inline; }
+    .fussleiste { flex-wrap: wrap; } .fussleiste .rest { flex: 1 1 100%; }
+  }
 </style>
 </head>
 <body>
@@ -310,9 +423,10 @@ main.sichtbar{display:grid;}
     <span class="phasenchip" data-chip="A">Messen</span>
     <span class="phasenchip" data-chip="B">Ordnen</span>
     <span class="phasenchip" data-chip="C">Modelle</span>
-    <button class="reset" id="resetKnopf">Neu beginnen</button>
+    <button class="reset" id="resetKnopf">Zurücksetzen</button>
   </div>
 </header>
+<p class="auftrag" id="auftrag" aria-live="polite"></p>
 
 <!-- ================= PHASE A: MESSEN ================= -->
 <main id="phaseA">
@@ -324,7 +438,6 @@ main.sichtbar{display:grid;}
   <section class="panel">
     <h2>Arbeitsplatz</h2>
     <div class="stationen" id="stationen"></div>
-    <div class="hinweiszeile" id="hinweisA">Wähle eine Probe und danach eine Prüfstation.</div>
   </section>
 
   <section class="panel">
@@ -386,8 +499,8 @@ const STOFFE = [
 ];
 
 const STATIONEN = [
-  {id:'fest',    nr:'Station 1', titel:'Leitfähigkeit im festen Zustand', spalte:'Leitfähigkeit<br>fest',     fall:'bei der Leitfähigkeit im festen Zustand'},
-  {id:'schmelze',nr:'Station 2', titel:'Leitfähigkeit der Schmelze',      spalte:'Leitfähigkeit<br>Schmelze', fall:'bei der Leitfähigkeit der Schmelze'},
+  {id:'fest',    nr:'Station 1', titel:'Leitfähigkeit im festen Zustand', spalte:'Leitfähigkeit <br>fest',     fall:'bei der Leitfähigkeit im festen Zustand'},
+  {id:'schmelze',nr:'Station 2', titel:'Leitfähigkeit der Schmelze',      spalte:'Leitfähigkeit <br>Schmelze', fall:'bei der Leitfähigkeit der Schmelze'},
   {id:'schlag',  nr:'Station 3', titel:'Schlagprobe',                     spalte:'Schlagprobe',               fall:'bei der Schlagprobe'}
 ];
 
@@ -457,7 +570,7 @@ function lampe(cx, cy, r){
   const s = r/12;                          /* Skalierung relativ zur Standardlampe */
   const sockelB = 12*s, sockelH = 8*s;
   return `
-    <g class="strahl" stroke="#f0c419" stroke-width="2.5" stroke-linecap="round">
+    <g class="strahl" stroke="#f5c842" stroke-width="2.5" stroke-linecap="round">
       <line x1="${cx}" y1="${cy-r-9}" x2="${cx}" y2="${cy-r-3}"/>
       <line x1="${cx-r-8}" y1="${cy-r+1}" x2="${cx-r-2}" y2="${cy-r+5}"/>
       <line x1="${cx+r+8}" y1="${cy-r+1}" x2="${cx+r+2}" y2="${cy-r+5}"/>
@@ -465,7 +578,7 @@ function lampe(cx, cy, r){
     <circle class="birne" cx="${cx}" cy="${cy}" r="${r}"/>
     <path class="faden" d="M${cx-5*s} ${cy+4*s} L${cx-3*s} ${cy-3*s} L${cx} ${cy+3*s} L${cx+3*s} ${cy-3*s} L${cx+5*s} ${cy+4*s}"/>
     <rect class="sockel" x="${cx-sockelB/2}" y="${cy+r-1}" width="${sockelB}" height="${sockelH}" rx="1.5"/>
-    <line x1="${cx-sockelB/2}" y1="${cy+r+sockelH/2-1}" x2="${cx+sockelB/2}" y2="${cy+r+sockelH/2-1}" stroke="#5c6b7a" stroke-width="1"/>`;
+    <line x1="${cx-sockelB/2}" y1="${cy+r+sockelH/2-1}" x2="${cx+sockelB/2}" y2="${cy+r+sockelH/2-1}" stroke="#a9b0ca" stroke-width="1"/>`;
 }
 
 /* Station 1: geschlossener Stromkreis mit Batterie, Lampe und einer Luecke,
@@ -474,14 +587,14 @@ function svgLampe(){
   return `<svg viewBox="0 0 128 100" width="118" height="92" aria-hidden="true">
     ${lampe(64, 22, 12)}
     <path class="draht" d="M58 34 L30 34 L30 46 M30 58 L30 72 L46 72 M70 34 L98 34 L98 72 L82 72"/>
-    <line x1="22" y1="48" x2="38" y2="48" stroke="#5c6b7a" stroke-width="2.5" stroke-linecap="round"/>
-    <line x1="26" y1="55" x2="34" y2="55" stroke="#5c6b7a" stroke-width="4" stroke-linecap="round"/>
+    <line x1="22" y1="48" x2="38" y2="48" stroke="#a9b0ca" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="26" y1="55" x2="34" y2="55" stroke="#a9b0ca" stroke-width="4" stroke-linecap="round"/>
     <rect class="klemme" x="46" y="63" width="4" height="16"/>
     <rect class="klemme" x="78" y="63" width="4" height="16"/>
     <g class="probeblock">
-      <rect x="50" y="64" width="28" height="15" rx="2" fill="#c9d1d7" stroke="#5c6b7a" stroke-width="1.5"/>
+      <rect x="50" y="64" width="28" height="15" rx="2" fill="#c9d1d7" stroke="#a9b0ca" stroke-width="1.5"/>
     </g>
-    <line x1="36" y1="82" x2="92" y2="82" stroke="#5c6b7a" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="36" y1="82" x2="92" y2="82" stroke="#a9b0ca" stroke-width="2.5" stroke-linecap="round"/>
   </svg>`;
 }
 
@@ -492,13 +605,13 @@ function svgSchmelze(){
     ${lampe(64, 18, 10)}
     <path class="draht" d="M59 28 L46 28 L46 64 M69 28 L82 28 L82 64"/>
     <path class="glas" d="M38 44 L38 64 Q38 74 48 74 L80 74 Q90 74 90 64 L90 44"/>
-    <rect class="festkoerper" x="52" y="60" width="24" height="12" rx="2" fill="#c9d1d7" stroke="#5c6b7a" stroke-width="1.5"/>
+    <rect class="festkoerper" x="52" y="60" width="24" height="12" rx="2" fill="#c9d1d7" stroke="#a9b0ca" stroke-width="1.5"/>
     <path class="fluessig" d="M40 58 Q50 53 60 58 T80 58 L88 58 L88 64 Q88 72 80 72 L48 72 Q40 72 40 64 Z" fill="#b6c2ca"/>
     <g class="flamme">
       <path d="M64 92 Q56 85 64 75 Q72 85 64 92 Z" fill="#f0a219"/>
       <path d="M64 90 Q60 85 64 80 Q68 85 64 90 Z" fill="#f0c419"/>
     </g>
-    <line x1="56" y1="94" x2="72" y2="94" stroke="#5c6b7a" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="56" y1="94" x2="72" y2="94" stroke="#a9b0ca" stroke-width="2.5" stroke-linecap="round"/>
   </svg>`;
 }
 
@@ -508,22 +621,22 @@ function svgSchlag(){
   return `<svg viewBox="0 0 128 100" width="118" height="92" aria-hidden="true">
     <g class="hammer">
       <rect x="60" y="21" width="46" height="7" rx="3" fill="#a9683c"/>
-      <rect x="44" y="12" width="17" height="27" rx="2" fill="#8d9aa4" stroke="#5c6b7a" stroke-width="1.5"/>
+      <rect x="44" y="12" width="17" height="27" rx="2" fill="#8d9aa4" stroke="#a9b0ca" stroke-width="1.5"/>
     </g>
     <g class="probeblock probekoerper">
-      <rect class="teilstueck teil-l" x="48" y="60" width="16" height="16" rx="2" fill="#c9d1d7" stroke="#5c6b7a" stroke-width="1.5"/>
-      <rect class="teilstueck teil-r" x="64" y="60" width="16" height="16" rx="2" fill="#c9d1d7" stroke="#5c6b7a" stroke-width="1.5"/>
+      <rect class="teilstueck teil-l" x="48" y="60" width="16" height="16" rx="2" fill="#c9d1d7" stroke="#a9b0ca" stroke-width="1.5"/>
+      <rect class="teilstueck teil-r" x="64" y="60" width="16" height="16" rx="2" fill="#c9d1d7" stroke="#a9b0ca" stroke-width="1.5"/>
     </g>
-    <line x1="28" y1="78" x2="100" y2="78" stroke="#5c6b7a" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="28" y1="78" x2="100" y2="78" stroke="#a9b0ca" stroke-width="2.5" stroke-linecap="round"/>
   </svg>`;
 }
 
 /* Kleine Symbole fuer die Protokollzellen */
 function symbol(befund){
-  if(befund==='ja') return `<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="7" fill="#f0c419" stroke="#9c5a2d" stroke-width="1.5"/></svg>`;
-  if(befund==='nein') return `<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="7" fill="none" stroke="#5c6b7a" stroke-width="1.5"/></svg>`;
-  if(befund==='verformt') return `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 15 Q12 5 20 15" fill="none" stroke="#5c6b7a" stroke-width="2.5" stroke-linecap="round"/></svg>`;
-  return `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M10 5 L5 19" stroke="#5c6b7a" stroke-width="2.5" stroke-linecap="round"/><path d="M15 5 L19 19" stroke="#5c6b7a" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+  if(befund==='ja') return `<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="7" fill="#f5c842" stroke="#a98a2a" stroke-width="1.5"/></svg>`;
+  if(befund==='nein') return `<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="7" fill="none" stroke="#a9b0ca" stroke-width="1.5"/></svg>`;
+  if(befund==='verformt') return `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 15 Q12 5 20 15" fill="none" stroke="#a9b0ca" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+  return `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M10 5 L5 19" stroke="#a9b0ca" stroke-width="2.5" stroke-linecap="round"/><path d="M15 5 L19 19" stroke="#a9b0ca" stroke-width="2.5" stroke-linecap="round"/></svg>`;
 }
 
 /* Farbiges, aufploppendes Ergebnis fuer die Stationsausgabe */
@@ -577,7 +690,7 @@ function bildIonenFest(){
 
 function bildIonenSchmelze(){
   /* Gleiche Teilchen, aber ungeordnet und ohne Gitterplaetze */
-  const p=[[36,34,1],[86,26,0],[134,40,1],[172,30,0],[52,74,0],[104,66,1],[150,80,0],
+  const p=[[22,26,1],[86,26,0],[134,40,1],[172,30,0],[52,74,0],[104,66,1],[158,84,0],
            [30,110,1],[78,114,0],[124,106,1],[168,116,0],[60,44,1]];
   let g='';
   p.forEach(([x,y,plus])=>{
@@ -585,9 +698,9 @@ function bildIonenSchmelze(){
       +`<text class="ladung" x="${x}" y="${y}">${plus?'+':'–'}</text>`;
   });
   /* Bewegungspfeile deuten die Beweglichkeit an */
-  g+=`<g stroke="#9c5a2d" stroke-width="2" stroke-linecap="round" fill="none">
+  g+=`<g stroke="#e8eaf0" stroke-width="2" stroke-linecap="round" fill="none">
         <path d="M60 96 L74 90"/><path d="M70 88 L74 90 L71 94"/>
-        <path d="M140 58 L154 64"/><path d="M150 61 L154 64 L150 67"/>
+        <path d="M146 55 L161 62"/><path d="M158 57 L161 62 L155 63"/>
       </g>`;
   return `<svg viewBox="0 0 200 140" width="200" height="140">${g}</svg>`;
 }
@@ -673,7 +786,7 @@ function aktualisiereZaehler(){
 function messen(stationId){
   if(zustand.laeuft) return;
   if(!zustand.gewaehlt){
-    $('hinweisA').textContent = 'Wähle zuerst eine Probe aus dem Stoffregal.';
+    zustand.ohneProbe = true;
     return;
   }
   const stoff  = STOFFE.find(s=>s.id===zustand.gewaehlt);
@@ -730,10 +843,7 @@ function messen(stationId){
 function nachMessung(stoff){
   zeichneProtokoll($('protokollA'));
   aktualisiereZaehler();
-  const offen = STATIONEN.filter(s=>!zustand.messungen[stoff.id+'|'+s.id]).length;
-  $('hinweisA').textContent = offen
-    ? `${stoff.alltag}: noch ${offen} ${offen===1?'Messung':'Messungen'} offen.`
-    : `${stoff.alltag} ist vollständig geprüft. Wähle die nächste Probe.`;
+  melde();
 }
 
 /* ============================================================
@@ -752,7 +862,7 @@ function zeichneGruppen(){
           const st = STOFFE.find(s=>s.id===id);
           return `<span class="karte ${zustand.gewaehlt===id?'gewaehlt':''}">${st.alltag}</span>`;
         }).join('')
-      : `<span class="platzhalter">Probe auswählen, dann hierher tippen</span>`;
+      : `<span class="platzhalter">noch leer</span>`;
     const bereit = zustand.gewaehlt && gruppeVon(zustand.gewaehlt)!==nr ? 'zielbereit' : '';
     return `<button class="gruppe ${bereit}" data-gruppe="${nr}">
       <span class="marke">Gruppe ${nr}</span>${inhalt}
@@ -821,7 +931,7 @@ function zeichneModelle(){
     $('modellreihe').innerHTML = `<section class="modell">
       <span class="marke">Noch nichts geordnet</span>
       <h3>Keine Gruppe belegt</h3>
-      <p>Ordne im Schritt „Ordnen“ mindestens eine Probe einer Gruppe zu, dann erscheint hier das passende Teilchenmodell.</p>
+      <p>Zu jeder belegten Gruppe erscheint hier das passende Teilchenmodell.</p>
     </section>`;
   } else {
     $('modellreihe').innerHTML = belegte.map(nr=>{
@@ -836,7 +946,7 @@ function zeichneModelle(){
           <h3>Kein einheitliches Profil</h3>
           <div class="stoffliste">${namen}</div>
           <div class="bild"><p style="margin:0; padding:0 10px; text-align:center;">
-            Diese Gruppe enthält Stoffe mit unterschiedlichem Profil — zurück zum Ordnen.
+            Diese Gruppe enthält Stoffe mit unterschiedlichem Profil.
           </p></div>
         </section>`;
       }
@@ -895,7 +1005,7 @@ function zuruecksetzen(){
   zustand.gruppen={1:[],2:[],3:[]};
   zustand.laeuft=false; zustand.letzterHinweis=0; zustand.schmelzAnsicht='fest';
   $('widerspruch').classList.remove('sichtbar');
-  $('hinweisA').textContent = 'Wähle eine Probe und danach eine Prüfstation.';
+  zustand.ohneProbe=false; zustand.umgeschaltet=false;
   zeichneStationen();                         /* Buehnen und Ausgaben frisch aufbauen */
   setzePhase('A');
 }
@@ -909,6 +1019,7 @@ document.addEventListener('click', e=>{
     if(zustand.laeuft) return;
     const id = probe.dataset.stoff;
     zustand.gewaehlt = (zustand.gewaehlt===id) ? null : id;
+    zustand.ohneProbe = false;
     if(zustand.phase==='A'){ zeichneRegal($('regalA'), false); zeichneProtokoll($('protokollA')); }
     else { zeichneRegal($('regalB'), true); zeichneGruppen(); }
     return;
@@ -921,7 +1032,7 @@ document.addEventListener('click', e=>{
   if(gruppe){ zuordnen(Number(gruppe.dataset.gruppe)); return; }
 
   const ansicht = e.target.closest('[data-ansicht]');
-  if(ansicht){ zustand.schmelzAnsicht = ansicht.dataset.ansicht; zeichneModelle(); return; }
+  if(ansicht){ zustand.schmelzAnsicht = ansicht.dataset.ansicht; zustand.umgeschaltet = true; zeichneModelle(); return; }
 });
 
 $('zuOrdnen').addEventListener('click', ()=>setzePhase('B'));
@@ -938,12 +1049,65 @@ $('ausGruppe').addEventListener('click', ()=>{
   pruefeWiderspruch();
 });
 
+/* ============================================================
+   Auftragszeile: der nächste Schritt aus dem Stand, einzige Stelle mit Anweisungen
+   ============================================================ */
+function auftrag(){
+  const st = STOFFE.find(s=>s.id===zustand.gewaehlt);
+  const belegt = [1,2,3].filter(nr=>zustand.gruppen[nr].length);
+  const rest = STOFFE.filter(s=>!gruppeVon(s.id)).length;
+  const gemischt = belegt.some(nr=>new Set(zustand.gruppen[nr].map(profilVon)).size>1);
+  if(zustand.phase==='A'){
+    if(zustand.laeuft) return 'Beobachte die Prüfstation.';
+    if(anzahlMessungen()===18) return 'Tippe auf „Weiter zum Ordnen“.';
+    if(st){
+      const offen = STATIONEN.filter(s=>!zustand.messungen[st.id+'|'+s.id]).length;
+      return offen ? `Tippe auf eine Prüfstation. ${st.kurz}: noch ${offen} ${offen===1?'Messung':'Messungen'} offen.`
+                   : `${st.kurz} ist vollständig geprüft. Wähle die nächste Probe.`;
+    }
+    return zustand.ohneProbe ? 'Wähle zuerst eine Probe aus dem Stoffregal.' : 'Wähle eine Probe und danach eine Prüfstation.';
+  }
+  if(zustand.phase==='B'){
+    if(st) return gruppeVon(st.id) ? `Tippe auf eine andere Gruppe für ${st.kurz}.` : `Tippe auf die Gruppe, in die ${st.kurz} passt.`;
+    if(!belegt.length) return 'Ordne ähnliche Stoffe in dieselbe Gruppe. Wähle zuerst eine Probe.';
+    if(gemischt) return 'Vergleiche die markierten Spalten und ordne um.';
+    if(rest) return 'Wähle die nächste Probe.';
+    return 'Tippe auf „Modelle anzeigen“.';
+  }
+  if(gemischt || rest) return 'Tippe auf „Zurück zum Ordnen“ und ordne die Proben fertig.';
+  if(!zustand.umgeschaltet) return 'Schalte beim Ionengitter zwischen „fester Zustand“ und „geschmolzen“ um.';
+  return 'Vergleiche die drei Modelle mit deinen Messwerten.';
+}
+function melde(){
+  const t = auftrag();
+  if($('auftrag').textContent!==t) $('auftrag').textContent = t;
+  $('resetKnopf').disabled = zustand.phase==='A' && !zustand.gewaehlt && !zustand.laeuft && !anzahlMessungen();
+}
+document.addEventListener('click', melde);   /* nach allen anderen Tippern */
+
 /* Start */
 zeichneStationen();
 setzePhase('A');
+melde();
+</script>
+<script>
+/* Maßstab der Zeichnungen für die Schriftgröße (siehe --mass im Stil) */
+(function () {
+  'use strict';
+  function messen(svg) {
+    var b = svg.getBoundingClientRect().width;
+    if (b > 0) svg.style.setProperty('--mass', (svg.viewBox.baseVal.width / b).toFixed(3));
+  }
+  var alle = document.querySelectorAll('svg[viewBox]');
+  for (var i = 0; i < alle.length; i++) messen(alle[i]);
+  if (window.ResizeObserver) {
+    var wache = new ResizeObserver(function (e) { e.forEach(function (x) { messen(x.target); }); });
+    for (var j = 0; j < alle.length; j++) wache.observe(alle[j]);
+  }
+})();
 </script>
 <!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
-<style>main{height:calc(100% - 52px - 26px)}#lizenz-fuss{margin:0!important;height:26px;line-height:26px!important}</style>
+<style>#lizenz-fuss{margin:0!important;height:26px;line-height:26px!important}</style>
 <p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>
 </body>
 </html>

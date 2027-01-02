@@ -59,8 +59,8 @@ FACHLICHE FESTLEGUNGEN
     --blue: #4a9eff;
     --auftrag: #1f5fa8;
     --yellow: #f5c842;
-    --blatt: #f8f9fc;
-    --tinte: #1b1f2a;
+    --blatt: #1a1d26;
+    --tinte: #e8eaf0;
     --radius: 12px;
   }
 
@@ -86,8 +86,9 @@ FACHLICHE FESTLEGUNGEN
     top: 6px;
     z-index: 5;
     padding: 12px 16px;
-    background: var(--auftrag);
-    color: #fff;
+    background: #2b2817;
+    border: 1.5px solid var(--yellow);
+    color: #e8eaf0;
     border-radius: var(--radius);
     box-shadow: 0 6px 18px rgba(0,0,0,0.5);
     font-size: 20px;
@@ -107,7 +108,7 @@ FACHLICHE FESTLEGUNGEN
   .ebene .links { transform: translate(0, -50%); }
   .ebene .rechts { transform: translate(-100%, -50%); }
   .schild { font-size: 15px; font-weight: 650; line-height: 1.25; }
-  .bildsatz { font-size: 15px; line-height: 1.3; text-align: center; color: #3b4152; padding-top: 4px; }
+  .bildsatz { font-size: 15px; line-height: 1.3; text-align: center; color: #c3c8dc; padding-top: 4px; }
 
   .spalte { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
@@ -155,8 +156,8 @@ FACHLICHE FESTLEGUNGEN
     th, td { font-size: 14px; padding: 6px 4px; }
   }
 
-  .anzeige { border: 2px solid var(--auftrag); border-radius: 8px; background: #fff; padding: 6px 10px; text-align: center; font-size: 14px; line-height: 1.3; }
-  .anzeige output { display: block; font-size: 30px; font-weight: 700; line-height: 1.2; color: var(--auftrag); font-variant-numeric: tabular-nums; }
+  .anzeige { border: 2px solid #4a9eff; border-radius: 8px; background: #242736; padding: 6px 10px; text-align: center; font-size: 14px; line-height: 1.3; }
+  .anzeige output { display: block; font-size: 30px; font-weight: 700; line-height: 1.2; color: #7db8ff; font-variant-numeric: tabular-nums; }
   .ebene .schild { font-weight: 500; }
 
   .wahlkopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; padding-bottom: 5px; font-size: 14px; line-height: 1.3; }
@@ -186,6 +187,16 @@ FACHLICHE FESTLEGUNGEN
     h2 { font-size: 14px; padding-bottom: 1px; }
     .wahlkopf { padding-bottom: 2px; }
   }
+
+  /* Gelbe Umrandung blinkt leicht, im selben Takt wie die nächste Taste der Führung */
+  .auftrag { animation: auftrag-blink 1.1s ease-in-out infinite; }
+  @keyframes auftrag-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0), 0 6px 18px rgba(0,0,0,0.5); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .auftrag { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7), 0 6px 18px rgba(0,0,0,0.5); }
+  }
 </style>
 </head>
 <body>
@@ -197,15 +208,15 @@ FACHLICHE FESTLEGUNGEN
       <div class="anzeige">Energie für das Heben<output id="energie"></output></div>
       <div class="buehne">
         <svg id="bild" viewBox="0 15 720 520" aria-hidden="true">
-          <path d="M20 521 H700" stroke="#777" stroke-width="4" stroke-linecap="round"/>
-          <rect x="290" y="70" width="210" height="450" fill="#edf0f8" stroke="#8fa2bf" stroke-width="2"/>
-          <path d="M289 380 H501 M289 240 H501 M289 100 H501" stroke="#8fa2bf" stroke-width="5" stroke-linecap="round"/>
+          <path d="M20 521 H700" stroke="#8d96b5" stroke-width="4" stroke-linecap="round"/>
+          <rect x="290" y="70" width="210" height="450" fill="#232839" stroke="#6f7fa8" stroke-width="2"/>
+          <path d="M289 380 H501 M289 240 H501 M289 100 H501" stroke="#6f7fa8" stroke-width="5" stroke-linecap="round"/>
           <g id="weg"></g>
           <g id="rucksack">
-            <rect id="kabine" x="-32" y="-72" width="64" height="74" rx="4" fill="#dde8f5" stroke="#1f5fa8" stroke-width="3"/>
-            <path d="M-9 -44 V-50 a9 9 0 0 1 18 0 V-44" fill="none" stroke="#5e1f1d" stroke-width="3.5"/>
-            <rect x="-20" y="-47" width="40" height="46" rx="9" fill="#c0504d" stroke="#5e1f1d" stroke-width="2.5"/>
-            <rect x="-12" y="-23" width="24" height="16" rx="3" fill="#e08a84" stroke="#5e1f1d" stroke-width="1.3"/>
+            <rect id="kabine" x="-32" y="-72" width="64" height="74" rx="4" fill="#2c4060" stroke="#7db8ff" stroke-width="3"/>
+            <path d="M-9 -44 V-50 a9 9 0 0 1 18 0 V-44" fill="none" stroke="#ff958d" stroke-width="3.5"/>
+            <rect x="-20" y="-47" width="40" height="46" rx="9" fill="#d9635c" stroke="#3a1210" stroke-width="2.5"/>
+            <rect x="-12" y="-23" width="24" height="16" rx="3" fill="#e08a84" stroke="#3a1210" stroke-width="1.3"/>
           </g>
         </svg>
         <div class="ebene" id="ebene">
@@ -405,8 +416,8 @@ FACHLICHE FESTLEGUNGEN
     if ($('auftrag').textContent !== satz) $('auftrag').textContent = satz;
 
     const weg = jetzt ? jetzt.weg : '';
-    $('weg').innerHTML = weg === 'aufzug' ? '<rect x="403" y="76" width="74" height="441" rx="3" fill="#fff" stroke="#44546a" stroke-width="2"/>'
-      : weg ? '<path d="M' + WEGE[weg].map(p => p.join(' ')).join('L') + '" fill="none" stroke="#44546a" stroke-width="' + (weg === 'rampe' ? 5 : 3) + '" stroke-linejoin="round" stroke-linecap="round"/>' : '';
+    $('weg').innerHTML = weg === 'aufzug' ? '<rect x="403" y="76" width="74" height="441" rx="3" fill="#242736" stroke="#9db0d6" stroke-width="2"/>'
+      : weg ? '<path d="M' + WEGE[weg].map(p => p.join(' ')).join('L') + '" fill="none" stroke="#9db0d6" stroke-width="' + (weg === 'rampe' ? 5 : 3) + '" stroke-linejoin="round" stroke-linecap="round"/>' : '';
     $('kabine').toggleAttribute('hidden', weg !== 'aufzug');
     setze(jetzt ? ort(weg, jetzt.stock, laeuft === null ? 1 : 0) : START);
 

@@ -57,7 +57,7 @@ Spiel an Sim
 
 FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   Eingeschaltet durch die Vorgabe fuehrung: true oder, auch ohne Spiel, durch den
-  URL-Parameter fuehrung=1. Ein Kasten über der Sim nennt den nächsten Schritt. Es blinkt
+  URL-Parameter fuehrung=1. Die Auftragszeile über der Sim zeigt dann auch, welcher Schritt dran ist. Es blinkt
   höchstens ein Ziel, und zwar nur ein Feld (bei reduzierter Bewegung leuchtet es). Der Schritt
   ergibt sich aus dem Zustand, für jedes verlangte Element der Reihe nach:
   Schritt 1: Element wählen (das Feld blinkt).
@@ -66,9 +66,8 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   Schritt 3: äußerste besetzte Schale antippen. Auch hier blinkt nichts.
   Danach: „Alle Atome stehen im Raster. Vergleiche die Spalten.“ bzw. in der Vertiefung
   „Alle Atome stehen in der Tabelle. Vergleiche die Zeilen.“
-  Die Hinweise der Prüfung stehen am Atom, nicht im Kasten. Die Zeile mit der Bedienung unter
-  der Überschrift ist mit Führung ausgeblendet. Die Führung nennt den Zusammenhang nicht und
-  fragt keine Vermutung ab. Ohne Führung zeigt die Sim nichts davon.
+  Die Hinweise der Prüfung stehen am Atom, nicht im Kasten. Die Führung nennt den Zusammenhang nicht und
+  fragt keine Vermutung ab. Ohne Führung zeigt die Auftragszeile nur den nächsten Auftrag.
   In niedrigen Fenstern (ab 700 px Breite, bis 760 px Höhe) stehen die vier Steuerungen und
   „Prüfen“ neben dem Atom; Atom, Steuerungen, Hinweis und Raster passen zusammen unter den
   Kasten. In schmalen Fenstern stehen Atom und Raster untereinander; die Seite rollt dann zum
@@ -125,7 +124,7 @@ FACHLICHE FESTLEGUNGEN
     --surface2: #242736;
     --border: #2e3347;
     --text: #e8eaf0;
-    --muted: #7b82a0;
+    --muted: #a9b0ca;
     --blue: #4a9eff;
     --blue-dim: #1e3a5f;
     --yellow: #f5c842;
@@ -164,8 +163,8 @@ FACHLICHE FESTLEGUNGEN
   .label-tag {
     display: inline-block;
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.12em;
+    font-size: 14px;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--blue);
     background: var(--blue-dim);
@@ -176,14 +175,8 @@ FACHLICHE FESTLEGUNGEN
   }
 
   h1 { font-size: 21px; font-weight: 600; line-height: 1.25; }
-  .subtitle { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+  .subtitle { font-size: 14px; color: var(--muted); margin-top: 2px; }
 
-  .hint {
-    font-size: 12.5px;
-    color: var(--muted);
-    line-height: 1.5;
-    margin-top: 4px;
-  }
 
   /* SIM-FLÄCHE: ab 700 px Breite stehen Atom und Raster nebeneinander */
   .sim {
@@ -233,14 +226,14 @@ FACHLICHE FESTLEGUNGEN
     border: 1px solid var(--border);
     border-radius: 8px;
     background: var(--surface2);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.4;
     text-wrap: balance;
   }
   .regel-marke {
     font-family: var(--mono);
-    font-size: 10.5px;
-    letter-spacing: 0.1em;
+    font-size: 14px;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--blue);
     flex-shrink: 0;
@@ -264,10 +257,10 @@ FACHLICHE FESTLEGUNGEN
   .schale .treffer { fill: none; stroke: transparent; stroke-width: 38; pointer-events: stroke; }
   .schale .ring { fill: none; stroke: var(--ring); stroke-width: 2; pointer-events: none; }
   .schale:focus-visible .ring { stroke: var(--blue); stroke-width: 3; }
-  .schalen-name { fill: #9aa1bd; font-size: 17px; font-weight: 600; pointer-events: none; }
+  .schalen-name { fill: #9aa1bd; --g: 17px; font-weight: 600; pointer-events: none; }
 
   .kern-kreis { fill: #3a4060; stroke: var(--ring); stroke-width: 1.5; }
-  .kern-zahl { fill: var(--text); font-size: 15px; font-weight: 700; pointer-events: none; }
+  .kern-zahl { fill: var(--text); --g: 15px; font-weight: 700; pointer-events: none; }
 
   .elektron { fill: var(--blue); pointer-events: none; }
   .elektron.aussen { fill: var(--rot); }
@@ -276,7 +269,7 @@ FACHLICHE FESTLEGUNGEN
 
   .vorrat { font-size: 15px; font-weight: 600; line-height: 1.4; text-align: center; }
   .vorrat.leer { color: var(--muted); font-weight: 500; }
-  .hinweis { font-size: 13px; line-height: 1.4; min-height: 2.8em; text-align: center; color: var(--yellow); text-wrap: balance; }
+  .hinweis { font-size: 14px; line-height: 1.4; min-height: 2.8em; text-align: center; color: var(--yellow); text-wrap: balance; }
 
   /* STEUERUNG je Schale: Minus, Name und Zahl, Plus */
   .steuerungen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
@@ -290,7 +283,7 @@ FACHLICHE FESTLEGUNGEN
     overflow: hidden;
   }
   .steuerung-mitte { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; min-width: 0; }
-  .steuerung-name { font-size: 11.5px; color: #9aa1bd; white-space: nowrap; }
+  .steuerung-name { font-size: 14px; color: #9aa1bd; white-space: nowrap; }
   .steuerung-zahl { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .knopf {
     min-width: 44px;
@@ -337,8 +330,8 @@ FACHLICHE FESTLEGUNGEN
   .raster-titel {
     text-align: center;
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.1em;
+    font-size: 14px;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--muted);
   }
@@ -370,20 +363,20 @@ FACHLICHE FESTLEGUNGEN
   }
   .feld.aktiv { border-color: var(--blue); background: rgba(74,158,255,0.16); }
   .feld-kopf { display: flex; align-items: baseline; justify-content: center; gap: 3px; line-height: 1.15; }
-  .feld-nr { font-family: var(--mono); font-size: 9.5px; color: var(--muted); }
-  .feld-symbol { font-size: 13px; font-weight: 700; }
+  .feld-nr { font-family: var(--mono); font-size: 14px; color: var(--muted); }
+  .feld-symbol { font-size: 14px; font-weight: 700; }
   .feld-atom { display: block; width: 100%; max-width: var(--mini); aspect-ratio: 1 / 1; }
   .feld-atom svg { display: block; width: 100%; height: 100%; }
   .feld-atom .ring { fill: none; stroke: var(--ring); stroke-width: 1.2; }
   .feld-atom .kern { fill: #59607a; }
-  .feld-aussen { font-size: 12.5px; font-weight: 700; line-height: 1.1; min-height: 1.1em; color: var(--rot); font-variant-numeric: tabular-nums; }
+  .feld-aussen { font-size: 14px; font-weight: 700; line-height: 1.1; min-height: 1.1em; color: var(--rot); font-variant-numeric: tabular-nums; }
   .feld.frisch { animation: feld-puls 0.7s ease-out; }
   @keyframes feld-puls {
     0% { box-shadow: 0 0 0 0 rgba(255,95,82,0.7); }
     100% { box-shadow: 0 0 0 9px rgba(255,95,82,0); }
   }
 
-  .legende { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+  .legende { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; font-size: 14px; color: var(--muted); line-height: 1.4; }
   .legende span { display: inline-flex; align-items: center; gap: 5px; }
   .legende i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
   .legende i.rot { background: var(--rot); }
@@ -393,17 +386,17 @@ FACHLICHE FESTLEGUNGEN
   .table-wrap { overflow-x: auto; }
   .table-header {
     padding: 9px 12px 7px;
-    font-size: 11.5px; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    font-size: 14px; font-family: var(--mono); letter-spacing: 0.04em; text-transform: uppercase;
     color: var(--muted); border-bottom: 1px solid var(--border);
   }
   table { width: 100%; border-collapse: collapse; }
   thead th {
-    padding: 6px 8px; text-align: left; font-size: 11px; font-family: var(--mono); font-weight: 500;
+    padding: 6px 8px; text-align: left; font-size: 14px; font-family: var(--mono); font-weight: 500;
     letter-spacing: 0.02em; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface2);
   }
   tbody tr.current-row { background: rgba(245,200,66,0.07); }
   tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
-  td { padding: 6px 8px; font-size: 13px; line-height: 1.35; vertical-align: top; }
+  td { padding: 6px 8px; font-size: 14px; line-height: 1.35; vertical-align: top; }
   td:first-child { white-space: nowrap; }
   th:nth-child(2), th:nth-child(3) { width: 1%; }
   td.zahl-zelle, th.zahl-zelle { text-align: right; font-variant-numeric: tabular-nums; }
@@ -415,24 +408,11 @@ FACHLICHE FESTLEGUNGEN
   }
   tbody tr.current-row .row-indicator { opacity: 1; }
 
-  /* FÜHRUNG (nur mit fuehrung=1 oder der Vorgabe aus dem Spiel) */
-  .fuehrung-kasten {
-    position: -webkit-sticky;
-    position: sticky;
-    top: 8px;
-    z-index: 5;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 10px 14px;
-    background: #2b2817;
-    border: 1.5px solid var(--yellow);
-    border-radius: var(--radius);
-    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
-  }
-  .fuehrung-kasten[hidden] { display: none; }
-  .fuehrung-teil { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
-  .fuehrung-text { font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); }
+  /* AUFTRAGSZEILE (Kasten der Führung): steht immer da. Mit fuehrung=1 oder der Vorgabe aus dem
+     Spiel kommt die Zeile mit dem Schritt dazu. Aussehen: .auftrag */
+  .fuehrung-kasten { display: flex; flex-direction: column; gap: 3px; }
+  .fuehrung-teil { font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--yellow); }
+  .fuehrung-teil[hidden] { display: none; }
 
   .feld.blinkt {
     border-color: var(--yellow) !important;
@@ -443,9 +423,8 @@ FACHLICHE FESTLEGUNGEN
     50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6); }
   }
 
-  /* Mit Führung: Der Kasten ersetzt die Bedienzeile; Karten rollen unter den Kasten, nicht dahinter. */
-  .fuehrung-an .hint { display: none; }
-  .fuehrung-an [data-roll] { scroll-margin: calc(var(--fuehrung-hoehe, 70px) + 20px) 0 16px; }
+  /* Karten rollen unter den Kasten, nicht dahinter. */
+  [data-roll] { scroll-margin: calc(var(--fuehrung-hoehe, 70px) + 20px) 0 16px; }
 
   /* Niedriges Fenster (Einblendung im Spiel): knapper Kopf, Steuerungen und „Prüfen“ neben dem
      Atom, kleinere Felder. */
@@ -454,7 +433,7 @@ FACHLICHE FESTLEGUNGEN
     .seite { gap: 8px; }
     .label-tag { display: none; }
     h1 { font-size: 18px; }
-    .subtitle { font-size: 12.5px; margin-top: 0; }
+    .subtitle { font-size: 14px; margin-top: 0; }
     .sim { gap: 10px; grid-template-columns: minmax(0, 0.97fr) minmax(0, 1.03fr); }
     .atomkarte {
       grid-template-columns: minmax(0, 1fr) 150px;
@@ -463,7 +442,7 @@ FACHLICHE FESTLEGUNGEN
       gap: 4px 8px;
     }
     .atomkarte > .pruefen { align-self: start; }
-    .regel { font-size: 12.5px; }
+    .regel { font-size: 14px; }
     .steuerungen { grid-template-columns: minmax(0, 1fr); }
     svg#atom { max-height: calc(100vh - 290px); min-height: 170px; }
     :root { --mini: 36px; }
@@ -483,7 +462,7 @@ FACHLICHE FESTLEGUNGEN
     body { padding-left: 12px; padding-right: 12px; }
     .wahl { padding: 6px; }
     .raster { gap: 2px; }
-    .feld-symbol { font-size: 12.5px; }
+    .feld-symbol { font-size: 14px; }
   }
 
   @media (max-width: 520px) {
@@ -497,6 +476,63 @@ FACHLICHE FESTLEGUNGEN
     .elektron.neu, .feld.frisch { animation: none; }
     .feld.blinkt { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7); }
   }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    width: 100%;
+    position: -webkit-sticky;
+    position: sticky;
+    top: 6px;
+    z-index: 20;
+    padding: 12px 16px;
+    background: #2b2817;
+    border: 1.5px solid #f5c842;
+    color: #e8eaf0;
+    border-radius: 12px;
+    font-size: 20px;
+    font-weight: 650;
+    line-height: 1.3;
+    text-align: left;
+    text-wrap: balance;
+  }
+  @media (max-width: 699px) { .auftrag { font-size: 19px; padding: 10px 14px; } }
+  @media (min-width: 700px) and (min-height: 701px) { .auftrag { font-size: 22px; } }
+  @media (min-width: 700px) and (max-height: 700px) { .auftrag { padding: 8px 14px; } }
+  /* Gelbe Umrandung blinkt leicht, im selben Takt wie die nächste Taste der Führung */
+  .auftrag { animation: auftrag-blink 1.1s ease-in-out infinite; }
+  @keyframes auftrag-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0), 0 6px 18px rgba(0,0,0,0.5); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .auftrag { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  button:disabled { opacity: 0.45; cursor: default; }
+
+  /* Beschriftungen in normaler Schrift: schmaler und auf Abstand besser lesbar */
+  .card-label, .table-header, thead th, .thermo-titel, .reset, svg text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    letter-spacing: 0 !important;
+  }
+  .card-label, .table-header, .thermo-titel { text-transform: none; }
+  .reset { color: var(--text); }
+
+  /* Schrift in den Zeichnungen: --g ist die Größe in der Zeichnung, --mass der Maßstab.
+     So steht jede Beschriftung mit mindestens 14 px auf dem Schirm. */
+  svg text { font-size: max(var(--g, 13px), calc(var(--kleinst, 14px) * var(--mass, 1))); }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knappere Auftragszeile */
+  @media (min-width: 700px) and (max-height: 760px) { .auftrag { font-size: 18px; padding: 7px 14px; } }
+  .label-tag, .regel-marke, .stufe-nr, .unterzeile, .table-header, thead th, .schalter-zustand, .box-titel, .raster-titel, .zahl-name, svg text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    letter-spacing: 0 !important; text-transform: none !important;
+  }
+  .feld-nr { font-size: 11px; }
+  .kopfzelle { font-size: 16px; }
+  @media (min-width: 700px) and (max-height: 760px) {
+    .regel, .legende { font-size: 13px; } .regel { padding: 4px 8px; } .legende { gap: 2px 8px; }
+  }
+  @media (max-width: 560px) { svg text { --kleinst: 11px; } }
 </style>
 </head>
 <body>
@@ -506,7 +542,6 @@ FACHLICHE FESTLEGUNGEN
   <div class="label-tag">Chemie · Atombau</div>
   <h1>Atome im Schalenmodell</h1>
   <p class="subtitle" id="untertitel">Wie sind die Elektronen auf die Schalen verteilt?</p>
-  <p class="hint" id="bedienzeile"></p>
 </header>
 
 <main class="sim">
@@ -765,7 +800,7 @@ FACHLICHE FESTLEGUNGEN
       return;
     }
     zustand.geprueft = true;
-    sage('Die Verteilung stimmt. Tippe jetzt auf die äußerste besetzte Schale.');
+    sage('Die Verteilung stimmt.');
   }
 
   // Nur geprüfte Atome kommen ins Raster bzw. in die Tabelle. Der erste Eintrag bleibt stehen.
@@ -906,7 +941,7 @@ FACHLICHE FESTLEGUNGEN
     if (!gase()) { tb.innerHTML = ''; return; }
     const zeilen = GASE.map(s => eingetragen[s]).filter(Boolean).sort((a, b) => a.ordnungszahl - b.ordnungszahl);
     if (!zeilen.length) {
-      tb.innerHTML = '<tr><td colspan="4" class="noch-nichts">Noch keine Einträge – wähle ein Element.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="4" class="noch-nichts">Noch keine Einträge.</td></tr>';
       return;
     }
     tb.innerHTML = zeilen.map(a => {
@@ -927,8 +962,6 @@ FACHLICHE FESTLEGUNGEN
     $('gaseKarte').hidden = !g;
     $('gaseTabelleKarte').hidden = !g;
     $('untertitel').textContent = g ? 'Vier Gase und ihre Nachbarn' : 'Wie sind die Elektronen auf die Schalen verteilt?';
-    $('bedienzeile').textContent = 'Element antippen → Elektronen mit + und − auf die Schalen verteilen → „Prüfen“ → äußerste besetzte Schale antippen. '
-      + (g ? 'Erst dann erscheint das Atom in der Tabelle.' : 'Erst dann erscheint das Atom im Raster.');
 
     // Atom: immer vier Schalen, damit das Bild nicht verrät, ob die 4. Schale gebraucht wird
     $('kernZahl').textContent = e ? e.z + '+' : '';
@@ -939,7 +972,7 @@ FACHLICHE FESTLEGUNGEN
     const v = $('zaehler');
     v.classList.toggle('leer', !e);
     v.textContent = e ? e.name + ' (' + e.symbol + ') · ' + n + (n === 1 ? ' Elektron' : ' Elektronen') + ' gesetzt'
-                      : (g ? 'Wähle ein Element aus der Auswahl.' : 'Wähle ein Element im Raster.');
+                      : 'Noch kein Element gewählt';
     if ($('hinweis').textContent !== hinweisText) $('hinweis').textContent = hinweisText;
 
     // Steuerungen und Tasten
@@ -1049,8 +1082,8 @@ FACHLICHE FESTLEGUNGEN
   /* =====================================================================
      FUEHRUNG — Beschreibung im Dateikopf.
      Der nächste Schritt folgt aus dem Zustand: { teil, text, blink: [Ziel] }.
-     Ohne fuehrung=1 und ohne Vorgabe aus dem Spiel entsteht kein Element und
-     nichts blinkt.
+     Der Kasten ist die Auftragszeile und steht immer da. Ohne fuehrung=1 und ohne
+     Vorgabe aus dem Spiel zeigt er nur den nächsten Auftrag; Tasten blinken dann nicht.
      ===================================================================== */
   var FUEHRUNG = (function () {
     var ROLL_MS = 900;    // kurz warten, bevor die Seite zum blinkenden Ziel rollt
@@ -1062,11 +1095,13 @@ FACHLICHE FESTLEGUNGEN
 
     function baue() {
       kasten = document.createElement('div');
-      kasten.className = 'fuehrung-kasten';
+      kasten.className = 'auftrag fuehrung-kasten';
+      kasten.id = 'auftrag';
       kasten.setAttribute('role', 'status');
       kasten.setAttribute('aria-live', 'polite');
       teilEl = document.createElement('span');
       teilEl.className = 'fuehrung-teil';
+      teilEl.hidden = true;
       textEl = document.createElement('span');
       textEl.className = 'fuehrung-text';
       kasten.appendChild(teilEl);
@@ -1081,7 +1116,7 @@ FACHLICHE FESTLEGUNGEN
       window.addEventListener('resize', hoehe);
     }
 
-    function hoehe() { if (an) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
+    function hoehe() { if (kasten) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
 
     function rolle() {
       if (!rollZiel || !rollFaellig || zeigerUnten) return;
@@ -1101,6 +1136,16 @@ FACHLICHE FESTLEGUNGEN
     }
 
     function schritt() {
+      // Ohne Führung ist die Reihenfolge der Atome frei.
+      if (!an && !verlangt().length) {
+        const g0 = gase(), ort = g0 ? 'in der Tabelle' : 'im Raster', alle = (g0 ? GASE : ELEMENTE).length;
+        const text = anzahlEingetragen() >= alle ? 'Alle Atome stehen ' + ort + '. Vergleiche ' + (g0 ? 'die Zeilen.' : 'die Spalten.')
+          : !element() ? 'Wähle ein Element. Die Ordnungszahl sagt dir, wie viele Elektronen das Atom hat.'
+          : zustand.fertig ? 'Das Atom steht ' + ort + '. Wähle das nächste Element.'
+          : !zustand.geprueft ? 'Verteile die Elektronen auf die Schalen. Tippe dann auf „Prüfen“.'
+          : 'Die Verteilung stimmt. Tippe auf die äußerste besetzte Schale.';
+        return { teil: '', text: text, blink: [], marke: '', rolle: null };
+      }
       const g = gase(), v = verlangt(), offen = v.filter(s => !eingetragen[s]);
       if (!offen.length) {
         return { teil: 'Fertig', blink: [], marke: 'fertig', rolle: g ? $('gaseTabelleKarte') : $('rasterKarte'),
@@ -1129,11 +1174,13 @@ FACHLICHE FESTLEGUNGEN
     }
 
     function zeichne() {
-      if (!an) return;
+      if (!kasten) return;
       var s = schritt();
+      teilEl.hidden = !an;
       if (teilEl.textContent !== s.teil) teilEl.textContent = s.teil;
       if (textEl.textContent !== s.text) textEl.textContent = s.text;
       hoehe();
+      if (!an) return;                 // ohne Führung: nur der Auftrag, nichts blinkt an den Tasten
       var neu = s.blink;
       blinkend.forEach(function (t) { if (neu.indexOf(t) < 0) t.classList.remove('blinkt'); });
       neu.forEach(function (t) { if (blinkend.indexOf(t) < 0) t.classList.add('blinkt'); });
@@ -1147,12 +1194,10 @@ FACHLICHE FESTLEGUNGEN
       if (wert === an) return;
       an = wert;
       document.body.classList.toggle('fuehrung-an', an);
+      if (!kasten) baue();
       if (an) {
-        if (!kasten) baue();
-        kasten.hidden = false;
         ersterSchritt = true;
       } else {
-        kasten.hidden = true;
         blinkend.forEach(function (t) { t.classList.remove('blinkt'); });
         blinkend = [];
         rollZiel = null;
@@ -1166,7 +1211,7 @@ FACHLICHE FESTLEGUNGEN
       an: function () { return an; },
       zeichne: zeichne,
       setze: setze,
-      start: function () { if (parameter) setze(true); }
+      start: function () { if (!kasten) baue(); if (parameter) setze(true); else zeichnen(); }
     };
   })();
 
@@ -1240,6 +1285,22 @@ FACHLICHE FESTLEGUNGEN
   zeichnen();
   BRUECKE.start();
   FUEHRUNG.start();
+</script>
+<script>
+/* Maßstab der Zeichnungen für die Schriftgröße (siehe --mass im Stil) */
+(function () {
+  'use strict';
+  function messen(svg) {
+    var b = svg.getBoundingClientRect().width;
+    if (b > 0) svg.style.setProperty('--mass', (svg.viewBox.baseVal.width / b).toFixed(3));
+  }
+  var alle = document.querySelectorAll('svg[viewBox]');
+  for (var i = 0; i < alle.length; i++) messen(alle[i]);
+  if (window.ResizeObserver) {
+    var wache = new ResizeObserver(function (e) { e.forEach(function (x) { messen(x.target); }); });
+    for (var j = 0; j < alle.length; j++) wache.observe(alle[j]);
+  }
+})();
 </script>
 <!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
 <p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>

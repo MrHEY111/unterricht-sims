@@ -13,7 +13,7 @@
     --surface2: #242736;
     --border: #2e3347;
     --text: #e8eaf0;
-    --muted: #7b82a0;
+    --muted: #a9b0ca;
     --blue: #4a9eff;
     --blue-dim: #1e3a5f;
     --yellow: #f5c842;
@@ -42,8 +42,8 @@
   .label-tag {
     display: inline-block;
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.12em;
+    font-size: 14px;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--blue);
     background: var(--blue-dim);
@@ -81,8 +81,8 @@
 
   .card-label {
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.1em;
+    font-size: 14px;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--muted);
     display: block;
@@ -109,7 +109,7 @@
 
   .anzeige-name {
     display: block;
-    font-size: 11px;
+    font-size: 14px;
     color: var(--muted);
     line-height: 1.3;
     margin-bottom: 3px;
@@ -138,7 +138,7 @@
     justify-content: center;
     gap: 6px 20px;
     margin-top: 10px;
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--muted);
   }
 
@@ -201,7 +201,7 @@
     border-radius: 8px;
     color: var(--text);
     font-family: var(--sans);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     padding: 12px 26px;
     min-height: 46px;
@@ -227,9 +227,9 @@
 
   .table-header {
     padding: 14px 18px 10px;
-    font-size: 12px;
+    font-size: 14px;
     font-family: var(--mono);
-    letter-spacing: 0.08em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--muted);
     border-bottom: 1px solid var(--border);
@@ -240,7 +240,7 @@
   thead th {
     padding: 10px 10px;
     text-align: center;
-    font-size: 11px;
+    font-size: 14px;
     font-family: var(--mono);
     font-weight: 500;
     letter-spacing: 0.03em;
@@ -256,12 +256,12 @@
   tbody tr.current-row { background: rgba(245,200,66,0.06); }
   tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
 
-  td { padding: 11px 10px; text-align: center; font-size: 13px; color: var(--text); white-space: nowrap; }
+  td { padding: 11px 10px; text-align: center; font-size: 14px; color: var(--text); white-space: nowrap; }
   td:first-child { text-align: left; padding-left: 18px; font-family: var(--mono); }
 
   /* Noch nicht abgewartete Stufe: Zeile steht da, ihre Werte nicht. */
   tbody tr.locked td:first-child { color: var(--muted); }
-  td.offen { color: #5b6180; font-family: var(--mono); font-size: 14px; letter-spacing: 0.1em; }
+  td.offen { color: #a9b0ca; font-family: var(--mono); font-size: 14px; letter-spacing: 0.04em; }
 
   .num { font-family: var(--mono); font-size: 14px; font-variant-numeric: tabular-nums; }
 
@@ -281,7 +281,7 @@
 
   .hint {
     width: 100%;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
     text-align: center;
     line-height: 1.6;
@@ -291,15 +291,67 @@
     h1 { font-size: 19px; }
     .card { padding: 14px 12px; }
     .stufen { gap: 5px; }
-    .stufe { font-size: 12.5px; border-width: 1.5px; }
+    .stufe { font-size: 14px; border-width: 1.5px; }
     .anzeige-wert { font-size: 16px; }
-    .anzeige-name { font-size: 10.5px; }
+    .anzeige-name { font-size: 14px; }
     td, thead th { padding-left: 6px; padding-right: 6px; }
     td:first-child, thead th:first-child { padding-left: 10px; }
-    td { font-size: 12px; }
-    .num { font-size: 12.5px; }
+    td { font-size: 14px; }
+    .num { font-size: 14px; }
     .row-indicator { margin-right: 5px; }
   }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    width: 100%;
+    position: -webkit-sticky;
+    position: sticky;
+    top: 6px;
+    z-index: 20;
+    padding: 12px 16px;
+    background: #2b2817;
+    border: 1.5px solid #f5c842;
+    color: #e8eaf0;
+    border-radius: 12px;
+    font-size: 20px;
+    font-weight: 650;
+    line-height: 1.3;
+    text-align: left;
+    text-wrap: balance;
+  }
+  @media (max-width: 699px) { .auftrag { font-size: 19px; padding: 10px 14px; } }
+  @media (min-width: 700px) and (min-height: 701px) { .auftrag { font-size: 22px; } }
+  @media (min-width: 700px) and (max-height: 700px) { .auftrag { padding: 8px 14px; } }
+  /* Gelbe Umrandung blinkt leicht, im selben Takt wie die nächste Taste der Führung */
+  .auftrag { animation: auftrag-blink 1.1s ease-in-out infinite; }
+  @keyframes auftrag-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0), 0 6px 18px rgba(0,0,0,0.5); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .auftrag { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  button:disabled { opacity: 0.45; cursor: default; }
+
+  /* Beschriftungen in normaler Schrift: schmaler und auf Abstand besser lesbar */
+  .card-label, .table-header, thead th, .thermo-titel, .reset, svg text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    letter-spacing: 0 !important;
+  }
+  .card-label, .table-header, .thermo-titel { text-transform: none; }
+  .reset { color: var(--text); }
+
+  /* Schrift in den Zeichnungen: --g ist die Größe in der Zeichnung, --mass der Maßstab.
+     So steht jede Beschriftung mit mindestens 14 px auf dem Schirm. */
+  svg text { font-size: max(var(--g, 13px), calc(var(--kleinst, 14px) * var(--mass, 1))); }
+
+  body { gap: 12px; padding-top: 14px; }
+  .label-tag { margin-bottom: 6px; } h1 { margin-bottom: 0; }
+  .auftrag, header { max-width: 620px; width: 100%; } .layout, .spalte { gap: 14px; }
+  @media (min-width: 900px) { .auftrag, header { max-width: 1060px; } header { text-align: left; } }
+  @media (min-width: 900px) { svg#circuit { max-height: 210px; } }
+  .stufe { font-size: 15px; } td, .num { font-size: 15px; }
+  @media (max-width: 460px) { .stufen { grid-template-columns: repeat(3, minmax(0, 1fr)); } .table-wrap { overflow-x: auto; } td, .num { font-size: 14px; } }
 </style>
 </head>
 <body>
@@ -309,6 +361,8 @@
   <h1>Ein Glühdraht im Teilchenmodell</h1>
 </header>
 
+<p class="auftrag" id="auftrag" aria-live="polite"></p>
+
 <div class="layout">
 
   <div class="spalte">
@@ -316,7 +370,7 @@
     <!-- SCHALTBILD -->
     <div class="card">
       <span class="card-label">Schaltbild</span>
-      <svg id="circuit" viewBox="0 0 460 230" xmlns="http://www.w3.org/2000/svg" role="img"
+      <svg id="circuit" viewBox="0 -8 460 242" xmlns="http://www.w3.org/2000/svg" role="img"
            aria-label="Schaltbild: Glühlampe an einer Spannungsquelle mit 12 Volt, Amperemeter in Reihe">
         <defs>
           <radialGradient id="schein" cx="50%" cy="50%" r="50%">
@@ -336,18 +390,18 @@
         <!-- SPANNUNGSQUELLE: links Minuspol (kurz, dick), rechts Pluspol (lang, dünn) -->
         <line x1="221" y1="182" x2="221" y2="202" stroke="#a0a8c8" stroke-width="6"/>
         <line x1="239" y1="173" x2="239" y2="211" stroke="#a0a8c8" stroke-width="3"/>
-        <text x="205" y="183" text-anchor="middle" font-family="DM Mono, ui-monospace, Menlo, Consolas, monospace" font-size="15" fill="#7b82a0">−</text>
-        <text x="255" y="183" text-anchor="middle" font-family="DM Mono, ui-monospace, Menlo, Consolas, monospace" font-size="15" fill="#7b82a0">+</text>
-        <text x="230" y="161" text-anchor="middle" font-family="DM Sans, system-ui, sans-serif" font-size="16" font-weight="600" fill="#e8eaf0">12 V</text>
-        <text x="230" y="226" text-anchor="middle" font-family="DM Mono, ui-monospace, Menlo, Consolas, monospace" font-size="10" letter-spacing="0.08em" fill="#7b82a0">SPANNUNGSQUELLE</text>
+        <text style="--g:15px" x="205" y="183" text-anchor="middle" font-family="DM Mono, ui-monospace, Menlo, Consolas, monospace" fill="#7b82a0">−</text>
+        <text style="--g:15px" x="255" y="183" text-anchor="middle" font-family="DM Mono, ui-monospace, Menlo, Consolas, monospace" fill="#7b82a0">+</text>
+        <text style="--g:16px" x="230" y="161" text-anchor="middle" font-family="DM Sans, system-ui, sans-serif" font-weight="600" fill="#e8eaf0">12 V</text>
+        <text style="--g:10px" x="230" y="226" text-anchor="middle" font-family="DM Mono, ui-monospace, Menlo, Consolas, monospace" letter-spacing="0.08em" fill="#7b82a0">Spannungsquelle</text>
 
         <!-- AMPEREMETER -->
         <line x1="388" y1="146" x2="399" y2="146" stroke="#2e3347" stroke-width="2"/>
         <rect x="296" y="128" width="92" height="36" rx="6" fill="#0f1117" stroke="#2e3347" stroke-width="1.5"/>
-        <text id="ampText" x="342" y="152" text-anchor="middle" font-family="DM Mono, ui-monospace, Menlo, Consolas, monospace" font-size="17" font-weight="500" fill="#e8eaf0">7,5 A</text>
-        <text x="342" y="119" text-anchor="middle" font-family="DM Mono, ui-monospace, Menlo, Consolas, monospace" font-size="10" letter-spacing="0.08em" fill="#7b82a0">AMPEREMETER</text>
+        <text style="--g:17px" id="ampText" x="342" y="152" text-anchor="middle" font-family="DM Mono, ui-monospace, Menlo, Consolas, monospace" font-weight="500" fill="#e8eaf0">7,5 A</text>
+        <text style="--g:10px" x="342" y="119" text-anchor="middle" font-family="DM Mono, ui-monospace, Menlo, Consolas, monospace" letter-spacing="0.08em" fill="#7b82a0">Amperemeter</text>
         <circle cx="420" cy="146" r="21" fill="#1a1d26" stroke="#a0a8c8" stroke-width="2.5"/>
-        <text x="420" y="152" text-anchor="middle" font-family="DM Sans, system-ui, sans-serif" font-size="18" font-weight="600" fill="#e8eaf0">A</text>
+        <text style="--g:18px" x="420" y="152" text-anchor="middle" font-family="DM Sans, system-ui, sans-serif" font-weight="600" fill="#e8eaf0">A</text>
 
         <!-- GLÜHLAMPE -->
         <circle id="glas" cx="230" cy="90" r="36" fill="#141722" stroke="#4a5170" stroke-width="2"/>
@@ -362,9 +416,9 @@
         <circle cx="254" cy="90" r="3" fill="#a0a8c8"/>
 
         <!-- Beschriftungen (außerhalb des Lampenscheins) -->
-        <text x="230" y="13" text-anchor="middle" font-family="DM Mono, ui-monospace, Menlo, Consolas, monospace" font-size="10" letter-spacing="0.08em" fill="#7b82a0">GLÜHLAMPE</text>
+        <text style="--g:10px" x="230" y="13" text-anchor="middle" font-family="DM Mono, ui-monospace, Menlo, Consolas, monospace" letter-spacing="0.08em" fill="#7b82a0">Glühlampe</text>
         <line x1="316" y1="40" x2="251" y2="80" stroke="#7b82a0" stroke-width="1" stroke-dasharray="3 3"/>
-        <text x="320" y="39" text-anchor="start" font-family="DM Mono, ui-monospace, Menlo, Consolas, monospace" font-size="10" letter-spacing="0.08em" fill="#7b82a0">GLÜHDRAHT</text>
+        <text style="--g:10px" x="320" y="39" text-anchor="start" font-family="DM Mono, ui-monospace, Menlo, Consolas, monospace" letter-spacing="0.08em" fill="#7b82a0">Glühdraht</text>
       </svg>
 
       <div class="anzeigen">
@@ -442,8 +496,6 @@
       </table>
     </div>
 
-    <p class="hint">Tippe eine Temperatur an und beobachte Draht, Teilchen und Messgeräte.</p>
-
   </div>
 
 </div>
@@ -497,6 +549,8 @@
 
   /* ---------- Elemente ---------- */
   var el = {
+    auftrag: document.getElementById('auftrag'),
+    reset:   document.getElementById('btnReset'),
     stufen:  document.getElementById('stufen'),
     body:    document.getElementById('tableBody'),
     outT:    document.getElementById('outT'),
@@ -530,6 +584,14 @@
   });
 
   function zeichneTasten() {
+    // Auftragszeile: nennt immer den nächsten Schritt
+    var n = gesehen.filter(function (x) { return x; }).length, was = 'Beobachte Draht, Teilchen und Messgeräte.';
+    var satz = laufend ? was
+      : n === 1 ? 'Wähle nacheinander die Temperaturen. ' + was
+      : n < STUFEN.length ? 'Wähle die nächste Temperatur. ' + was
+      : 'Deine Tabelle ist voll. Vergleiche die fünf Zeilen.';
+    if (el.auftrag.textContent !== satz) el.auftrag.textContent = satz;
+    el.reset.disabled = stufe === 0 && n === 1 && !laufend;
     for (var k = 0; k < tasten.length; k++) {
       var aktiv = (k === stufe);
       tasten[k].className = 'stufe' + (aktiv ? ' aktiv' : '');
@@ -862,6 +924,22 @@
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) letzte = null;
   });
+})();
+</script>
+<script>
+/* Maßstab der Zeichnungen für die Schriftgröße (siehe --mass im Stil) */
+(function () {
+  'use strict';
+  function messen(svg) {
+    var b = svg.getBoundingClientRect().width;
+    if (b > 0) svg.style.setProperty('--mass', (svg.viewBox.baseVal.width / b).toFixed(3));
+  }
+  var alle = document.querySelectorAll('svg[viewBox]');
+  for (var i = 0; i < alle.length; i++) messen(alle[i]);
+  if (window.ResizeObserver) {
+    var wache = new ResizeObserver(function (e) { e.forEach(function (x) { messen(x.target); }); });
+    for (var j = 0; j < alle.length; j++) wache.observe(alle[j]);
+  }
 })();
 </script>
 <!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->

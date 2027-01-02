@@ -63,7 +63,7 @@ URL-PARAMETER (auch ohne Spiel)
 
 FUEHRUNG (für den Einsatz im Spiel und im Unterricht)
   Eingeschaltet durch die Vorgabe fuehrung: true oder durch den URL-Parameter fuehrung=1.
-  Ein Kasten über der Sim nennt den nächsten Schritt in höchstens zwei kurzen Sätzen. Es
+  Die Auftragszeile über der Sim zeigt dann auch, welcher Schritt dran ist in höchstens zwei kurzen Sätzen. Es
   blinken nur Tasten, nie eine Karte, ein Feld der Tafel oder eine Zahl (bei reduzierter
   Bewegung leuchtet die Taste). Nach einer Prüfung mit Fehler blinkt nichts, bis wieder etwas
   geändert wurde. Der Text ergibt sich aus dem Zustand:
@@ -73,8 +73,8 @@ FUEHRUNG (für den Einsatz im Spiel und im Unterricht)
              nach der zweiten Zeile: „Ordnungszahlen zeigen“ blinkt · fertig: „Weiter“ blinkt.
   Schritt 3: Zahlen am Rand eintragen (nichts blinkt) · alle verlangten Felder ausgefüllt:
              „Prüfen“ blinkt · fertig: „Weiter“ blinkt (nur im Spiel).
-  Die Hinweise der Prüfung stehen an der Tafel, nicht im Kasten. Die Zeile mit der Bedienung
-  und die Zeile mit dem Schritt unter der Überschrift sind mit Führung ausgeblendet. Die
+  Die Hinweise der Prüfung stehen an der Tafel, nicht im Kasten. Die Zeile mit
+  dem Schritt unter der Überschrift ist mit Führung ausgeblendet. Die
   Führung nennt keinen der Schlüsse und fragt keine Vermutung ab.
   Niedrige Fenster (ab 700 px Breite, bis 760 px Höhe): Tafel und Tasten links, Regeln und
   Hinweis rechts, darunter Stapel bzw. Tabelle und die Angaben; die Karten zeigen dann nur
@@ -180,8 +180,8 @@ FACHLICHE FESTLEGUNGEN
   .label-tag {
     display: inline-block;
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.12em;
+    font-size: 14px;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--blue);
     background: var(--blue-dim);
@@ -191,8 +191,7 @@ FACHLICHE FESTLEGUNGEN
     margin-bottom: 4px;
   }
   h1 { font-size: 21px; font-weight: 600; line-height: 1.25; }
-  .subtitle { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
-  .hint { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-top: 4px; }
+  .subtitle { font-size: 14px; color: var(--muted); margin-top: 2px; }
 
   .card {
     background: var(--surface);
@@ -201,8 +200,8 @@ FACHLICHE FESTLEGUNGEN
   }
   .box-titel {
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.08em;
+    font-size: 14px;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--muted);
   }
@@ -225,7 +224,7 @@ FACHLICHE FESTLEGUNGEN
 
   /* REGELN */
   .regeln { padding: 8px 12px 10px; }
-  .regeln ol { padding-left: 18px; margin-top: 4px; font-size: 13.5px; line-height: 1.4; }
+  .regeln ol { padding-left: 18px; margin-top: 4px; font-size: 14px; line-height: 1.4; }
   .regeln li + li { margin-top: 3px; }
 
   /* TAFEL */
@@ -236,11 +235,11 @@ FACHLICHE FESTLEGUNGEN
     justify-content: space-between;
     align-items: baseline;
     gap: 2px 12px;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.35;
     min-height: 1.35em;
   }
-  .bildzeile .klein { font-size: 11.5px; color: var(--muted); margin-left: auto; }
+  .bildzeile .klein { font-size: 14px; color: var(--muted); margin-left: auto; }
   .legende { display: inline-flex; flex-wrap: wrap; gap: 2px 12px; }
   .legende span { display: inline-flex; align-items: center; gap: 5px; }
   .legende i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
@@ -283,7 +282,7 @@ FACHLICHE FESTLEGUNGEN
     border-radius: 9px;
     border: 1.5px solid #2a2f40;
     background: #151821;
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.2;
     display: flex;
     flex-direction: column;
@@ -313,17 +312,17 @@ FACHLICHE FESTLEGUNGEN
   .karte:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; }
 
   .k-kopf { display: flex; align-items: baseline; gap: 4px; }
-  .k-oz { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--yellow); }
+  .k-oz { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--yellow); }
   .k-symbol { font-size: 20px; font-weight: 700; line-height: 1.15; }
-  .k-masse { margin-left: auto; font-size: 13px; font-weight: 600; color: #cfe4ff; white-space: nowrap; }
+  .k-masse { margin-left: auto; font-size: 14px; font-weight: 600; color: #cfe4ff; white-space: nowrap; }
   .k-name, .k-zustand, .k-h { color: #c4c9db; white-space: nowrap; }
   .k-name { font-weight: 600; color: var(--text); }
 
   /* Karte mit Schalenbild (Schritt 3) */
   .karte.mit-bild { align-items: center; justify-content: flex-start; padding: 3px 2px; gap: 1px; }
   .karte.mit-bild .k-kopf { gap: 3px; }
-  .karte.mit-bild .k-oz { font-size: 11px; font-weight: 500; color: var(--muted); }
-  .karte.mit-bild .k-symbol { font-size: 13px; }
+  .karte.mit-bild .k-oz { font-size: 14px; font-weight: 500; color: var(--muted); }
+  .karte.mit-bild .k-symbol { font-size: 14px; }
   .bild { display: block; width: 100%; max-width: var(--mini); aspect-ratio: 1 / 1; }
   .bild svg, .gross-bild svg { display: block; width: 100%; height: 100%; }
   svg .ring { fill: none; stroke: var(--ring); stroke-width: 1.2; }
@@ -334,7 +333,7 @@ FACHLICHE FESTLEGUNGEN
   /* FELDER AM RAND (Schritt 3) */
   .eck {
     display: flex; align-items: center; justify-content: flex-end;
-    font-size: 11px; line-height: 1.15; color: var(--muted); text-align: right;
+    font-size: 14px; line-height: 1.15; color: var(--muted); text-align: right;
     padding-right: 2px;
   }
   .randfeld {
@@ -347,7 +346,7 @@ FACHLICHE FESTLEGUNGEN
     cursor: pointer;
     line-height: 1.1;
   }
-  .randfeld .beschriftung { font-size: 11px; color: var(--muted); text-align: center; }
+  .randfeld .beschriftung { font-size: 14px; color: var(--muted); text-align: center; }
   .randfeld .wert { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; min-height: 1.1em; }
   .randfeld.voll { border-style: solid; border-color: var(--border); }
   .randfeld.aktiv { border-style: solid; border-color: var(--blue); background: rgba(74,158,255,0.16); }
@@ -375,7 +374,7 @@ FACHLICHE FESTLEGUNGEN
 
   /* HINWEIS DER PRÜFUNG */
   .hinweis {
-    font-size: 13.5px;
+    font-size: 14px;
     line-height: 1.4;
     min-height: 2.8em;
     padding: 0 4px;
@@ -433,7 +432,7 @@ FACHLICHE FESTLEGUNGEN
   .table-wrap { min-width: 0; overflow: hidden; }
   .table-header {
     padding: 7px 12px 6px;
-    font-size: 11px; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    font-size: 14px; font-family: var(--mono); letter-spacing: 0.04em; text-transform: uppercase;
     color: var(--muted); border-bottom: 1px solid var(--border);
   }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -441,12 +440,12 @@ FACHLICHE FESTLEGUNGEN
   th:nth-child(2) { width: 32%; }
   th.oz-spalte { width: 15%; }
   thead th {
-    padding: 5px 8px; text-align: left; font-size: 11.5px; font-weight: 600;
+    padding: 5px 8px; text-align: left; font-size: 14px; font-weight: 600;
     color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface2);
   }
   tbody tr.current-row { background: rgba(245,200,66,0.07); }
   tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
-  td { padding: 5px 8px; font-size: 13px; line-height: 1.35; vertical-align: top; }
+  td { padding: 5px 8px; font-size: 14px; line-height: 1.35; vertical-align: top; }
   td.noch-nichts { color: var(--muted); }
   td.oz-spalte { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; color: var(--yellow); }
   table:not(.mit-oz) .oz-spalte { display: none; }
@@ -463,30 +462,18 @@ FACHLICHE FESTLEGUNGEN
   .angabe + .angabe { border-left: 1px solid var(--border); padding-left: 14px; }
   .angabe h2 { font-size: 14.5px; font-weight: 700; line-height: 1.3; }
   .angabe h2 .oz { font-weight: 600; color: var(--yellow); }
-  .angabe p { font-size: 12.5px; line-height: 1.4; }
+  .angabe p { font-size: 14px; line-height: 1.4; }
   .angabe p b { font-weight: 500; color: var(--muted); }
-  .angabe.leer { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+  .angabe.leer { color: var(--muted); font-size: 14px; line-height: 1.4; }
   .angabe.mit-bild { display: flex; gap: 10px; align-items: flex-start; }
   .gross-bild { flex: 0 0 auto; width: var(--gross); aspect-ratio: 1 / 1; }
   .angabe-text { min-width: 0; }
 
-  /* FÜHRUNG (nur mit fuehrung=1 oder der Vorgabe aus dem Spiel) */
-  .fuehrung-kasten {
-    position: -webkit-sticky;
-    position: sticky;
-    top: 8px;
-    z-index: 5;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    padding: 9px 14px;
-    background: #2b2817;
-    border: 1.5px solid var(--yellow);
-    border-radius: var(--radius);
-    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
-  }
-  .fuehrung-teil { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
-  .fuehrung-text { font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--text); }
+  /* AUFTRAGSZEILE (Kasten der Führung): steht immer da. Mit fuehrung=1 oder der Vorgabe aus dem
+     Spiel kommt die Zeile mit dem Schritt dazu. Aussehen: .auftrag */
+  .fuehrung-kasten { display: flex; flex-direction: column; gap: 3px; }
+  .fuehrung-teil { font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--yellow); }
+  .fuehrung-teil[hidden] { display: none; }
 
   .taste.blinkt {
     border-color: var(--yellow) !important;
@@ -497,17 +484,17 @@ FACHLICHE FESTLEGUNGEN
     50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6); }
   }
 
-  /* Mit Führung: Der Kasten ersetzt die Zeile mit dem Schritt und die Bedienzeile. */
-  .fuehrung-an .hint, .fuehrung-an .subtitle { display: none; }
-  .fuehrung-an [data-roll], .fuehrung-an .tasten { scroll-margin: calc(var(--fuehrung-hoehe, 70px) + 20px) 0 16px; }
+  /* Mit Führung steht der Schritt im Kasten statt unter der Überschrift. */
+  .fuehrung-an .subtitle { display: none; }
+  [data-roll], .tasten { scroll-margin: calc(var(--fuehrung-hoehe, 70px) + 20px) 0 16px; }
 
   /* Kurze Karten: in niedrigen und in schmalen Fenstern stehen Name und Zustand nur in den Angaben. */
   @media (max-width: 699px), (min-width: 700px) and (max-height: 760px) {
     :root { --zh: 50px; }
-    .karte { padding: 2px 4px; font-size: 11px; border-radius: 7px; }
+    .karte { padding: 2px 4px; font-size: 14px; border-radius: 7px; }
     .k-kopf { flex-wrap: wrap; gap: 0 3px; }
     .k-symbol { font-size: 15px; }
-    .k-masse { margin-left: 0; flex-basis: 100%; font-size: 11.5px; line-height: 1.2; }
+    .k-masse { margin-left: 0; flex-basis: 100%; font-size: 14px; line-height: 1.2; }
     .k-name, .k-zustand { display: none; }
   }
 
@@ -521,25 +508,24 @@ FACHLICHE FESTLEGUNGEN
     .label-tag { display: none; }
     .kopf { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 10px; }
     h1 { font-size: 16px; }
-    .subtitle { font-size: 12.5px; margin-top: 0; }
-    .hint { flex-basis: 100%; margin-top: 0; font-size: 12px; line-height: 1.35; }
+    .subtitle { font-size: 14px; margin-top: 0; }
     .regeln { padding: 6px 10px 8px; }
-    .regeln ol { font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
+    .regeln ol { font-size: 14px; line-height: 1.35; margin-top: 2px; }
     .tafelkarte { padding: 6px; gap: 4px; }
-    .bildzeile { font-size: 12.5px; }
-    .hinweis { font-size: 13px; line-height: 1.35; }
+    .bildzeile { font-size: 14px; }
+    .hinweis { font-size: 14px; line-height: 1.35; }
     .tasten { flex-wrap: nowrap; }
     .rechts .tasten { flex-wrap: wrap; }
-    .taste { min-width: 0; padding: 4px 5px; font-size: 12.5px; line-height: 1.15; }
+    .taste { min-width: 0; padding: 4px 5px; font-size: 14px; line-height: 1.15; }
     .stapel-wrap { padding: 5px 6px 6px; }
     #stapel { margin-top: 2px; }
     .zahlen { padding: 6px 8px 8px; }
     .table-header { display: none; }
     thead th { padding: 3px 8px; }
-    td { padding: 4px 8px; font-size: 12.5px; line-height: 1.3; }
+    td { padding: 4px 8px; font-size: 14px; line-height: 1.3; }
     .angaben { padding: 5px 10px 7px; }
-    .angabe h2 { font-size: 13.5px; }
-    .angabe p, .angabe.leer { font-size: 12px; line-height: 1.32; }
+    .angabe h2 { font-size: 14px; }
+    .angabe p, .angabe.leer { font-size: 14px; line-height: 1.32; }
     .fuehrung-kasten { padding: 6px 12px; top: 6px; }
     .fuehrung-text { font-size: 15px; }
     .karte.mit-bild { padding: 2px 1px; }
@@ -555,7 +541,7 @@ FACHLICHE FESTLEGUNGEN
     h1 { font-size: 19px; }
     .tafelkarte { padding: 6px 4px; }
     .tafel { gap: 3px; }
-    .regeln ol { font-size: 13px; }
+    .regeln ol { font-size: 14px; }
     .angaben { padding: 7px 8px 9px; }
     .angaben-paar { gap: 4px 8px; }
     .angabe + .angabe { padding-left: 8px; }
@@ -572,11 +558,11 @@ FACHLICHE FESTLEGUNGEN
     :root { --zh: 44px; }
     .karte { padding: 2px 2px; }
     .k-symbol { font-size: 14px; }
-    .k-masse { font-size: 11px; }
+    .k-masse { font-size: 14px; }
     .k-h { display: none; }
     .karte.mit-bild .k-kopf { gap: 2px; }
-    .karte.mit-bild .k-symbol { font-size: 12px; }
-    .randfeld .beschriftung { font-size: 11px; letter-spacing: -0.02em; }
+    .karte.mit-bild .k-symbol { font-size: 14px; }
+    .randfeld .beschriftung { font-size: 14px; letter-spacing: -0.02em; }
     .taste { padding: 6px 8px; }
   }
 
@@ -584,6 +570,74 @@ FACHLICHE FESTLEGUNGEN
     * { transition: none !important; }
     .taste.blinkt { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7); }
   }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    width: 100%;
+    position: -webkit-sticky;
+    position: sticky;
+    top: 6px;
+    z-index: 20;
+    padding: 12px 16px;
+    background: #2b2817;
+    border: 1.5px solid #f5c842;
+    color: #e8eaf0;
+    border-radius: 12px;
+    font-size: 20px;
+    font-weight: 650;
+    line-height: 1.3;
+    text-align: left;
+    text-wrap: balance;
+  }
+  @media (max-width: 699px) { .auftrag { font-size: 19px; padding: 10px 14px; } }
+  @media (min-width: 700px) and (min-height: 701px) { .auftrag { font-size: 22px; } }
+  @media (min-width: 700px) and (max-height: 700px) { .auftrag { padding: 8px 14px; } }
+  /* Gelbe Umrandung blinkt leicht, im selben Takt wie die nächste Taste der Führung */
+  .auftrag { animation: auftrag-blink 1.1s ease-in-out infinite; }
+  @keyframes auftrag-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0), 0 6px 18px rgba(0,0,0,0.5); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .auftrag { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  button:disabled { opacity: 0.45; cursor: default; }
+
+  /* Beschriftungen in normaler Schrift: schmaler und auf Abstand besser lesbar */
+  .card-label, .table-header, thead th, .thermo-titel, .reset, svg text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    letter-spacing: 0 !important;
+  }
+  .card-label, .table-header, .thermo-titel { text-transform: none; }
+  .reset { color: var(--text); }
+
+  /* Schrift in den Zeichnungen: --g ist die Größe in der Zeichnung, --mass der Maßstab.
+     So steht jede Beschriftung mit mindestens 14 px auf dem Schirm. */
+  svg text { font-size: max(var(--g, 13px), calc(var(--kleinst, 14px) * var(--mass, 1))); }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knappere Auftragszeile */
+  @media (min-width: 700px) and (max-height: 760px) { .auftrag { font-size: 18px; padding: 7px 14px; } }
+  .label-tag, .regel-marke, .stufe-nr, .unterzeile, .table-header, thead th, .schalter-zustand, .box-titel, .raster-titel, .zahl-name, svg text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    letter-spacing: 0 !important; text-transform: none !important;
+  }
+  .k-kopf { gap: 3px; }
+  .karte { padding: 3px 5px; }
+  .karte .k-zustand, .karte .k-h { letter-spacing: -0.01em; }
+  @media (max-width: 699px), (min-width: 700px) and (max-height: 760px) { .karte { padding: 2px 3px; } }
+  /* Einblendung im Spiel: Alles muss ohne Rollen in 816 × 570 passen. */
+  @media (min-width: 700px) and (max-height: 760px) {
+    body { padding: 4px 8px 2px; } .seite, .sim, .oben, .mitte { gap: 5px; } #lizenz-fuss { margin: 3px 8px 0 !important; }
+    .auftrag { padding: 4px 14px; top: 4px; line-height: 1.25; } .tafelkarte { padding: 5px; } .stapel-wrap, .angaben { padding-top: 3px; padding-bottom: 5px; }
+    .eck { font-size: 12px; }
+    .karte { padding: 1px 4px; font-size: 12px; } .k-masse { font-size: 12px; line-height: 1.15; }
+    .regeln ol, .bildzeile, .bildzeile .klein, .box-titel, .hinweis { font-size: 13px; line-height: 1.3; }
+    .angabe p, .angabe.leer { font-size: 12px; line-height: 1.3; } .angabe h2 { font-size: 14px; line-height: 1.25; }
+    thead th, td { font-size: 13px; line-height: 1.25; }
+    .randfeld .beschriftung { font-size: 12px; }
+  }
+  @media (max-width: 620px) { .karte { font-size: 12px; } .k-masse, .randfeld .beschriftung, .eck, .karte.mit-bild .k-oz { font-size: 11px; } .karte.mit-bild .k-symbol { font-size: 12px; } .karte.mit-bild .k-kopf { gap: 1px; } }
+  @media (max-width: 520px) { .karte { padding: 2px; } }
 </style>
 </head>
 <body>
@@ -593,7 +647,6 @@ FACHLICHE FESTLEGUNGEN
   <div class="label-tag">Chemie · Elemente</div>
   <h1>Elemente ordnen</h1>
   <p class="subtitle" id="untertitel"></p>
-  <p class="hint" id="bedienzeile"></p>
 </header>
 
 <main class="sim">
@@ -1232,7 +1285,7 @@ FACHLICHE FESTLEGUNGEN
   function angabeHtml(s, platz) {
     const z = zustand;
     if (!s) {
-      return '<div class="angabe leer">' + (platz === 0 ? 'Tippe eine Karte an.' : (z.angaben[0] ? 'Tippe eine zweite Karte an. Dann stehen beide nebeneinander.' : '')) + '</div>';
+      return '<div class="angabe leer">' + (platz === 0 ? 'Hier stehen die Angaben zur angetippten Karte.' : (z.angaben[0] ? 'Hier steht die nächste Karte zum Vergleich.' : '')) + '</div>';
     }
     const e = E[s];
     const text = '<p><b>Aussehen:</b> ' + e.a + '</p><p><b>Verhalten:</b> ' + e.v + '</p>';
@@ -1258,11 +1311,6 @@ FACHLICHE FESTLEGUNGEN
     }
 
     $('untertitel').textContent = 'Schritt ' + n + ' von 3 · ' + TITEL[n];
-    $('bedienzeile').textContent = n === 1
-      ? 'Karte antippen, dann ein freies Feld antippen, oder die Karte ziehen. Jede angetippte Karte zeigt unten ihre Angaben. „Prüfen“ prüft, was schon liegt.'
-      : n === 2
-        ? 'Neon und Argon auf die Tafel legen; Kalium darf verschoben werden. Liegen alle drei, wendet „Prüfen“ beide Regeln an. Die Tabelle füllt sich erst durch das Prüfen.'
-        : 'Feld am Rand antippen, dann eine Zahl antippen. Eine angetippte Karte zeigt unten ihr Schalenbild groß.';
     $('bildText').textContent = n === 2 ? 'Zwei neue Karten: Diese Gase kannte 1869 noch niemand.'
                               : n === 3 ? 'Die Karten liegen jetzt nach der Ordnungszahl.' : '';
     $('bildKlein').innerHTML = n === 3
@@ -1400,8 +1448,8 @@ FACHLICHE FESTLEGUNGEN
   /* =====================================================================
      FUEHRUNG — Beschreibung im Dateikopf.
      Der nächste Schritt folgt aus dem Zustand: { teil, text, blink: [Taste] }.
-     Ohne fuehrung=1 und ohne Vorgabe aus dem Spiel entsteht kein Element und
-     nichts blinkt.
+     Der Kasten ist die Auftragszeile und steht immer da. Ohne fuehrung=1 und ohne
+     Vorgabe aus dem Spiel zeigt er nur den nächsten Auftrag; Tasten blinken dann nicht.
      ===================================================================== */
   var FUEHRUNG = (function () {
     var ROLL_MS = 2000;   // Zeit zum Ansehen, bevor die Seite zur nächsten Taste rollt
@@ -1413,11 +1461,13 @@ FACHLICHE FESTLEGUNGEN
 
     function baue() {
       kasten = document.createElement('div');
-      kasten.className = 'fuehrung-kasten';
+      kasten.className = 'auftrag fuehrung-kasten';
+      kasten.id = 'auftrag';
       kasten.setAttribute('role', 'status');
       kasten.setAttribute('aria-live', 'polite');
       teilEl = document.createElement('span');
       teilEl.className = 'fuehrung-teil';
+      teilEl.hidden = true;
       textEl = document.createElement('span');
       textEl.className = 'fuehrung-text';
       kasten.appendChild(teilEl);
@@ -1432,7 +1482,7 @@ FACHLICHE FESTLEGUNGEN
       window.addEventListener('resize', hoehe);
     }
 
-    function hoehe() { if (an) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
+    function hoehe() { if (kasten) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
 
     function rolle() {
       if (!rollZiel || !rollFaellig || zeigerUnten) return;
@@ -1479,15 +1529,17 @@ FACHLICHE FESTLEGUNGEN
                  text: 'Vergleiche die Karten in einer Spalte.' + ($('tasteWeiter').hidden ? '' : ' Tippe dann auf „Weiter“.') };
       }
       if (ausgefuellt() === verlangteFelder().length && !z.nachFehler) return { teil: teil, blink: [pruefTaste], text: 'Tippe auf „Prüfen“.' };
-      return { teil: teil, blink: [], text: 'Zähle in den Schalenbildern. Trage die Zahlen am Rand ein.' };
+      return { teil: teil, blink: [], text: 'Zähle in den Schalenbildern. ' + (an ? 'Trage die Zahlen am Rand ein.' : 'Tippe ein Feld am Rand an, dann eine Zahl.') };
     }
 
     function zeichne() {
-      if (!an) return;
+      if (!kasten) return;
       var s = schritt();
+      teilEl.hidden = !an;
       if (teilEl.textContent !== s.teil) teilEl.textContent = s.teil;
       if (textEl.textContent !== s.text) textEl.textContent = s.text;
       hoehe();
+      if (!an) return;                 // ohne Führung: nur der Auftrag, nichts blinkt an den Tasten
       var neu = s.blink;
       blinkend.forEach(function (t) { if (neu.indexOf(t) < 0) t.classList.remove('blinkt'); });
       neu.forEach(function (t) { if (blinkend.indexOf(t) < 0) t.classList.add('blinkt'); });
@@ -1500,12 +1552,10 @@ FACHLICHE FESTLEGUNGEN
       if (wert === an) return;
       an = wert;
       document.body.classList.toggle('fuehrung-an', an);
+      if (!kasten) baue();
       if (an) {
-        if (!kasten) baue();
-        kasten.hidden = false;
         ersterSchritt = true;
       } else {
-        kasten.hidden = true;
         blinkend.forEach(function (t) { t.classList.remove('blinkt'); });
         blinkend = [];
         rollZiel = null;
@@ -1519,7 +1569,7 @@ FACHLICHE FESTLEGUNGEN
       an: function () { return an; },
       zeichne: zeichne,
       setze: setze,
-      start: function () { if (parameter) setze(true); }
+      start: function () { if (!kasten) baue(); if (parameter) setze(true); else zeichnen(); }
     };
   })();
 
@@ -1675,6 +1725,22 @@ FACHLICHE FESTLEGUNGEN
   })();
   BRUECKE.start();
   FUEHRUNG.start();
+</script>
+<script>
+/* Maßstab der Zeichnungen für die Schriftgröße (siehe --mass im Stil) */
+(function () {
+  'use strict';
+  function messen(svg) {
+    var b = svg.getBoundingClientRect().width;
+    if (b > 0) svg.style.setProperty('--mass', (svg.viewBox.baseVal.width / b).toFixed(3));
+  }
+  var alle = document.querySelectorAll('svg[viewBox]');
+  for (var i = 0; i < alle.length; i++) messen(alle[i]);
+  if (window.ResizeObserver) {
+    var wache = new ResizeObserver(function (e) { e.forEach(function (x) { messen(x.target); }); });
+    for (var j = 0; j < alle.length; j++) wache.observe(alle[j]);
+  }
+})();
 </script>
 <!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
 <p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>

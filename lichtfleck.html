@@ -93,11 +93,11 @@ FACHLICHE FESTLEGUNGEN
     --leise: #b5bbd3;
     --blue: #4a9eff;
     --yellow: #f5c842;
-    --blatt: #f8f9fc;
-    --tinte: #1b1f2a;
-    --strahl: #e0a000;
-    --strahl-blass: #ecdcae;
-    --rot: #d62728;
+    --blatt: #1a1d26;
+    --tinte: #e8eaf0;
+    --strahl: #f5c842;
+    --strahl-blass: #6b5a25;
+    --rot: #ff6b6b;
     --radius: 12px;
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
@@ -172,36 +172,36 @@ FACHLICHE FESTLEGUNGEN
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
-  svg.zeichnung text { font-family: var(--font); font-size: var(--fs, 16.5px); fill: #2c3140; }
+  svg.zeichnung text { font-family: var(--font); font-size: var(--fs, 16.5px); fill: #e8eaf0; }
   svg.zeichnung text.schild { font-weight: 600; letter-spacing: 0.02em; }
-  svg.zeichnung text.ziffer { font-size: var(--fz, 13.8px); fill: #444a5c; font-variant-numeric: tabular-nums; }
-  .achse { stroke: #444a5c; stroke-width: 1.4; fill: none; }
-  .linse { fill: rgba(150,196,236,0.5); stroke: #4f86b5; stroke-width: 2.6; stroke-linejoin: round; }
+  svg.zeichnung text.ziffer { font-size: var(--fz, 13.8px); fill: #b5bbd3; font-variant-numeric: tabular-nums; }
+  .achse { stroke: #b5bbd3; stroke-width: 1.4; fill: none; }
+  .linse { fill: rgba(150,196,236,0.5); stroke: #8fc1ee; stroke-width: 2.6; stroke-linejoin: round; }
   .strahl { fill: none; stroke: var(--strahl); stroke-width: 2.8; stroke-linejoin: round; stroke-linecap: butt; }
   .strahl.blass { stroke: var(--strahl-blass); stroke-width: 2.4; }
   .strahl.waehlbar { stroke-width: 3.4; }
   .strahl.gewaehlt { stroke: var(--rot); stroke-width: 4.6; }
-  .blattflaeche { fill: #ffffff; stroke: #1b1f2a; stroke-width: 1.6; }
-  .zeigerlinie { stroke: #1b1f2a; stroke-width: 1.4; }
+  .blattflaeche { fill: #cfd4e2; stroke: #e8eaf0; stroke-width: 1.6; }
+  .zeigerlinie { stroke: #e8eaf0; stroke-width: 1.4; }
   .griff { cursor: ew-resize; touch-action: none; outline: none; -webkit-tap-highlight-color: transparent; }
   .griff .flaeche { fill: transparent; }
-  .griff .knopf { fill: #c5cbd9; stroke: #1b1f2a; stroke-width: 1.8; }
-  .griff .pfeil { fill: #1b1f2a; }
-  .griff:focus-visible .knopf { stroke: #1f5fbf; stroke-width: 3; }
-  .ohne-linse { stroke: #6b7183; stroke-width: 2; stroke-dasharray: 7 5; fill: none; }
+  .griff .knopf { fill: #8d96b5; stroke: #e8eaf0; stroke-width: 1.8; }
+  .griff .pfeil { fill: #0f1117; }
+  .griff:focus-visible .knopf { stroke: #4a9eff; stroke-width: 3; }
+  .ohne-linse { stroke: #a9b0ca; stroke-width: 2; stroke-dasharray: 7 5; fill: none; }
   .knick-feld { fill: var(--blatt); opacity: 0.93; }
   svg.zeichnung text.knick-zahl { fill: var(--rot); font-weight: 700; }
   .treffer { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
   .treffer .flaeche { fill: none; stroke: transparent; stroke-width: 44; pointer-events: stroke; }
-  .treffer .ring { fill: #ffffff; stroke: var(--strahl); stroke-width: 3; }
+  .treffer .ring { fill: #242736; stroke: var(--strahl); stroke-width: 3; }
   .treffer[aria-pressed="true"] .ring { stroke: var(--rot); fill: var(--rot); }
-  .treffer:focus-visible .ring { stroke: #1f5fbf; stroke-width: 4; }
+  .treffer:focus-visible .ring { stroke: #4a9eff; stroke-width: 4; }
 
   .vorn { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 96px; }
   .vorn-name { font-size: 16px; font-weight: 700; line-height: 1.3; }
   .vorn-wert { font-size: 18px; line-height: 1.3; font-variant-numeric: tabular-nums; min-width: 9.2em; }
   .vorn-wert b { font-weight: 700; }
-  svg.fleckbild { display: block; flex: none; width: 88px; height: 88px; border: 1.5px solid #4a4f5e; background: #26272e; }
+  svg.fleckbild { display: block; flex: none; width: 88px; height: 88px; border: 1.5px solid #56608a; background: #26272e; }
   .vorn.alle { gap: 8px; justify-content: space-evenly; align-items: flex-start; }
   .vorn.alle figure { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
   .vorn.alle svg.fleckbild { width: 72px; height: 72px; max-width: 100%; }
@@ -286,6 +286,16 @@ FACHLICHE FESTLEGUNGEN
 
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; }
+  }
+
+  /* Gelbe Umrandung blinkt leicht, im selben Takt wie die nächste Taste der Führung */
+  .auftrag { animation: auftrag-blink 1.1s ease-in-out infinite; }
+  @keyframes auftrag-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0), 0 6px 18px rgba(0,0,0,0.5); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .auftrag { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7), 0 6px 18px rgba(0,0,0,0.5); }
   }
 </style>
 </head>

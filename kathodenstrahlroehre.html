@@ -56,17 +56,17 @@ Spiel an Sim
 
 FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   Eingeschaltet durch die Vorgabe fuehrung: true oder, auch ohne Spiel, durch den
-  URL-Parameter fuehrung=1. Ein Kasten über der Sim nennt den nächsten Schritt, die passende
+  URL-Parameter fuehrung=1. Die Auftragszeile über der Sim zeigt dann auch, welcher Schritt dran ist, die passende
   Taste blinkt (bei reduzierter Bewegung leuchtet sie). Der Schritt ergibt sich aus dem Zustand:
   Schritt 1: Hochspannung einschalten. Schritt 2: Platten einschalten, obere Platte +.
   Schritt 3: Polung tauschen. Schritt 4: Kathodenmetall wechseln, bis drei Metalle beobachtet
   sind. Danach, falls angeboten: Zusatz Vergleichsstrahl. Der Vergleichsstrahl bleibt mit
   Führung gesperrt, bis die Messung vollständig ist (Mess-Sperre; das Restgas muss dafür nicht
-  gewechselt werden). Die Karte „nächster Schritt“ unter der Röhre ist mit Führung ausgeblendet.
+  gewechselt werden).
   Die Führung kommt ohne den Feldbegriff aus (nur Platten, Plus, Minus, Fleck, Strahl), nennt
-  die Gesetzmäßigkeit nicht und fragt keine Vermutung ab. Ohne Führung bleibt die Sim unverändert.
+  die Gesetzmäßigkeit nicht und fragt keine Vermutung ab. Ohne Führung zeigt die Auftragszeile nur den nächsten Auftrag.
   Gleiche Wörter: Mit Führung heißt es in der ganzen Sim „Platten“ (Bild, Stufe 2, Hinweise,
-  Kopfzeile, aria-label), ohne Führung „Ablenkplatten“ (Fachwort im Unterricht). Die Wörter
+  Auftragszeile, aria-label), ohne Führung „Ablenkplatten“ (Fachwort im Unterricht). Die Wörter
   wechseln mit, wenn die Führung zur Laufzeit ein- oder ausgeschaltet wird (Funktion woerter()).
   In niedrigen Fenstern (ab 700 px Breite, bis 700 px Höhe) stehen Röhre und Karten nebeneinander;
   mit Führung bleibt die Röhre beim Rollen unter dem Kasten stehen, so dass Leuchtfleck, Skala und
@@ -86,7 +86,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     --surface2: #242736;
     --border: #2e3347;
     --text: #e8eaf0;
-    --muted: #7b82a0;
+    --muted: #a9b0ca;
     --blue: #4a9eff;
     --blue-dim: #1e3a5f;
     --yellow: #f5c842;
@@ -131,8 +131,8 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   .label-tag {
     display: inline-block;
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.12em;
+    font-size: 14px;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--blue);
     background: var(--blue-dim);
@@ -143,10 +143,10 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   }
 
   h1 { font-size: 21px; font-weight: 600; line-height: 1.25; }
-  .subtitle { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+  .subtitle { font-size: 14px; color: var(--muted); margin-top: 2px; }
 
   .hint {
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--muted);
     line-height: 1.5;
     margin-top: 4px;
@@ -196,11 +196,11 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   .schirm { fill: #1d2620; stroke: #34443a; stroke-width: 1; transition: fill 0.4s; }
   svg.an .schirm { fill: #23452f; }
 
-  .beschriftung { fill: var(--text); font-size: 13px; font-weight: 600; }
-  .klein { fill: var(--muted); font-size: 11px; }
-  .quelle-text { fill: var(--text); font-size: 11.5px; }
-  .skala-titel { font-size: 9.5px; }
-  .skala-zahl { fill: var(--muted); font-size: 10px; font-family: var(--mono) !important; }
+  .beschriftung { fill: var(--text); --g: 14px; font-weight: 600; }
+  .klein { fill: var(--muted); --g: 14px; }
+  .quelle-text { fill: var(--text); --g: 14px; }
+  .skala-titel { --g: 14px; }
+  .skala-zahl { fill: var(--muted); --g: 14px; font-family: var(--mono) !important; }
   .fuehrung { stroke: var(--muted); stroke-width: 1; opacity: 0.6; }
   .strich { stroke: #8fa59a; stroke-width: 1; }
 
@@ -239,8 +239,6 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   .anzeige-zeile[hidden] { display: none; }
 
   /* NÄCHSTER SCHRITT */
-  .schritt { padding: 12px 16px 14px; }
-  .schritt-text { font-size: 13px; color: var(--muted); line-height: 1.45; }
 
   /* TASTEN */
   .taste {
@@ -249,7 +247,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     border-radius: 8px;
     border: 1.5px solid var(--border);
     background: var(--surface2);
-    font-size: 13.5px;
+    font-size: 14px;
     font-weight: 500;
     line-height: 1.25;
     cursor: pointer;
@@ -270,15 +268,15 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   .stufe.gesperrt .stufe-inhalt { opacity: 0.35; pointer-events: none; }
   .stufe-kopf { display: flex; align-items: baseline; gap: 8px; }
   .stufe-nr {
-    font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--blue);
+    font-family: var(--mono); font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--blue);
   }
   .stufe-name { font-size: 15px; font-weight: 600; }
-  .stufe-hinweis { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .stufe-hinweis { font-size: 14px; color: var(--muted); line-height: 1.4; }
   .stufe-hinweis:empty { display: none; }
   .stufe-inhalt { display: flex; flex-direction: column; gap: 6px; }
   .reihe { display: flex; flex-wrap: wrap; gap: 6px; }
   .reihe .taste { flex: 1 1 auto; }
-  .unterzeile { font-size: 11.5px; color: var(--muted); font-family: var(--mono); letter-spacing: 0.05em; text-transform: uppercase; }
+  .unterzeile { font-size: 14px; color: var(--muted); font-family: var(--mono); letter-spacing: 0.05em; text-transform: uppercase; }
 
   /* Kippschalter (wie die Schalterkarten im Gold-Beispiel) */
   .schalter {
@@ -301,15 +299,11 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   .schalter.vgl.aktiv .kipp { background: rgba(255,159,67,0.2); border-color: var(--vergleich); }
   .schalter.vgl.aktiv .knopf { background: var(--vergleich); }
   .schalter-text { font-size: 14px; font-weight: 500; line-height: 1.3; }
-  .schalter-zustand { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-left: auto; }
+  .schalter-zustand { font-family: var(--mono); font-size: 14px; color: var(--muted); margin-left: auto; }
 
-  /* Schieberegler Plattenspannung */
-  .regler { width: 100%; height: 28px; accent-color: var(--blue); cursor: pointer; }
-  .regler:disabled { opacity: 0.38; cursor: default; }
-  .regler-marken { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); padding: 0 2px; }
-  .regler-marken span.an { color: var(--text); font-weight: 600; }
+  .reihe.spannungen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
-  .legende { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--muted); }
+  .legende { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; color: var(--muted); }
   .legende span { display: flex; align-items: center; gap: 8px; }
   .linie { width: 26px; height: 0; border-top: 3px solid var(--strahl); flex-shrink: 0; }
   .linie.vgl { border-top: 3px dashed var(--vergleich); }
@@ -318,18 +312,18 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   .table-wrap { overflow-x: auto; }
   .table-header {
     padding: 12px 16px 9px;
-    font-size: 12px; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    font-size: 14px; font-family: var(--mono); letter-spacing: 0.04em; text-transform: uppercase;
     color: var(--muted); border-bottom: 1px solid var(--border);
   }
   table { width: 100%; border-collapse: collapse; }
   thead th {
-    padding: 9px 10px; text-align: left; font-size: 11.5px; font-family: var(--mono); font-weight: 500;
+    padding: 9px 10px; text-align: left; font-size: 14px; font-family: var(--mono); font-weight: 500;
     letter-spacing: 0.04em; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface2);
   }
   tbody tr.current-row { background: rgba(245,200,66,0.07); }
   tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
-  td { padding: 9px 10px; font-size: 13px; line-height: 1.4; vertical-align: top; }
-  td .voll { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  td { padding: 9px 10px; font-size: 14px; line-height: 1.4; vertical-align: top; }
+  td .voll { display: block; font-size: 14px; color: var(--muted); margin-top: 2px; }
   td.leer { color: var(--muted); text-align: left !important; }
   .row-indicator {
     display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--yellow);
@@ -340,27 +334,14 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   /* WAS ICH JETZT WEISS */
   .wissen { padding: 14px 16px 16px; }
   .wissen h2 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
-  .wissen p.klein-text { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+  .wissen p.klein-text { font-size: 14px; color: var(--muted); margin-bottom: 10px; }
   .wissen ol { padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5; }
 
-  /* FÜHRUNG (nur mit fuehrung=1 oder der Vorgabe aus dem Spiel) */
-  .fuehrung-kasten {
-    position: -webkit-sticky;
-    position: sticky;
-    top: 8px;
-    z-index: 5;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 10px 14px;
-    background: #2b2817;
-    border: 1.5px solid var(--yellow);
-    border-radius: var(--radius);
-    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
-  }
-  .fuehrung-kasten[hidden] { display: none; }
-  .fuehrung-teil { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
-  .fuehrung-text { font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); }
+  /* AUFTRAGSZEILE (Kasten der Führung): steht immer da. Mit fuehrung=1 oder der Vorgabe aus dem
+     Spiel kommt die Zeile mit dem Schritt dazu. Aussehen: .auftrag */
+  .fuehrung-kasten { display: flex; flex-direction: column; gap: 3px; }
+  .fuehrung-teil { font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--yellow); }
+  .fuehrung-teil[hidden] { display: none; }
 
   .blinkt {
     border-color: var(--yellow) !important;
@@ -372,7 +353,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   }
 
   /* Mit Führung: Röhre und Karten rollen unter den Kasten, nicht dahinter. */
-  .fuehrung-an .szene, .fuehrung-an .stufe { scroll-margin: calc(var(--fuehrung-hoehe, 90px) + 20px) 0 16px; }
+  .szene, .stufe { scroll-margin: calc(var(--fuehrung-hoehe, 90px) + 20px) 0 16px; }
 
   /* Vorgabe vergleich: false blendet die Zusatzkarte aus, restgaswahl: false alles zum Restgas. */
   .stufe[hidden] { display: none; }
@@ -392,18 +373,15 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     body { padding-left: 10px; padding-right: 10px; }
     .sim { grid-template-columns: minmax(0, 1.7fr) minmax(296px, 1fr); gap: 10px; }
     .szene { padding: 8px 4px 6px; }
-    .beschriftung { font-size: 16.5px; }
-    .klein { font-size: 14.5px; }
-    .quelle-text { font-size: 14px; }
-    .skala-zahl { font-size: 13.5px; }
-    .skala-titel { font-size: 13px; }
-    .text-anode { transform: translate(22px, 3px); }
-    .text-gas { transform: translate(-26px, 0); }
-    .text-schirm { transform: translate(0, -5px); }
+    .beschriftung { --g: 16.5px; }
+    .klein { --g: 14.5px; }
+    .quelle-text { --g: 14px; }
+    .skala-zahl { --g: 14px; }
+    .skala-titel { --g: 14px; }
     .stufe { padding: 8px 12px 10px; }
     .stufe-nr { white-space: nowrap; }
     .stufe-zeile .schalter { min-width: 112px; }
-    .stufe .taste { font-size: 13px; padding: 8px 5px; }
+    .stufe .taste { font-size: 14px; padding: 8px 5px; }
     .reihe.polung { grid-template-columns: 0.42fr 1fr 1fr; }
   }
 
@@ -422,6 +400,58 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     * { transition: none !important; }
     .blinkt { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7); }
   }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    width: 100%;
+    position: -webkit-sticky;
+    position: sticky;
+    top: 6px;
+    z-index: 20;
+    padding: 12px 16px;
+    background: #2b2817;
+    border: 1.5px solid #f5c842;
+    color: #e8eaf0;
+    border-radius: 12px;
+    font-size: 20px;
+    font-weight: 650;
+    line-height: 1.3;
+    text-align: left;
+    text-wrap: balance;
+  }
+  @media (max-width: 699px) { .auftrag { font-size: 19px; padding: 10px 14px; } }
+  @media (min-width: 700px) and (min-height: 701px) { .auftrag { font-size: 22px; } }
+  @media (min-width: 700px) and (max-height: 700px) { .auftrag { padding: 8px 14px; } }
+  /* Gelbe Umrandung blinkt leicht, im selben Takt wie die nächste Taste der Führung */
+  .auftrag { animation: auftrag-blink 1.1s ease-in-out infinite; }
+  @keyframes auftrag-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0), 0 6px 18px rgba(0,0,0,0.5); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .auftrag { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  button:disabled { opacity: 0.45; cursor: default; }
+
+  /* Beschriftungen in normaler Schrift: schmaler und auf Abstand besser lesbar */
+  .card-label, .table-header, thead th, .thermo-titel, .reset, svg text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    letter-spacing: 0 !important;
+  }
+  .card-label, .table-header, .thermo-titel { text-transform: none; }
+  .reset { color: var(--text); }
+
+  /* Schrift in den Zeichnungen: --g ist die Größe in der Zeichnung, --mass der Maßstab.
+     So steht jede Beschriftung mit mindestens 14 px auf dem Schirm. */
+  svg text { font-size: max(var(--g, 13px), calc(var(--kleinst, 14px) * var(--mass, 1))); }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knappere Auftragszeile */
+  @media (min-width: 700px) and (max-height: 760px) { .auftrag { font-size: 18px; padding: 7px 14px; } }
+  .label-tag, .stufe-nr, .unterzeile, .table-header, thead th, .schalter-zustand, .box-titel, .raster-titel, .zahl-name, svg text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    letter-spacing: 0 !important; text-transform: none !important;
+  }
+  @media (max-width: 560px) { svg text { --kleinst: 11px; } }
 </style>
 </head>
 <body>
@@ -431,13 +461,12 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   <div class="label-tag">Chemie · Atombau</div>
   <h1>Kathodenstrahlröhre</h1>
   <p class="subtitle">Was kommt da aus der Kathode?</p>
-  <p class="hint">Antippen zum Schalten. Reihenfolge: Hochspannung → Ablenkplatten → Material → Vergleich.</p>
 </header>
 
 <main class="sim">
   <div class="spalte">
     <div class="card szene">
-      <svg id="roehre" viewBox="0 0 660 340" role="img"
+      <svg id="roehre" viewBox="0 -14 660 354" role="img"
            aria-label="Luftleere Glasröhre mit Kathode, Anode, Ablenkplatten und Leuchtschirm mit Skala">
         <defs>
           <radialGradient id="fleckVerlauf" cx="50%" cy="50%" r="50%">
@@ -448,13 +477,13 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
         </defs>
 
         <!-- Hochspannungsquelle mit Zuleitungen -->
-        <polyline class="leitung" points="55,122 55,70 130,70"/>
-        <polyline class="leitung" points="113,122 113,100 250,100 250,70 230,70"/>
-        <rect x="130" y="56" width="100" height="28" rx="5" fill="#1a1d26" stroke="#2e3347" stroke-width="1.5"/>
-        <text x="180" y="74" text-anchor="middle" class="klein quelle-text">Hochspannung</text>
-        <text x="122" y="64" text-anchor="middle" class="beschriftung" style="fill:#4a9eff">−</text>
-        <text x="240" y="64" text-anchor="middle" class="beschriftung" style="fill:#e74c3c">+</text>
-        <text x="420" y="28" text-anchor="middle" class="klein text-gas restgas-teil">Restgas in der Röhre: <tspan id="gasText" style="fill:#e8eaf0">Luft</tspan></text>
+        <polyline class="leitung" points="55,122 55,70 112,70"/>
+        <polyline class="leitung" points="113,122 113,100 264,100 264,70 248,70"/>
+        <rect x="112" y="55" width="136" height="30" rx="5" fill="#1a1d26" stroke="#2e3347" stroke-width="1.5"/>
+        <text x="180" y="76" text-anchor="middle" class="klein quelle-text">Hochspannung</text>
+        <text x="102" y="62" text-anchor="middle" class="beschriftung" style="fill:#4a9eff">−</text>
+        <text x="258" y="62" text-anchor="middle" class="beschriftung" style="fill:#e74c3c">+</text>
+        <text x="385" y="26" text-anchor="middle" class="klein restgas-teil">Restgas in der Röhre:<tspan id="gasText" x="385" dy="21" style="fill:#e8eaf0">Luft</tspan></text>
 
         <!-- Glasröhre (luftleer gepumpt, nur wenig Restgas) -->
         <path class="glas" d="M60,115 L330,115 L560,40 Q610,40 610,85 L610,215 Q610,260 560,260 L330,185 L60,185 Q30,185 30,150 Q30,115 60,115 Z"/>
@@ -468,12 +497,12 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
         <rect id="platteOben" class="platte" x="190" y="124" width="110" height="6" rx="2"/>
         <rect id="platteUnten" class="platte" x="190" y="170" width="110" height="6" rx="2"/>
         <g id="polOben" class="pol">
-          <circle cx="179" cy="127" r="8" fill="#1a1d26" stroke="currentColor" stroke-width="1.5"/>
-          <text id="polObenText" x="179" y="131.5" text-anchor="middle" class="beschriftung" style="font-size:13px">+</text>
+          <circle cx="179" cy="127" r="10" fill="#1a1d26" stroke="currentColor" stroke-width="1.5"/>
+          <text id="polObenText" x="179" y="132.5" text-anchor="middle" class="beschriftung" style="--g:17px;--kleinst:10px">+</text>
         </g>
         <g id="polUnten" class="pol">
-          <circle cx="179" cy="173" r="8" fill="#1a1d26" stroke="currentColor" stroke-width="1.5"/>
-          <text id="polUntenText" x="179" y="177.5" text-anchor="middle" class="beschriftung" style="font-size:13px">−</text>
+          <circle cx="179" cy="173" r="10" fill="#1a1d26" stroke="currentColor" stroke-width="1.5"/>
+          <text id="polUntenText" x="179" y="178.5" text-anchor="middle" class="beschriftung" style="--g:17px;--kleinst:10px">−</text>
         </g>
 
         <!-- Leuchtschirm mit Skala (1 Teilstrich = 12 Einheiten) -->
@@ -499,20 +528,20 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
             <line x1="580" y1="298" x2="592" y2="298" class="strich" style="stroke-width:1.5"/>
             <circle id="lupeFleck" cx="600" cy="298" r="5" fill="#ff9f43"/>
           </g>
-          <text x="562" y="293" text-anchor="end" class="klein" style="fill:#ff9f43">Lupe: Mitte des Schirms</text>
+          <text x="562" y="288" text-anchor="end" class="klein" style="fill:#ff9f43">Lupe: Mitte des Schirms</text>
           <text x="562" y="308" text-anchor="end" class="klein">stark vergrößert</text>
         </g>
 
         <!-- Beschriftungen -->
-        <line x1="54" y1="180" x2="54" y2="194" class="fuehrung"/>
-        <text x="50" y="208" text-anchor="middle" class="beschriftung">Kathode (−)</text>
-        <text id="kathodeStoff" x="50" y="223" text-anchor="middle" class="klein">aus Eisen</text>
-        <line x1="113" y1="180" x2="113" y2="215" class="fuehrung"/>
-        <text x="122" y="230" text-anchor="middle" class="beschriftung text-anode">Anode (+)</text>
+        <line x1="54" y1="180" x2="54" y2="220" class="fuehrung"/>
+        <text x="6" y="238" class="beschriftung">Kathode (−)</text>
+        <text id="kathodeStoff" x="6" y="259" class="klein">aus Eisen</text>
+        <line x1="113" y1="180" x2="113" y2="192" class="fuehrung"/>
+        <text x="88" y="209" class="beschriftung">Anode (+)</text>
         <line x1="245" y1="178" x2="245" y2="194" class="fuehrung"/>
-        <text x="245" y="208" text-anchor="middle" class="beschriftung" id="plattenText">Ablenkplatten</text>
-        <text x="585" y="26" text-anchor="middle" class="beschriftung text-schirm">Leuchtschirm</text>
-        <text x="657" y="40" text-anchor="end" class="klein skala-titel">Teilstriche</text>
+        <text x="269" y="209" text-anchor="middle" class="beschriftung" id="plattenText">Ablenkplatten</text>
+        <text x="585" y="6" text-anchor="middle" class="beschriftung">Leuchtschirm</text>
+        <text x="657" y="27" text-anchor="end" class="klein skala-titel">Teilstriche</text>
       </svg>
     </div>
 
@@ -521,9 +550,6 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
       <div class="anzeige-zeile an" id="anzeigeVgl" hidden><span class="punkt vgl"></span><span id="anzeigeVglText"></span></div>
     </div>
 
-    <div class="card schritt" aria-live="polite">
-      <p class="schritt-text" id="schrittText"></p>
-    </div>
   </div>
 
   <div class="spalte">
@@ -543,12 +569,15 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
       <div class="stufe-inhalt">
         <div class="reihe polung">
           <button type="button" class="taste" data-platten="aus">aus</button>
-          <button type="button" class="taste" data-platten="obenPlus">obere Platte +,<br>untere −</button>
-          <button type="button" class="taste" data-platten="obenMinus">obere Platte −,<br>untere +</button>
+          <button type="button" class="taste" data-platten="obenPlus">obere Platte&nbsp;+,<br>untere −</button>
+          <button type="button" class="taste" data-platten="obenMinus">obere Platte&nbsp;−,<br>untere +</button>
         </div>
         <span class="unterzeile">Plattenspannung</span>
-        <input type="range" class="regler" id="regler" min="1" max="3" step="1" value="2" aria-label="Plattenspannung">
-        <div class="regler-marken" id="reglerMarken"><span>klein</span><span>mittel</span><span>groß</span></div>
+        <div class="reihe spannungen">
+          <button type="button" class="taste" data-spannung="1">klein</button>
+          <button type="button" class="taste" data-spannung="2">mittel</button>
+          <button type="button" class="taste" data-spannung="3">groß</button>
+        </div>
       </div>
     </section>
 
@@ -823,8 +852,6 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     $('name2').textContent = p;
     $('name3').textContent = restgasWahl ? 'Kathodenmaterial' : 'Metall der Kathode';
     svg.setAttribute('aria-label', `Luftleere Glasröhre mit Kathode, Anode, ${p} und Leuchtschirm mit Skala`);
-    document.querySelector('.kopf .hint').textContent = `Antippen zum Schalten. Reihenfolge: Hochspannung → ${p} → `
-      + (restgasWahl ? 'Material' : 'Metall der Kathode') + (vergleichAngebot ? ' → Vergleich.' : '.');
   }
 
   function naechsterSchritt() {
@@ -889,12 +916,12 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
       b.setAttribute('aria-pressed', z.platten === w);
       b.disabled = s2aus;
     });
-    const regler = $('regler');
-    const reglerWert = z.stufe;
-    regler.value = reglerWert;
-    regler.disabled = s2aus || z.platten === 'aus';
-    regler.setAttribute('aria-valuetext', STUFEN[reglerWert]);
-    [...$('reglerMarken').children].forEach((s, i) => s.classList.toggle('an', i + 1 === reglerWert));
+    document.querySelectorAll('[data-spannung]').forEach(b => {
+      const w = Number(b.dataset.spannung);
+      b.classList.toggle('aktiv', z.stufe === w);
+      b.setAttribute('aria-pressed', z.stufe === w);
+      b.disabled = s2aus || z.platten === 'aus';
+    });
 
     // Stufe 3
     $('stufe3').classList.toggle('gesperrt', !frei.s3);
@@ -924,8 +951,6 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     vgl.setAttribute('aria-pressed', z.vergleich);
     vgl.disabled = !s4frei || !z.hv || (z.platten === 'aus' && !z.vergleich);
 
-    // Nächster Schritt
-    $('schrittText').textContent = naechsterSchritt();
     $('tasteZurueck').disabled = amAnfang();
 
     tabelleZeichnen();
@@ -938,7 +963,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     const tb = $('tabelle');
     const sichtbar = restgasWahl ? zeilen : zeilen.filter(r => r.art !== 'gas');
     if (!sichtbar.length) {
-      tb.innerHTML = '<tr><td colspan="2" class="leer">Noch keine Einträge – schalte die Hochspannung ein.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="2" class="leer">Noch keine Einträge.</td></tr>';
       return;
     }
     tb.innerHTML = sichtbar.map((r, i) => `
@@ -1080,8 +1105,8 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   /* =====================================================================
      FUEHRUNG — Beschreibung im Dateikopf.
      Der nächste Schritt folgt aus dem Zustand: { teil, text, blink: [Tasten] }.
-     Ohne fuehrung=1 und ohne Vorgabe aus dem Spiel entsteht kein Element und
-     nichts blinkt.
+     Der Kasten ist die Auftragszeile und steht immer da. Ohne fuehrung=1 und ohne
+     Vorgabe aus dem Spiel zeigt er nur den nächsten Auftrag; Tasten blinken dann nicht.
      ===================================================================== */
   var FUEHRUNG = (function () {
     var ROLL_MS = 2200;   // Zeit zum Beobachten, bevor die Seite zur nächsten Taste rollt
@@ -1093,11 +1118,13 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
 
     function baue() {
       kasten = document.createElement('div');
-      kasten.className = 'fuehrung-kasten';
+      kasten.className = 'auftrag fuehrung-kasten';
+      kasten.id = 'auftrag';
       kasten.setAttribute('role', 'status');
       kasten.setAttribute('aria-live', 'polite');
       teilEl = document.createElement('span');
       teilEl.className = 'fuehrung-teil';
+      teilEl.hidden = true;
       textEl = document.createElement('span');
       textEl.className = 'fuehrung-text';
       kasten.appendChild(teilEl);
@@ -1112,7 +1139,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
       window.addEventListener('resize', hoehe);
     }
 
-    function hoehe() { if (an) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
+    function hoehe() { if (kasten) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
 
     function rolle() {
       if (!rollZiel || !rollFaellig || zeigerUnten) return;
@@ -1136,6 +1163,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     }
 
     function schritt() {
+      if (!an) return { teil: '', text: naechsterSchritt(), blink: [] };
       const z = zustand;
       const hv = $('schalterHv');
       const pol = p => document.querySelector('[data-platten="' + p + '"]');
@@ -1174,11 +1202,13 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     }
 
     function zeichne() {
-      if (!an) return;
+      if (!kasten) return;
       var s = schritt();
+      teilEl.hidden = !an;
       if (teilEl.textContent !== s.teil) teilEl.textContent = s.teil;
       if (textEl.textContent !== s.text) textEl.textContent = s.text;
       hoehe();
+      if (!an) return;                 // ohne Führung: nur der Auftrag, nichts blinkt an den Tasten
       var neu = s.blink;
       blinkend.forEach(function (t) { if (neu.indexOf(t) < 0) t.classList.remove('blinkt'); });
       neu.forEach(function (t) { if (blinkend.indexOf(t) < 0) t.classList.add('blinkt'); });
@@ -1192,14 +1222,11 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
       if (wert === an) return;
       an = wert;
       document.body.classList.toggle('fuehrung-an', an);
-      document.querySelector('.card.schritt').hidden = an;   // der Kasten ersetzt die Karte „nächster Schritt“
+      if (!kasten) baue();
       if (an) {
-        if (!kasten) baue();
-        kasten.hidden = false;
         ersterSchritt = true;
         if (!messungVoll()) zustand.vergleich = false;        // Mess-Sperre gilt ab jetzt
       } else {
-        kasten.hidden = true;
         blinkend.forEach(function (t) { t.classList.remove('blinkt'); });
         blinkend = [];
         rollZiel = null;
@@ -1212,7 +1239,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
       an: function () { return an; },
       zeichne: zeichne,
       setze: setze,
-      start: function () { if (parameter) setze(true); }
+      start: function () { if (!kasten) baue(); if (parameter) setze(true); else zeichnen(); }
     };
   })();
 
@@ -1265,7 +1292,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
     b.addEventListener('click', () => aendern('kathode', b.dataset.kathode)));
   document.querySelectorAll('[data-gas]').forEach(b =>
     b.addEventListener('click', () => aendern('gas', b.dataset.gas)));
-  $('regler').addEventListener('change', e => aendern('spannung', Number(e.target.value)));
+  document.querySelectorAll('[data-spannung]').forEach(b => b.addEventListener('click', () => aendern('spannung', Number(b.dataset.spannung))));
   $('tasteZurueck').addEventListener('click', zuruecksetzen);
 
   skalaZeichnen();
@@ -1273,6 +1300,22 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   zeichnen();
   BRUECKE.start();
   FUEHRUNG.start();
+</script>
+<script>
+/* Maßstab der Zeichnungen für die Schriftgröße (siehe --mass im Stil) */
+(function () {
+  'use strict';
+  function messen(svg) {
+    var b = svg.getBoundingClientRect().width;
+    if (b > 0) svg.style.setProperty('--mass', (svg.viewBox.baseVal.width / b).toFixed(3));
+  }
+  var alle = document.querySelectorAll('svg[viewBox]');
+  for (var i = 0; i < alle.length; i++) messen(alle[i]);
+  if (window.ResizeObserver) {
+    var wache = new ResizeObserver(function (e) { e.forEach(function (x) { messen(x.target); }); });
+    for (var j = 0; j < alle.length; j++) wache.observe(alle[j]);
+  }
+})();
 </script>
 <!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
 <p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>

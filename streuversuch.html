@@ -61,7 +61,7 @@ Spiel an Sim
 
 FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   Eingeschaltet durch die Vorgabe fuehrung: true oder, auch ohne Spiel, durch den
-  URL-Parameter fuehrung=1. Ein Kasten über der Sim nennt den nächsten Schritt, die passende
+  URL-Parameter fuehrung=1. Die Auftragszeile über der Sim zeigt dann auch, welcher Schritt dran ist, die passende
   Taste blinkt (bei reduzierter Bewegung leuchtet sie). Der Schritt ergibt sich aus dem Zustand:
   Schritt 1: Quelle öffnen, Schirm auf 15°, zählen (bis kleiner_winkel).
   Schritt 2: Schirm auf 60°, zählen, bei null Blitzen länger zählen (bis stark_abgelenkt; 90° gilt auch).
@@ -69,8 +69,8 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   Schritt 4: Folie heraus, noch einmal zählen (bis ohne_folie; steht der Schirm auf 0°, zuerst auf 60°).
   Danach, falls angeboten: Zusatz „Modelle prüfen“. Dann: „Die Messung ist vollständig.“
   Teil B bleibt mit und ohne Führung gesperrt, bis die Messung vollständig ist (Mess-Sperre).
-  Die Karte „nächster Schritt“ unter dem Aufbau ist mit Führung ausgeblendet. Die Führung nennt
-  die Gesetzmäßigkeit nicht und fragt keine Vermutung ab. Ohne Führung bleibt die Sim unverändert.
+  Die Führung nennt
+  die Gesetzmäßigkeit nicht und fragt keine Vermutung ab. Ohne Führung zeigt die Auftragszeile nur den nächsten Auftrag.
   In niedrigen Fenstern (ab 700 px Breite, bis 700 px Höhe) stehen Aufbau und Karten nebeneinander;
   mit Führung bleiben Aufbau, Lupe und Zähler beim Rollen unter dem Kasten stehen, so dass sie
   zusammen mit der blinkenden Taste zu sehen sind.
@@ -99,7 +99,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
     --surface2: #242736;
     --border: #2e3347;
     --text: #e8eaf0;
-    --muted: #7b82a0;
+    --muted: #a9b0ca;
     --blue: #4a9eff;
     --blue-dim: #1e3a5f;
     --yellow: #f5c842;
@@ -140,8 +140,8 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   .label-tag {
     display: inline-block;
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.12em;
+    font-size: 14px;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--blue);
     background: var(--blue-dim);
@@ -152,10 +152,10 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   }
 
   h1 { font-size: 21px; font-weight: 600; line-height: 1.25; }
-  .subtitle { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+  .subtitle { font-size: 14px; color: var(--muted); margin-top: 2px; }
 
   .hint {
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--muted);
     line-height: 1.5;
     margin-top: 4px;
@@ -192,8 +192,8 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   svg#aufbau { width: 100%; height: auto; display: block; }
   svg#aufbau text { font-family: var(--font); }
 
-  .beschriftung { fill: var(--text); font-size: 13px; font-weight: 600; }
-  .klein { fill: var(--muted); font-size: 11px; }
+  .beschriftung { fill: var(--text); --g: 14px; font-weight: 600; }
+  .klein { fill: var(--muted); --g: 14px; }
 
   .blei { fill: #454d61; stroke: #5d667e; stroke-width: 1.5; }
   .kanal { fill: #0b0d13; }
@@ -217,7 +217,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
 
   .bahn { fill: none; stroke: #343a52; stroke-width: 1.5; stroke-dasharray: 4 5; }
   .marke { stroke: #59607a; stroke-width: 1.5; }
-  .winkel-zahl { fill: var(--muted); font-size: 12px; font-family: var(--mono) !important; }
+  .winkel-zahl { fill: var(--muted); --g: 14px; font-family: var(--mono) !important; }
   .winkel-zahl.aktiv { fill: var(--yellow); font-weight: 700; }
 
   #arm { transform-origin: 300px 175px; transition: transform 0.6s ease; }
@@ -238,7 +238,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   .zahl + .zahl { border-left: 1px solid var(--border); }
   .zahl-wert { font-family: var(--mono); font-size: 24px; font-weight: 600; line-height: 1.2; color: var(--fleck); }
   .zahl-wert.wort { font-family: var(--font); font-size: 15px; line-height: 1.9; }
-  .zahl-name { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+  .zahl-name { font-size: 14px; color: var(--muted); line-height: 1.3; }
 
   /* ANZEIGE */
   .anzeige {
@@ -256,9 +256,6 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   .anzeige.an .punkt { background: var(--fleck); box-shadow: 0 0 8px rgba(157,255,154,0.6); }
 
   /* NÄCHSTER SCHRITT */
-  .schritt { padding: 12px 16px 14px; }
-  .schritt[hidden] { display: none; }
-  .schritt-text { font-size: 13px; color: var(--muted); line-height: 1.45; }
 
   /* TASTEN */
   .taste {
@@ -267,7 +264,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
     border-radius: 8px;
     border: 1.5px solid var(--border);
     background: var(--surface2);
-    font-size: 13.5px;
+    font-size: 14px;
     font-weight: 500;
     line-height: 1.25;
     cursor: pointer;
@@ -290,17 +287,17 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   .stufe.gesperrt .stufe-inhalt { opacity: 0.35; pointer-events: none; }
   .stufe-kopf { display: flex; align-items: baseline; gap: 8px; }
   .stufe-nr {
-    font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--blue);
+    font-family: var(--mono); font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--blue);
   }
   .stufe-name { font-size: 15px; font-weight: 600; }
-  .stufe-hinweis { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .stufe-hinweis { font-size: 14px; color: var(--muted); line-height: 1.4; }
   .stufe-hinweis:empty { display: none; }
   .stufe-zeile .stufe-hinweis { flex-basis: 100%; }
   .stufe-inhalt { display: flex; flex-direction: column; gap: 6px; }
   .reihe { display: flex; flex-wrap: wrap; gap: 6px; }
   .reihe .taste { flex: 1 1 auto; }
   .reihe.drei { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .unterzeile { font-size: 11.5px; color: var(--muted); font-family: var(--mono); letter-spacing: 0.05em; text-transform: uppercase; }
+  .unterzeile { font-size: 14px; color: var(--muted); font-family: var(--mono); letter-spacing: 0.05em; text-transform: uppercase; }
 
   /* Kippschalter (wie die Schalterkarten im Gold-Beispiel) */
   .schalter {
@@ -321,23 +318,23 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   .schalter.aktiv .kipp { background: rgba(245,200,66,0.2); border-color: var(--yellow); }
   .schalter.aktiv .knopf { transform: translateX(26px); background: var(--yellow); }
   .schalter-text { font-size: 14px; font-weight: 500; line-height: 1.3; }
-  .schalter-zustand { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-left: auto; }
+  .schalter-zustand { font-family: var(--mono); font-size: 14px; color: var(--muted); margin-left: auto; }
 
   /* TABELLEN */
   .table-wrap { overflow-x: auto; }
   .table-header {
     padding: 12px 16px 9px;
-    font-size: 12px; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    font-size: 14px; font-family: var(--mono); letter-spacing: 0.04em; text-transform: uppercase;
     color: var(--muted); border-bottom: 1px solid var(--border);
   }
   table { width: 100%; border-collapse: collapse; }
   thead th {
-    padding: 9px 10px; text-align: left; font-size: 11.5px; font-family: var(--mono); font-weight: 500;
+    padding: 9px 10px; text-align: left; font-size: 14px; font-family: var(--mono); font-weight: 500;
     letter-spacing: 0.04em; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface2);
   }
   tbody tr.current-row { background: rgba(245,200,66,0.07); }
   tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
-  td { padding: 9px 10px; font-size: 13.5px; line-height: 1.4; vertical-align: top; }
+  td { padding: 9px 10px; font-size: 14px; line-height: 1.4; vertical-align: top; }
   td.zahl-zelle, th.zahl-zelle { text-align: right; font-variant-numeric: tabular-nums; }
   td.noch-nichts { color: var(--muted); }
   .row-indicator {
@@ -352,33 +349,20 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   .modell[hidden] { display: none; }
   .modell-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
   .modell-kopf svg { width: 260px; max-width: 100%; height: auto; flex-shrink: 0; }
-  .modell-kopf p { flex: 1 1 260px; font-size: 13.5px; line-height: 1.5; }
+  .modell-kopf p { flex: 1 1 260px; font-size: 14px; line-height: 1.5; }
   .modell-kopf p strong { font-weight: 600; }
 
   /* WAS ICH JETZT WEISS */
   .wissen { padding: 14px 16px 16px; }
   .wissen h2 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
-  .wissen p.klein-text { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+  .wissen p.klein-text { font-size: 14px; color: var(--muted); margin-bottom: 10px; }
   .wissen ol { padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5; }
 
-  /* FÜHRUNG (nur mit fuehrung=1 oder der Vorgabe aus dem Spiel) */
-  .fuehrung-kasten {
-    position: -webkit-sticky;
-    position: sticky;
-    top: 8px;
-    z-index: 5;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 10px 14px;
-    background: #2b2817;
-    border: 1.5px solid var(--yellow);
-    border-radius: var(--radius);
-    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
-  }
-  .fuehrung-kasten[hidden] { display: none; }
-  .fuehrung-teil { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
-  .fuehrung-text { font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); }
+  /* AUFTRAGSZEILE (Kasten der Führung): steht immer da. Mit fuehrung=1 oder der Vorgabe aus dem
+     Spiel kommt die Zeile mit dem Schritt dazu. Aussehen: .auftrag */
+  .fuehrung-kasten { display: flex; flex-direction: column; gap: 3px; }
+  .fuehrung-teil { font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--yellow); }
+  .fuehrung-teil[hidden] { display: none; }
 
   .blinkt {
     border-color: var(--yellow) !important;
@@ -390,7 +374,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   }
 
   /* Mit Führung: Aufbau und Karten rollen unter den Kasten, nicht dahinter. */
-  .fuehrung-an .szene, .fuehrung-an .stufe, .fuehrung-an .modell { scroll-margin: calc(var(--fuehrung-hoehe, 90px) + 20px) 0 16px; }
+  .szene, .stufe, .modell { scroll-margin: calc(var(--fuehrung-hoehe, 90px) + 20px) 0 16px; }
 
   /* Niedriges Fenster mit Führung: Aufbau, Lupe und Zähler bleiben beim Rollen unter dem Kasten stehen. */
   @media (min-width: 700px) and (max-height: 700px) {
@@ -407,13 +391,13 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
     .sim { grid-template-columns: minmax(0, 1.7fr) minmax(296px, 1fr); gap: 10px; }
     .spalte { gap: 8px; }
     .szene { padding: 6px 4px 4px; }
-    .beschriftung { font-size: 16.5px; }
-    .klein { font-size: 14.5px; }
-    .winkel-zahl { font-size: 16px; }
+    .beschriftung { --g: 16.5px; }
+    .klein { --g: 14.5px; }
+    .winkel-zahl { --g: 16px; }
     .zaehler { padding: 6px 4px; }
-    .anzeige { padding: 8px 12px; font-size: 13.5px; }
+    .anzeige { padding: 8px 12px; font-size: 14px; }
     .stufe { padding: 8px 12px 10px; gap: 6px; }
-    .stufe .taste { font-size: 13px; padding: 8px 5px; }
+    .stufe .taste { font-size: 14px; padding: 8px 5px; }
     .stufe .taste.start { font-size: 15px; }
   }
 
@@ -421,7 +405,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
     h1 { font-size: 19px; }
     td, th { padding-left: 7px !important; padding-right: 7px !important; }
     .zahl-wert { font-size: 21px; }
-    .zahl-wert.wort { font-size: 13.5px; line-height: 1.9; }
+    .zahl-wert.wort { font-size: 14px; line-height: 1.9; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -429,6 +413,59 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
     * { transition: none !important; }
     .blinkt { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7); }
   }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    width: 100%;
+    position: -webkit-sticky;
+    position: sticky;
+    top: 6px;
+    z-index: 20;
+    padding: 12px 16px;
+    background: #2b2817;
+    border: 1.5px solid #f5c842;
+    color: #e8eaf0;
+    border-radius: 12px;
+    font-size: 20px;
+    font-weight: 650;
+    line-height: 1.3;
+    text-align: left;
+    text-wrap: balance;
+  }
+  @media (max-width: 699px) { .auftrag { font-size: 19px; padding: 10px 14px; } }
+  @media (min-width: 700px) and (min-height: 701px) { .auftrag { font-size: 22px; } }
+  @media (min-width: 700px) and (max-height: 700px) { .auftrag { padding: 8px 14px; } }
+  /* Gelbe Umrandung blinkt leicht, im selben Takt wie die nächste Taste der Führung */
+  .auftrag { animation: auftrag-blink 1.1s ease-in-out infinite; }
+  @keyframes auftrag-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0), 0 6px 18px rgba(0,0,0,0.5); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .auftrag { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  button:disabled { opacity: 0.45; cursor: default; }
+
+  /* Beschriftungen in normaler Schrift: schmaler und auf Abstand besser lesbar */
+  .card-label, .table-header, thead th, .thermo-titel, .reset, svg text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    letter-spacing: 0 !important;
+  }
+  .card-label, .table-header, .thermo-titel { text-transform: none; }
+  .reset { color: var(--text); }
+
+  /* Schrift in den Zeichnungen: --g ist die Größe in der Zeichnung, --mass der Maßstab.
+     So steht jede Beschriftung mit mindestens 14 px auf dem Schirm. */
+  svg text { font-size: max(var(--g, 13px), calc(var(--kleinst, 14px) * var(--mass, 1))); }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knappere Auftragszeile */
+  @media (min-width: 700px) and (max-height: 760px) { .auftrag { font-size: 18px; padding: 7px 14px; } }
+  .label-tag, .regel-marke, .stufe-nr, .unterzeile, .table-header, thead th, .schalter-zustand, .box-titel, .raster-titel, .zahl-name, svg text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    letter-spacing: 0 !important; text-transform: none !important;
+  }
+  .bildtext { padding: 2px 10px 8px; font-size: 14px; line-height: 1.35; color: var(--muted); text-align: center; text-wrap: balance; }
+  @media (max-width: 560px) { svg text { --kleinst: 11px; } }
 </style>
 </head>
 <body>
@@ -438,7 +475,6 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   <div class="label-tag">Chemie · Atombau</div>
   <h1>Streuversuch</h1>
   <p class="subtitle">Was passiert mit den Alphateilchen an der Goldfolie?</p>
-  <p class="hint">Antippen zum Schalten. Reihenfolge: Quelle öffnen → Schirm drehen → Blitze zählen.</p>
 </header>
 
 <main class="sim">
@@ -460,17 +496,17 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
         <circle class="radium" cx="60" cy="175" r="6"/>
         <rect class="verschluss" x="104" y="168" width="6" height="14" rx="1.5"/>
         <text x="69" y="218" text-anchor="middle" class="beschriftung">Radium</text>
-        <text x="69" y="233" text-anchor="middle" class="klein">im Bleiblock</text>
+        <text x="69" y="238" text-anchor="middle" class="klein">im Bleiblock</text>
 
         <!-- Strahl aus Alphateilchen bis zur Folie; was dahinter geschieht, zeigt nur der Schirm -->
         <line class="strahl-schein" x1="112" y1="175" x2="298" y2="175"/>
         <line class="strahl" x1="112" y1="175" x2="298" y2="175"/>
-        <text x="205" y="195" text-anchor="middle" class="klein">Strahl aus Alphateilchen</text>
+        <text x="187" y="201" text-anchor="middle" class="klein">Strahl aus<tspan x="187" dy="20">Alphateilchen</tspan></text>
 
         <!-- Folie im Halter -->
         <rect class="halter" x="296" y="148" width="8" height="54"/>
         <rect class="folie" x="298.5" y="150" width="3" height="50"/>
-        <text id="folieText" x="300" y="218" text-anchor="middle" class="beschriftung">Goldfolie</text>
+        <text id="folieText" x="306" y="221" text-anchor="middle" class="beschriftung">Goldfolie</text>
 
         <!-- Schwenkarm mit Leuchtschirm und Lupe (gezeichnet bei 0°, wird gedreht) -->
         <g id="arm">
@@ -481,14 +517,13 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
         </g>
 
         <!-- Blick durch die Lupe auf den Leuchtschirm -->
-        <text x="565" y="148" text-anchor="middle" class="beschriftung">Blick durch die Lupe</text>
+        <text x="565" y="127" text-anchor="middle" class="beschriftung">Blick durch<tspan x="565" dy="21">die Lupe</tspan></text>
         <circle class="lupe-glas" cx="565" cy="235" r="77"/>
         <g id="blitze" clip-path="url(#lupeRand)"></g>
         <text id="lupeStatus" x="565" y="326" text-anchor="middle" class="klein">dunkel</text>
 
-        <text x="30" y="296" class="klein">Blick von oben · dunkler Raum</text>
-        <text x="30" y="312" class="klein">Versuch von Geiger und Marsden, 1909</text>
       </svg>
+      <p class="bildtext">Blick von oben · dunkler Raum · Versuch von Geiger und Marsden, 1909</p>
     </div>
 
     <div class="card zaehler">
@@ -501,9 +536,6 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
       <span class="punkt"></span><span id="anzeigeText">Quelle geschlossen – der Schirm bleibt dunkel</span>
     </div>
 
-    <div class="card schritt" aria-live="polite">
-      <p class="schritt-text" id="schrittText"></p>
-    </div>
   </div>
 
   <div class="spalte bedienung">
@@ -845,7 +877,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
     const z = zustand;
     if (!z.quelle && !zeilen.length) return 'Öffne zuerst die Quelle.';
     if (!z.quelle) return 'Öffne die Quelle wieder, um weiterzuzählen.';
-    if (!zeilen.some(r => !r.dauer)) return 'Drehe den Schirm auf einen Winkel ab 15° und starte eine Zählung.';
+    if (!zeilen.some(r => !r.dauer)) return z.winkel >= 15 ? 'Starte eine Zählung.' : 'Drehe den Schirm auf einen Winkel ab 15° und starte eine Zählung.';
     if (!(erreicht.klein && erreicht.stark && erreicht.zurueck)) {
       return 'Zähle mit Folie bei kleinen und bei großen Winkeln. Kommt wenig an, hilft eine längere Zählzeit.';
     }
@@ -943,8 +975,6 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
     mo.disabled = !voll;
     $('modellKarte').hidden = !(modellAngebot && modellOffen);
 
-    // Nächster Schritt
-    $('schrittText').textContent = naechsterSchritt();
     $('tasteZurueck').disabled = amAnfang();
 
     zaehlerZeichnen();
@@ -958,7 +988,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   function tabelleZeichnen() {
     const tb = $('tabelle');
     if (!zeilen.length) {
-      tb.innerHTML = '<tr><td colspan="5" class="noch-nichts">Noch keine Einträge – öffne die Quelle.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="5" class="noch-nichts">Noch keine Einträge.</td></tr>';
       return;
     }
     tb.innerHTML = zeilen.map((r, i) => `
@@ -1079,8 +1109,8 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   /* =====================================================================
      FUEHRUNG — Beschreibung im Dateikopf.
      Der nächste Schritt folgt aus dem Zustand: { teil, text, blink: [Tasten] }.
-     Ohne fuehrung=1 und ohne Vorgabe aus dem Spiel entsteht kein Element und
-     nichts blinkt.
+     Der Kasten ist die Auftragszeile und steht immer da. Ohne fuehrung=1 und ohne
+     Vorgabe aus dem Spiel zeigt er nur den nächsten Auftrag; Tasten blinken dann nicht.
      ===================================================================== */
   var FUEHRUNG = (function () {
     var ROLL_MS = 2200;   // Zeit zum Beobachten, bevor die Seite zur nächsten Taste rollt
@@ -1092,11 +1122,13 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
 
     function baue() {
       kasten = document.createElement('div');
-      kasten.className = 'fuehrung-kasten';
+      kasten.className = 'auftrag fuehrung-kasten';
+      kasten.id = 'auftrag';
       kasten.setAttribute('role', 'status');
       kasten.setAttribute('aria-live', 'polite');
       teilEl = document.createElement('span');
       teilEl.className = 'fuehrung-teil';
+      teilEl.hidden = true;
       textEl = document.createElement('span');
       textEl.className = 'fuehrung-text';
       kasten.appendChild(teilEl);
@@ -1111,7 +1143,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
       window.addEventListener('resize', hoehe);
     }
 
-    function hoehe() { if (an) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
+    function hoehe() { if (kasten) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
 
     function rolle() {
       if (!rollZiel || !rollFaellig || zeigerUnten) return;
@@ -1135,6 +1167,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
     }
 
     function schritt() {
+      if (!an) return { teil: '', text: lauf ? 'Die Zählung läuft. Schau durch die Lupe.' : naechsterSchritt(), blink: [] };
       const z = zustand;
       const q = $('schalterQuelle'), start = $('tasteStart');
       const wk = w => document.querySelector('[data-winkel="' + w + '"]');
@@ -1182,11 +1215,13 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
     }
 
     function zeichne() {
-      if (!an) return;
+      if (!kasten) return;
       var s = schritt();
+      teilEl.hidden = !an;
       if (teilEl.textContent !== s.teil) teilEl.textContent = s.teil;
       if (textEl.textContent !== s.text) textEl.textContent = s.text;
       hoehe();
+      if (!an) return;                 // ohne Führung: nur der Auftrag, nichts blinkt an den Tasten
       var neu = s.blink;
       blinkend.forEach(function (t) { if (neu.indexOf(t) < 0) t.classList.remove('blinkt'); });
       neu.forEach(function (t) { if (blinkend.indexOf(t) < 0) t.classList.add('blinkt'); });
@@ -1200,13 +1235,10 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
       if (wert === an) return;
       an = wert;
       document.body.classList.toggle('fuehrung-an', an);
-      document.querySelector('.card.schritt').hidden = an;   // der Kasten ersetzt die Karte „nächster Schritt“
+      if (!kasten) baue();
       if (an) {
-        if (!kasten) baue();
-        kasten.hidden = false;
         ersterSchritt = true;
       } else {
-        kasten.hidden = true;
         blinkend.forEach(function (t) { t.classList.remove('blinkt'); });
         blinkend = [];
         rollZiel = null;
@@ -1219,7 +1251,7 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
       an: function () { return an; },
       zeichne: zeichne,
       setze: setze,
-      start: function () { if (parameter) setze(true); }
+      start: function () { if (!kasten) baue(); if (parameter) setze(true); else zeichnen(); }
     };
   })();
 
@@ -1285,6 +1317,22 @@ ZAHLENMODELL (nur hier, nie in der Oberfläche)
   setInterval(ruheTakt, RUHE_MS);
   BRUECKE.start();
   FUEHRUNG.start();
+</script>
+<script>
+/* Maßstab der Zeichnungen für die Schriftgröße (siehe --mass im Stil) */
+(function () {
+  'use strict';
+  function messen(svg) {
+    var b = svg.getBoundingClientRect().width;
+    if (b > 0) svg.style.setProperty('--mass', (svg.viewBox.baseVal.width / b).toFixed(3));
+  }
+  var alle = document.querySelectorAll('svg[viewBox]');
+  for (var i = 0; i < alle.length; i++) messen(alle[i]);
+  if (window.ResizeObserver) {
+    var wache = new ResizeObserver(function (e) { e.forEach(function (x) { messen(x.target); }); });
+    for (var j = 0; j < alle.length; j++) wache.observe(alle[j]);
+  }
+})();
 </script>
 <!-- LIZENZ-FUSSZEILE v1: einheitlich in allen Sims (Skill html-simulation); Wortlaut und Link nicht ändern -->
 <p id="lizenz-fuss" style="margin:6px 8px 4px;padding:0;text-align:center;font:12px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:.7"><a href="https://mrhey111.github.io/unterricht-sims/lizenz.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 F. Heyne · CC BY-NC-SA 4.0</a></p>

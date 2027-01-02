@@ -72,7 +72,7 @@ REIHEN
 
 FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   Eingeschaltet durch die Vorgabe fuehrung: true oder, auch ohne Spiel, durch den
-  URL-Parameter fuehrung=1. Ein Kasten über der Sim nennt den nächsten Schritt in höchstens
+  URL-Parameter fuehrung=1. Die Auftragszeile über der Sim zeigt dann auch, welcher Schritt dran ist in höchstens
   zwei kurzen Sätzen. Es blinkt höchstens eine Taste (bei reduzierter Bewegung leuchtet sie),
   und zwar nur die Taste des nächsten Stoffs, „In das Wasser geben“ oder „Weiter“. Der Schritt
   ergibt sich aus dem Zustand:
@@ -83,8 +83,7 @@ FUEHRUNG (Schrittfolge für den Einsatz im Spiel und im Unterricht)
   Fertig:    „Sieh dir Reihenfolge und Tabelle noch einmal an. Tippe dann auf „Weiter“.“
              Reihe probe: „Vergleiche die beiden Zeilen der Tabelle. Tippe dann auf „Weiter“.“
              Ohne Brücke gibt es kein „Weiter“; der zweite Satz entfällt dann.
-  Die Hinweise der Prüfung stehen bei den Einträgen, nicht im Kasten. Die Zeile mit der
-  Bedienung unter der Überschrift ist mit Führung ausgeblendet. Die Führung nennt keine
+  Die Hinweise der Prüfung stehen bei den Einträgen, nicht im Kasten. Die Führung nennt keine
   Beobachtung und keine Reihenfolge und fragt keine Vermutung ab.
   In niedrigen Fenstern (ab 700 px Breite, bis 760 px Höhe) steht die Überschrift in der ersten
   Zeile des Kastens. Schale mit Lupe, die vier Auswahlzeilen, „Prüfen“, Hinweis und Tabelle passen
@@ -131,8 +130,8 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
   Beim ersten Fehler an einem Metall ein allgemeiner Hinweis, danach der Verweis auf die kleinen
   Bilder; die passende Stufe nennt die Sim nie. Stehen alle vier Zeilen fest, folgt der
   Schlusssatz „Ordne jetzt die Metalle.“; die Versuche bleiben bedienbar.
-  Die Auftragszeile oben gibt es in dieser Reihe auch ohne Führung; mit fuehrung=1 steht an ihrer
-  Stelle der Kasten der Führung, und die nächste Taste blinkt.
+  Die Auftragszeile sagt ohne Führung „Wähle ein Metall …“; mit fuehrung=1 nennt sie das Metall,
+  und die nächste Taste blinkt.
   Teile der Seite, die diese Reihe nicht braucht (Auswahl der Reihe, zwei Schalen, Ordnen), sind
   aus der Seite entfernt. Ist die Brücke aktiv, wirkt die Adresse nicht, und die Vorgabe
   reihe: "erdalkali4" wird wie jeder unbekannte Wert übergangen.
@@ -164,7 +163,7 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
     --surface2: #242736;
     --border: #2e3347;
     --text: #e8eaf0;
-    --muted: #7b82a0;
+    --muted: #a9b0ca;
     --blue: #4a9eff;
     --blue-dim: #1e3a5f;
     --yellow: #f5c842;
@@ -202,8 +201,8 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
   .label-tag {
     display: inline-block;
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.12em;
+    font-size: 14px;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--blue);
     background: var(--blue-dim);
@@ -214,8 +213,7 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
   }
 
   h1 { font-size: 21px; font-weight: 600; line-height: 1.25; }
-  .subtitle { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
-  .hint { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-top: 4px; }
+  .subtitle { font-size: 14px; color: var(--muted); margin-top: 2px; }
 
   /* TASTEN */
   .taste {
@@ -271,16 +269,16 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
   }
   .paar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .paar-box { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .paar-name { text-align: center; font-size: 13px; font-weight: 600; line-height: 1.35; min-height: 1.35em; }
+  .paar-name { text-align: center; font-size: 14px; font-weight: 600; line-height: 1.35; min-height: 1.35em; }
 
-  .bildzeile { font-size: 12px; line-height: 1.45; color: var(--muted); text-align: center; text-wrap: balance; }
-  .bildzeile strong { color: var(--rot); font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .bildzeile { font-size: 14px; line-height: 1.45; color: var(--muted); text-align: center; text-wrap: balance; }
+  .bildzeile strong { color: var(--rot); font-size: 14px; font-weight: 700; white-space: nowrap; }
 
   /* EINTRAGEN: vier Auswahlzeilen, Hinweis, „Prüfen“ */
   .eintrag, .ordnen { padding: 8px; display: flex; flex-direction: column; gap: 5px; }
   .zeilen { display: flex; flex-direction: column; gap: 5px; }
   .zeile { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 6px; align-items: center; }
-  .zeile-name { font-size: 13px; color: #9aa1bd; }
+  .zeile-name { font-size: 14px; color: #9aa1bd; }
   .optionen { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
   .opt {
     min-height: 44px;
@@ -288,7 +286,7 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
     border-radius: 8px;
     border: 1.5px solid var(--border);
     background: var(--surface2);
-    font-size: 13.5px;
+    font-size: 14px;
     line-height: 1.2;
     cursor: pointer;
     user-select: none;
@@ -304,7 +302,7 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
     align-items: center;
     justify-content: center;
     min-height: 2.8em;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.4;
     text-align: center;
     color: var(--yellow);
@@ -315,7 +313,7 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
 
   /* ORDNEN: Kasten, Karten, drei Plätze */
   .kasten {
-    font-size: 12.5px;
+    font-size: 14px;
     line-height: 1.4;
     padding: 5px 9px;
     border: 1px solid var(--border);
@@ -362,7 +360,7 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
     pointer-events: none;
     box-shadow: 0 8px 20px rgba(0,0,0,0.55);
   }
-  .skala { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #9aa1bd; padding: 0 4px; }
+  .skala { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: #9aa1bd; padding: 0 4px; }
 
   .ruecksetz-zeile { display: flex; justify-content: flex-end; gap: 8px; }
   .ruecksetz-zeile .haupt, .ruecksetz-zeile .andere { flex: 1 1 auto; }
@@ -372,40 +370,28 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
   .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; }
   thead th {
-    padding: 6px 8px; text-align: left; font-size: 11px; font-family: var(--mono); font-weight: 500;
+    padding: 6px 8px; text-align: left; font-size: 14px; font-family: var(--mono); font-weight: 500;
     letter-spacing: 0.02em; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface2);
   }
   thead th:first-child { border-top-left-radius: var(--radius); }
   thead th:last-child { border-top-right-radius: var(--radius); }
   tbody tr.current-row { background: rgba(245,200,66,0.07); }
   tbody tr:not(:last-child):not(.mit-zusatz) td { border-bottom: 1px solid var(--border); }
-  td { padding: 6px 8px; font-size: 13px; line-height: 1.35; vertical-align: top; height: 2.3em; }
+  td { padding: 6px 8px; font-size: 14px; line-height: 1.35; vertical-align: top; height: 2.3em; }
   td:first-child { white-space: nowrap; font-weight: 600; }
   tr.zusatz td { padding-top: 0; height: auto; color: #b9bfd6; }
-  .vermerk { display: block; padding-left: 12px; font-size: 11px; font-weight: 400; line-height: 1.2; color: var(--muted); }
+  .vermerk { display: block; padding-left: 12px; font-size: 14px; font-weight: 400; line-height: 1.2; color: var(--muted); }
   .row-indicator {
     display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--yellow);
     margin-right: 6px; vertical-align: middle; opacity: 0;
   }
   tbody tr.current-row .row-indicator { opacity: 1; }
 
-  /* FÜHRUNG (nur mit fuehrung=1 oder der Vorgabe aus dem Spiel) */
-  .fuehrung-kasten {
-    position: -webkit-sticky;
-    position: sticky;
-    top: 8px;
-    z-index: 5;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 10px 14px;
-    background: #2b2817;
-    border: 1.5px solid var(--yellow);
-    border-radius: var(--radius);
-    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
-  }
-  .fuehrung-teil { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
-  .fuehrung-text { font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--text); }
+  /* AUFTRAGSZEILE (Kasten der Führung): steht immer da. Mit fuehrung=1 oder der Vorgabe aus dem
+     Spiel kommt die Zeile mit dem Schritt dazu. Aussehen: .auftrag */
+  .fuehrung-kasten { display: flex; flex-direction: column; gap: 3px; }
+  .fuehrung-teil { font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--yellow); }
+  .fuehrung-teil[hidden] { display: none; }
 
   .taste.blinkt {
     border-color: var(--yellow) !important;
@@ -416,9 +402,8 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
     50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6); }
   }
 
-  /* Mit Führung: Der Kasten ersetzt die Bedienzeile; Karten rollen unter den Kasten, nicht dahinter. */
-  .fuehrung-an .hint { display: none; }
-  .fuehrung-an [data-roll] { scroll-margin: calc(var(--fuehrung-hoehe, 70px) + 20px) 0 16px; }
+  /* Karten rollen unter den Kasten, nicht dahinter. */
+  [data-roll] { scroll-margin: calc(var(--fuehrung-hoehe, 70px) + 20px) 0 16px; }
 
   /* Niedriges Fenster (Einblendung im Spiel): knapper Kopf, größeres Bild im Verhältnis zur Höhe,
      dichtere Zeilen. Schale, Auswahlzeilen, „Prüfen“, Hinweis und Tabelle passen zusammen. */
@@ -428,15 +413,15 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
     .seite { gap: 8px; }
     .label-tag { display: none; }
     h1 { font-size: 18px; }
-    .subtitle { font-size: 12.5px; margin-top: 0; }
+    .subtitle { font-size: 14px; margin-top: 0; }
     .fuehrung-an .subtitle { display: none; }
     .sim { gap: 10px; }
     .versuch { gap: 5px; }
     .eintrag, .ordnen, .zeilen { gap: 4px; }
-    .hinweis { font-size: 12.5px; }
-    .bildzeile { font-size: 11.5px; line-height: 1.4; }
-    .bildzeile strong { font-size: 12.5px; }
-    td { padding: 3px 8px; font-size: 12.5px; height: 2.1em; }
+    .hinweis { font-size: 14px; }
+    .bildzeile { font-size: 14px; line-height: 1.4; }
+    .bildzeile strong { font-size: 14px; }
+    td { padding: 3px 8px; font-size: 14px; height: 2.1em; }
     thead th { padding: 3px 8px; }
     .fuehrung-kasten { padding: 8px 14px; }
     .fuehrung-an .sim > .spalte:first-child {
@@ -465,34 +450,14 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
   @media (max-width: 520px) {
     h1 { font-size: 19px; }
     .zeile { grid-template-columns: 64px minmax(0, 1fr); }
-    .opt { font-size: 13px; }
-    .stoffwahl .taste, .karte { font-size: 13px; }
+    .opt { font-size: 14px; }
+    .stoffwahl .taste, .karte { font-size: 14px; }
     td, th { padding-left: 6px !important; padding-right: 6px !important; }
-    .reihenwahl .taste { font-size: 12.5px; padding-left: 4px; padding-right: 4px; }
+    .reihenwahl .taste { font-size: 14px; padding-left: 4px; padding-right: 4px; }
   }
 
   /* REIHE ERDALKALI4: ein Schirm, fünf Stufen mit kleinen Bildern. Alle Regeln gelten nur unter .vier. */
-  .vier .hint { display: none; }
-  .auftrag {
-    position: -webkit-sticky;
-    position: sticky;
-    top: 8px;
-    z-index: 5;
-    padding: 10px 14px;
-    font-size: 18px;
-    font-weight: 600;
-    line-height: 1.35;
-    text-align: center;
-    text-wrap: balance;
-    background: #2b2817;
-    border: 1.5px solid var(--yellow);
-    border-radius: var(--radius);
-    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
-  }
-  .auftrag.schluss, .fuehrung-kasten.schluss { background: #4a4115; }
-  .auftrag.schluss { font-size: 20px; }
-  .vier .fuehrung-text { font-size: 18px; }
-  .vier .schluss .fuehrung-text { font-size: 20px; }
+  .fuehrung-kasten.schluss { background: #4a4115; }
   .vier [data-roll], .vier button { scroll-margin: 92px 0 12px; }     /* nichts rollt unter die Auftragszeile */
   .vier .stoffwahl { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vier .stoffwahl .taste { font-size: 15px; }
@@ -523,7 +488,6 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
     .vier { --bildmax: clamp(170px, calc(100vh - 312px), 460px); }
     .vier td { padding: 2px 8px; height: auto; line-height: 1.3; }
     .vier thead th { padding: 2px 8px; }
-    .vier .auftrag { padding: 6px 12px; top: 6px; }
     /* „Zurücksetzen“ steht hier neben der Tabelle, damit alles ohne Rollen in das Fenster passt. */
     .vier #spalteEintrag { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: start; }
     .vier #eintragKarte { grid-column: 1 / -1; }
@@ -535,6 +499,57 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
     * { transition: none !important; }
     .taste.blinkt { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7); }
   }
+
+  /* AUFTRAGSZEILE: die einzige Stelle mit Anweisungen, immer sichtbar */
+  .auftrag {
+    width: 100%;
+    position: -webkit-sticky;
+    position: sticky;
+    top: 6px;
+    z-index: 20;
+    padding: 12px 16px;
+    background: #2b2817;
+    border: 1.5px solid #f5c842;
+    color: #e8eaf0;
+    border-radius: 12px;
+    font-size: 20px;
+    font-weight: 650;
+    line-height: 1.3;
+    text-align: left;
+    text-wrap: balance;
+  }
+  @media (max-width: 699px) { .auftrag { font-size: 19px; padding: 10px 14px; } }
+  @media (min-width: 700px) and (min-height: 701px) { .auftrag { font-size: 22px; } }
+  @media (min-width: 700px) and (max-height: 700px) { .auftrag { padding: 8px 14px; } }
+  /* Gelbe Umrandung blinkt leicht, im selben Takt wie die nächste Taste der Führung */
+  .auftrag { animation: auftrag-blink 1.1s ease-in-out infinite; }
+  @keyframes auftrag-blink {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,200,66,0), 0 6px 18px rgba(0,0,0,0.5); }
+    50% { box-shadow: 0 0 0 5px rgba(245,200,66,0.6), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .auftrag { animation: none; box-shadow: 0 0 0 3px rgba(245,200,66,0.7), 0 6px 18px rgba(0,0,0,0.5); }
+  }
+  button:disabled { opacity: 0.45; cursor: default; }
+
+  /* Beschriftungen in normaler Schrift: schmaler und auf Abstand besser lesbar */
+  .card-label, .table-header, thead th, .thermo-titel, .reset, svg text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    letter-spacing: 0 !important;
+  }
+  .card-label, .table-header, .thermo-titel { text-transform: none; }
+  .reset { color: var(--text); }
+
+  /* Schrift in den Zeichnungen: --g ist die Größe in der Zeichnung, --mass der Maßstab.
+     So steht jede Beschriftung mit mindestens 14 px auf dem Schirm. */
+  svg text { font-size: max(var(--g, 13px), calc(var(--kleinst, 14px) * var(--mass, 1))); }
+
+  /* Niedriges Fenster (Einblendung im Spiel): knappere Auftragszeile */
+  @media (min-width: 700px) and (max-height: 760px) { .auftrag { font-size: 18px; padding: 7px 14px; } }
+  .label-tag, .stufe-nr, .unterzeile, .table-header, thead th, .schalter-zustand, .box-titel, .raster-titel, .zahl-name, svg text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    letter-spacing: 0 !important; text-transform: none !important;
+  }
 </style>
 </head>
 <body>
@@ -544,7 +559,6 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
   <div class="label-tag">Chemie · Versuch</div>
   <h1>Proben in Wasser</h1>
   <p class="subtitle">Was ist zu beobachten?</p>
-  <p class="hint" id="bedienzeile">Stoff wählen → „In das Wasser geben“ → eintragen, was zu sehen war → „Prüfen“. Erst wenn die Einträge zum Versuch passen, steht die Zeile in der Tabelle.</p>
 </header>
 
 <div class="reihenwahl" id="reihenwahl" role="group" aria-label="Reihe wählen" hidden></div>
@@ -1027,7 +1041,7 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
     if (b) maleHalter(ctx, b, t);
   }
 
-  // Schutzscheibe vor der Schale. Die Beschriftung steht nur, wenn sie mindestens 11 px groß sein kann.
+  // Schutzscheibe vor der Schale. Die Beschriftung steht nur, wenn sie mindestens 14 px groß sein kann.
   function maleScheibe(ctx, seite) {
     ctx.fillStyle = 'rgba(210,228,255,0.045)'; ctx.fillRect(6, 138, 288, 153);
     ctx.strokeStyle = 'rgba(200,222,255,0.55)'; ctx.lineWidth = 1.3; ctx.strokeRect(6, 138, 288, 153);
@@ -1035,7 +1049,7 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
     ctx.beginPath(); ctx.moveTo(250, 141); ctx.lineTo(214, 200); ctx.moveTo(268, 141); ctx.lineTo(246, 177); ctx.stroke();
     ctx.fillStyle = '#4a5170'; ctx.fillRect(22, 289, 26, 6); ctx.fillRect(252, 289, 26, 6);
     if (seite >= 250) {
-      const px = Math.max(11, seite / 300 * 9.5);
+      const px = Math.max(14, seite / 300 * 9.5);
       ctx.font = '600 ' + (px * 300 / seite).toFixed(2) + 'px ' + SCHRIFT;
       ctx.fillStyle = 'rgba(200,222,255,0.85)'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
       ctx.fillText('Schutzscheibe', 11, 141.5);
@@ -1388,7 +1402,7 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
   // Spalten, Auftragszeile. Was die Reihe nicht braucht, kommt ganz aus der Seite.
   function baueVier() {
     document.body.classList.add('vier');
-    ['reihenwahl', 'vergleichKarte', 'ordnenKarte', 'abschlussKarte', 'tasteWeiter', 'tasteAndere', 'bedienzeile']
+    ['reihenwahl', 'vergleichKarte', 'ordnenKarte', 'abschlussKarte', 'tasteWeiter', 'tasteAndere']
       .forEach(function (id) { $(id).remove(); });
     $('stoffwahl').setAttribute('aria-label', 'Metall wählen');
     $('stoffwahl').innerHTML = reihe().stoffe.map(s => '<button type="button" class="taste" data-stoff="' + s + '" aria-pressed="false">' + STOFFE[s].name + '</button>').join('');
@@ -1397,10 +1411,6 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
       + STUFEN[0].werte.map((w, i) => '<button type="button" class="opt stufe" data-spalte="0" data-wert="' + w[0] + '" aria-pressed="false">'
           + stufenBild(STUFEN_BLASEN[i]) + '<span>' + w[1] + '</span></button>').join('') + '</div>';
     document.querySelector('#tabelleKarte thead tr').innerHTML = '<th>Metall</th><th>Gas</th>';
-    const a = document.createElement('p');
-    a.className = 'auftrag'; a.id = 'auftrag'; a.setAttribute('role', 'status'); a.setAttribute('aria-live', 'polite');
-    const sim = document.querySelector('main.sim');
-    sim.parentNode.insertBefore(a, sim);
   }
 
   // Kleines Bild einer Stufe: Wasser mit n Bläschen. Die Orte liegen fest und möglichst weit auseinander.
@@ -1419,18 +1429,6 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
       + '<rect x="0" y="5" width="64" height="30" fill="#1d3a5e"/><path d="M0 5H64" stroke="#aad2ff" stroke-width="1.2"/>'
       + orte.map((o, i) => '<circle cx="' + o[0].toFixed(1) + '" cy="' + o[1].toFixed(1) + '" r="' + (1.5 + 0.5 * zufall(i, 13)).toFixed(2)
           + '" fill="rgba(255,255,255,0.3)" stroke="#eef5ff" stroke-width="0.7"/>').join('') + '</svg>';
-  }
-
-  // Auftragszeile der Reihe erdalkali4 ohne Führung. Mit Führung steht ihr Kasten an dieser Stelle.
-  function auftragZeichnen() {
-    const a = $('auftrag'), s = zustand.stoff, da = alleFest();
-    const text = da ? SCHLUSS
-      : s && zustand.gelaufen[s] && !zustand.fest[s] ? 'Was hast du gesehen? Trage es ein und tippe auf „Prüfen“.'
-      : Object.keys(zustand.fest).length ? 'Wähle das nächste Metall und gib es in das Wasser.' : 'Wähle ein Metall und gib es in das Wasser.';
-    a.hidden = FUEHRUNG.an();
-    if (a.hidden) { a.textContent = ''; return; }
-    if (a.textContent !== text) a.textContent = text;
-    a.classList.toggle('schluss', da);
   }
 
   // Je Reihe: Tasten der Stoffe, Tasten für die zwei Schalen, Karten.
@@ -1455,17 +1453,15 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
 
   /* ---------- Darstellung ---------- */
 
-  // Zeile unter den Auswahlzeilen: Hinweis der Prüfung, sonst ein Satz zum Stand. Mit Führung
-  // steht der nächste Schritt im Kasten; die Zeile zeigt dann nur Hinweise.
+  // Zeile unter den Auswahlzeilen: nur Hinweise der Prüfung und der Stand. Der nächste Schritt steht oben.
   function statusText() {
-    const s = zustand.stoff, F = FUEHRUNG.an() || !!reihe().vier;     // Reihe erdalkali4: Der Auftrag steht immer oben.
+    const s = zustand.stoff;
     if (zustand.hinweis) return [zustand.hinweis, false];
-    if (!s) return [F ? '' : 'Wähle zuerst einen Stoff.', true];
+    if (!s) return ['', true];
     const S = STOFFE[s];
     if (reihe().gegeben.indexOf(s) >= 0) return [S.nom + ' ist zum Vergleich schon eingetragen.', true];
     if (zustand.fest[s]) return [S.nom + ' steht schon in der Tabelle.', true];
-    if (!zustand.gelaufen[s]) return [F ? '' : 'Gib ' + S.akk + ' zuerst in das Wasser.', true];
-    return [F ? '' : 'Was hast du ' + S.bei + ' gesehen?', true];
+    return ['', true];
   }
 
   function gedrueckt(el, an) { el.classList.toggle('aktiv', an); el.setAttribute('aria-pressed', an ? 'true' : 'false'); }
@@ -1546,7 +1542,7 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
     if (h.textContent !== st[0]) h.textContent = st[0];
     h.classList.toggle('still', st[1]);
 
-    if (R0.vier) auftragZeichnen(); else zeichneVergleich(R0);
+    if (!R0.vier) zeichneVergleich(R0);
     $('tasteZurueck').disabled = amAnfang();
 
     tabelleZeichnen();
@@ -1670,8 +1666,8 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
   /* =====================================================================
      FUEHRUNG — Beschreibung im Dateikopf.
      Der nächste Schritt folgt aus dem Zustand: { teil, text, blink: [Taste] }.
-     Ohne fuehrung=1 und ohne Vorgabe aus dem Spiel entsteht kein Element und
-     nichts blinkt.
+     Der Kasten ist die Auftragszeile und steht immer da. Ohne fuehrung=1 und ohne
+     Vorgabe aus dem Spiel zeigt er nur den nächsten Auftrag; Tasten blinken dann nicht.
      ===================================================================== */
   var FUEHRUNG = (function () {
     var ROLL_MS = 2000;   // erst beobachten, dann rollen
@@ -1683,11 +1679,13 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
 
     function baue() {
       kasten = document.createElement('div');
-      kasten.className = 'fuehrung-kasten';
+      kasten.className = 'auftrag fuehrung-kasten';
+      kasten.id = 'auftrag';
       kasten.setAttribute('role', 'status');
       kasten.setAttribute('aria-live', 'polite');
       teilEl = document.createElement('span');
       teilEl.className = 'fuehrung-teil';
+      teilEl.hidden = true;
       textEl = document.createElement('span');
       textEl.className = 'fuehrung-text';
       kasten.appendChild(teilEl);
@@ -1702,7 +1700,7 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
       window.addEventListener('resize', hoehe);
     }
 
-    function hoehe() { if (an) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
+    function hoehe() { if (kasten) document.documentElement.style.setProperty('--fuehrung-hoehe', kasten.offsetHeight + 'px'); }
 
     function rolle() {
       if (!rollZiel || !rollFaellig || zeigerUnten) return;
@@ -1724,6 +1722,15 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
     }
 
     function schritt() {
+      // Ohne Führung ist die Reihenfolge der Stoffe frei.
+      if (!an && zustand.phase === 'beobachten') {
+        const R1 = reihe(), frei = R1.eintragen.filter(x => !zustand.fest[x]), st = zustand.stoff;
+        const was = R1.vier ? ' Metall und gib es in das Wasser.' : ' Stoff und gib ihn in das Wasser.';
+        if (R1.vier && !frei.length) return { teil: '', text: SCHLUSS, blink: [], schluss: true };
+        return { teil: '', blink: [], text: st && frei.indexOf(st) >= 0
+          ? (zustand.gelaufen[st] ? 'Was hast du gesehen? Trage es ein und tippe auf „Prüfen“.' : 'Gib ' + STOFFE[st].akk + ' in das Wasser.')
+          : 'Wähle ' + (R1.vier ? (frei.length < R1.eintragen.length ? 'das nächste' : 'ein') : (frei.length < R1.eintragen.length ? 'den nächsten' : 'einen')) + was };
+      }
       const R0 = reihe(), n = R0.eintragen.length;
       if (zustand.phase === 'beobachten') {
         const offen = R0.eintragen.filter(s => !zustand.fest[s]), akt = zustand.stoff;
@@ -1750,12 +1757,14 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
     }
 
     function zeichne() {
-      if (!an) return;
+      if (!kasten) return;
       var s = schritt();
+      teilEl.hidden = !an;
       if (teilEl.textContent !== s.teil) teilEl.textContent = s.teil;
       if (textEl.textContent !== s.text) textEl.textContent = s.text;
       kasten.classList.toggle('schluss', !!s.schluss);     // nur Reihe erdalkali4
       hoehe();
+      if (!an) return;                 // ohne Führung: nur der Auftrag, nichts blinkt an den Tasten
       var neu = s.blink;
       blinkend.forEach(function (t) { if (neu.indexOf(t) < 0) t.classList.remove('blinkt'); });
       neu.forEach(function (t) { if (blinkend.indexOf(t) < 0) t.classList.add('blinkt'); });
@@ -1768,12 +1777,10 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
       if (wert === an) return;
       an = wert;
       document.body.classList.toggle('fuehrung-an', an);
+      if (!kasten) baue();
       if (an) {
-        if (!kasten) baue();
-        kasten.hidden = false;
         ersterSchritt = true;
       } else {
-        kasten.hidden = true;
         blinkend.forEach(function (t) { t.classList.remove('blinkt'); });
         blinkend = [];
         rollZiel = null;
@@ -1787,7 +1794,7 @@ REIHE ERDALKALI4 (nur über die Adresse, nicht für das Spiel)
       an: function () { return an; },
       zeichne: zeichne,
       setze: setze,
-      start: function () { if (parameter) setze(true); }
+      start: function () { if (!kasten) baue(); if (parameter) setze(true); else zeichnen(); }
     };
   })();
 
